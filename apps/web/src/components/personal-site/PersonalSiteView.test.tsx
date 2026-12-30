@@ -48,10 +48,8 @@ describe('Personal website view', () => {
   it('keeps delivered and planned M4OS capabilities apart', () => {
     const data = toPublicOwnerProfile(content, { hasPhoto: false, hasCv: false, publishedAt: null });
     render(<PersonalSiteView data={data} mode="public" page="m4os" renderLink={link} />);
-    expect(screen.getByRole('heading', { name: 'Built and in use' })).toBeInTheDocument();
-    expect(screen.getByText('Delivered')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Planned' })).toBeInTheDocument();
-    expect(screen.getByText('Not yet available')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'In use today' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Coming next' })).toBeInTheDocument();
   });
 
   it('has no owner or app link on any public page; its one way into M4OS is the ordinary sign-in page', () => {

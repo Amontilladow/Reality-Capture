@@ -22,13 +22,12 @@ const has = (s: string | undefined | null) => !!s && s.trim() !== '';
 const year = new Date().getFullYear();
 
 function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blueprint">{children}</p>;
+  return <p className="text-sm text-ink-500">{children}</p>;
 }
 
-function PageHeading({ eyebrow, title, intro }: { eyebrow: string; title: string; intro?: ReactNode }) {
+function PageHeading({ title, intro }: { title: string; intro?: ReactNode }) {
   return (
-    <header className="space-y-4 pb-2">
-      <Eyebrow>{eyebrow}</Eyebrow>
+    <header className="space-y-4 border-b border-ink-100/10 pb-6">
       <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink-100">{title}</h1>
       {intro && <div className="text-base text-ink-300 max-w-measure">{intro}</div>}
     </header>
@@ -36,7 +35,7 @@ function PageHeading({ eyebrow, title, intro }: { eyebrow: string; title: string
 }
 
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-ink-100/10 bg-base-900/70 p-6 ${className}`}>{children}</div>;
+  return <div className={`border-t border-ink-100/10 pt-6 ${className}`}>{children}</div>;
 }
 
 function Bullets({ items }: { items: string[] }) {
@@ -85,7 +84,7 @@ export function PersonalSiteView({
       case 'experience':
         return (
           <div className="space-y-8">
-            <PageHeading eyebrow="Professional experience" title="Career" intro="Roles in reverse chronological order." />
+            <PageHeading title="Experience" />
             {data.experience.length === 0 && preview && <Placeholder>employers, positions, dates and responsibilities</Placeholder>}
             <ol className="relative space-y-6 border-l border-ink-100/10 pl-6 sm:pl-8">
               {data.experience.map((e, i) => (
@@ -104,7 +103,7 @@ export function PersonalSiteView({
                       : preview ? <div className="pt-4"><Placeholder>responsibilities in this role</Placeholder></div> : null}
                     {e.achievements.length > 0 && (
                       <div className="pt-4 space-y-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Key achievements</p>
+                        <p className="text-sm font-semibold text-ink-100">Results</p>
                         <Bullets items={e.achievements} />
                       </div>
                     )}
@@ -122,7 +121,7 @@ export function PersonalSiteView({
       case 'expertise':
         return (
           <div className="space-y-8">
-            <PageHeading eyebrow="Expertise" title="What I bring" />
+            <PageHeading title="Skills" />
             {s.expertiseGroups.length > 0 ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 {s.expertiseGroups.map((g) => (
@@ -141,19 +140,14 @@ export function PersonalSiteView({
       case 'm4os':
         return (
           <div className="space-y-8">
-            <PageHeading
-              eyebrow="M4OS"
-              title="My product and development journey"
-              intro="M4OS is a construction-focused engineering operations platform. I design and build it."
-            />
+            <PageHeading title="M4OS" intro="The engineering platform I design and build for construction projects." />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Card><h2 className="text-base font-semibold text-ink-100 pb-2">Product vision</h2><p className="text-sm text-ink-300 whitespace-pre-line">{text(data.productVision, 'the vision for M4OS, in your words')}</p></Card>
+              <Card><h2 className="text-base font-semibold text-ink-100 pb-2">What it is</h2><p className="text-sm text-ink-300 whitespace-pre-line">{text(data.productVision, 'the vision for M4OS, in your words')}</p></Card>
               <Card><h2 className="text-base font-semibold text-ink-100 pb-2">Why I built it</h2><p className="text-sm text-ink-300 whitespace-pre-line">{text(data.productMotivation, 'the motivation behind M4OS, in your words')}</p></Card>
             </div>
             <section aria-labelledby="m4os-delivered" className="space-y-4">
               <div className="flex items-center gap-2">
-                <h2 id="m4os-delivered" className="text-xl font-semibold text-ink-100">Built and in use</h2>
-                <span className="rounded border border-ok/40 bg-ok/10 px-2 py-0 text-xs font-semibold text-ok">Delivered</span>
+                <h2 id="m4os-delivered" className="text-xl font-semibold text-ink-100">In use today</h2>
               </div>
               {s.m4osDelivered.length === 0 && preview && <Placeholder>capabilities you have delivered</Placeholder>}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -163,8 +157,7 @@ export function PersonalSiteView({
             {(preview || s.m4osPlanned.length > 0) && (
               <section aria-labelledby="m4os-planned" className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <h2 id="m4os-planned" className="text-xl font-semibold text-ink-100">Planned</h2>
-                  <span className="rounded border border-warn/40 bg-warn/10 px-2 py-0 text-xs font-semibold text-warn">Not yet available</span>
+                  <h2 id="m4os-planned" className="text-xl font-semibold text-ink-100">Coming next</h2>
                 </div>
                 {s.m4osPlanned.length === 0 && preview && <Placeholder>planned capabilities you are happy to mention publicly</Placeholder>}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -181,7 +174,7 @@ export function PersonalSiteView({
       case 'portfolio':
         return (
           <div className="space-y-8">
-            <PageHeading eyebrow="Portfolio" title="Selected work" />
+            <PageHeading title="Projects" />
             {preview && <p className="text-sm text-ink-500">Owner preview: items marked “Hidden on the public site” stay private until you tick that you are authorised to publish them.</p>}
             {portfolio.length === 0 && preview && <Placeholder>projects, technical achievements and product initiatives</Placeholder>}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -203,7 +196,7 @@ export function PersonalSiteView({
       case 'contact':
         return (
           <div className="space-y-8">
-            <PageHeading eyebrow="Contact" title="Get in touch" intro="For engineering leadership, construction technology and M4OS conversations." />
+            <PageHeading title="Contact" />
             <Card>
               <ul className="space-y-4 text-sm text-ink-300">
                 {(preview || has(data.contactEmail)) && <li><span className="font-semibold text-ink-100">Email: </span>{has(data.contactEmail) ? <a className="text-blueprint hover:underline" href={`mailto:${data.contactEmail}`}>{data.contactEmail}</a> : <Placeholder>professional email you approve for publishing</Placeholder>}</li>}
@@ -221,19 +214,19 @@ export function PersonalSiteView({
             <section className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center pt-4">
               <div className="space-y-4 min-w-0">
                 <Eyebrow>{has(s.location) ? s.location : preview ? 'Location' : 'Professional profile'}</Eyebrow>
-                <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-ink-100">{data.displayName}</h1>
-                {has(data.position) && <p className="text-lg font-semibold text-blueprint">{data.position}</p>}
+                <h1 className="text-5xl sm:text-6xl font-bold tracking-tight text-ink-100">{data.displayName}</h1>
                 <p className="text-xl text-ink-100 max-w-measure">{text(data.headline, 'professional headline')}</p>
-                {(preview || has(s.tagline)) && <p className="text-sm text-ink-500">{text(s.tagline, 'tagline')}</p>}
+                {(preview || has(s.tagline)) && <p className="text-base text-ink-300 max-w-measure">{text(s.tagline, 'tagline')}</p>}
+                {has(data.position) && <p className="text-sm text-ink-500">{data.position}</p>}
                 <div className="flex flex-wrap gap-2 pt-2">
                   {renderLink('experience', 'View experience', 'btn-primary', false)}
-                  {renderLink('m4os', 'The M4OS journey', 'btn-secondary', false)}
+                  {renderLink('m4os', 'About M4OS', 'btn-secondary', false)}
                   {data.hasCv && cvUrl && <a href={cvUrl} className="btn-secondary" rel="noopener" download>Download CV</a>}
                 </div>
               </div>
               <div className="shrink-0">
                 {data.hasPhoto && photoUrl ? (
-                  <img src={photoUrl} alt={`Photograph of ${data.displayName}`} className="h-40 w-40 sm:h-56 sm:w-56 rounded-2xl object-cover border border-ink-100/10" />
+                  <img src={photoUrl} alt={`Photograph of ${data.displayName}`} className="h-56 w-48 sm:h-80 sm:w-64 rounded-md object-cover" />
                 ) : preview ? (
                   <div className="flex h-40 w-40 sm:h-56 sm:w-56 items-center justify-center rounded-2xl border-2 border-dashed border-warn/60 bg-warn/10 p-4 text-center text-xs text-warn">Placeholder: professional photograph</div>
                 ) : null}
@@ -241,43 +234,35 @@ export function PersonalSiteView({
             </section>
 
             {(preview || s.keyFacts.length > 0) && (
-              <section aria-label="Key facts" className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+              <section aria-label="Key facts" className="flex flex-wrap gap-y-4 border-y border-ink-100/10 py-6">
                 {s.keyFacts.length === 0 && preview && <Placeholder>key facts</Placeholder>}
                 {s.keyFacts.map((k) => (
-                  <div key={k.label} className="rounded-xl border border-ink-100/10 bg-base-900/70 px-4 py-4">
-                    <p className="text-2xl font-bold text-ink-100 tabular-nums">{k.value}</p>
-                    <p className="text-xs text-ink-500">{k.label}</p>
+                  <div key={k.label} className="min-w-[9rem] flex-1 border-ink-100/10 pr-6 [&:not(:first-child)]:border-l [&:not(:first-child)]:pl-6">
+                    <p className="text-2xl font-semibold text-ink-100 tabular-nums">{k.value}</p>
+                    <p className="text-sm text-ink-500">{k.label}</p>
                   </div>
                 ))}
               </section>
             )}
 
-            <section aria-labelledby="summary" className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-              <Card>
-                <h2 id="summary" className="text-lg font-semibold text-ink-100 pb-4">Executive summary</h2>
-                <p className="text-sm text-ink-300 whitespace-pre-line">{text(s.executiveSummary || data.introduction, 'executive summary')}</p>
-              </Card>
-              <Card>
-                <h2 className="text-lg font-semibold text-ink-100 pb-4">Explore</h2>
-                <ul className="space-y-2 text-sm">
-                  {navItems.filter((p) => p.key !== 'home').map((p) => <li key={p.key}>{renderLink(p.key, `${p.label} →`, 'text-blueprint hover:underline', false)}</li>)}
-                </ul>
-              </Card>
+            <section aria-labelledby="summary" className="grid gap-4 lg:grid-cols-[12rem_1fr]">
+              <h2 id="summary" className="text-lg font-semibold text-ink-100">About</h2>
+              <p className="text-base leading-relaxed text-ink-300 whitespace-pre-line max-w-measure">{text(s.executiveSummary || data.introduction, 'executive summary')}</p>
             </section>
 
             {data.profile.some((p) => preview || has(p.text)) && (
-              <section aria-labelledby="leadership" className="space-y-4">
-                <h2 id="leadership" className="text-xl font-semibold text-ink-100">Leadership and transformation</h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <section aria-labelledby="leadership" className="grid gap-4 lg:grid-cols-[12rem_1fr]">
+                <h2 id="leadership" className="text-lg font-semibold text-ink-100">How I work</h2>
+                <dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
                   {data.profile.filter((p) => preview || has(p.text)).map((p) => (
-                    <Card key={p.topic}><h3 className="text-sm font-semibold text-ink-100 pb-2">{p.topic}</h3><p className="text-sm text-ink-300 whitespace-pre-line">{text(p.text, `your own words on ${p.topic.toLowerCase()}`)}</p></Card>
+                    <div key={p.topic}><dt className="text-sm font-semibold text-ink-100 pb-1">{p.topic}</dt><dd className="text-sm leading-relaxed text-ink-300 whitespace-pre-line">{text(p.text, `your own words on ${p.topic.toLowerCase()}`)}</dd></div>
                   ))}
-                </div>
+                </dl>
               </section>
             )}
 
             {(preview || data.achievements.length > 0) && (
-              <Card><h2 className="text-lg font-semibold text-ink-100 pb-4">Key achievements</h2>{listOr(data.achievements, 'achievements you want to show (with figures you can stand behind)')}</Card>
+              <Card><h2 className="text-lg font-semibold text-ink-100 pb-4">Results</h2>{listOr(data.achievements, 'achievements you want to show (with figures you can stand behind)')}</Card>
             )}
           </div>
         );
@@ -303,7 +288,7 @@ export function PersonalSiteView({
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-6 text-xs text-ink-500">
           <span>© {year} {data.displayName}</span>
           <span className="flex flex-wrap items-center gap-4">
-            {has(data.productUrl) && <a className="hover:text-ink-300" href={data.productUrl} rel="noopener">Creator of M4OS</a>}
+            {has(data.productUrl) && <a className="hover:text-ink-300" href={data.productUrl} rel="noopener">M4OS</a>}
             <a className="inline-flex min-h-11 items-center hover:text-ink-300" href={M4OS_SIGN_IN_URL}>Enter M4OS</a>
           </span>
         </div>
