@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsDateString, IsBoolean, IsNumber, MinLength, MaxLength, IsIn, ValidateIf } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsDateString, IsBoolean, IsNumber, MinLength, MaxLength, IsIn, ValidateIf, IsInt, Min } from 'class-validator';
 import {
   RFI_DISCIPLINES, RFI_IMPACT_LEVELS, PROJECT_ORGANIZATION_SLOTS, RFI_ORIGINS, PRIORITY_LEVELS,
   type RfiDiscipline, type RfiImpactLevel, type ProjectOrganizationSlot, type RfiOrigin, type PriorityLevel, type CreateRfiInput,
@@ -44,6 +44,12 @@ export class CreateRfiDto implements CreateRfiInput {
   @IsOptional() @IsIn(RFI_IMPACT_LEVELS) drawingImpactLevel?: RfiImpactLevel;
   @IsOptional() @IsString() drawingImpactDescription?: string;
   @IsOptional() @IsUUID() drawingUpdateOwnerId?: string;
+
+  // Consumed to date: actual figures, kept apart from the estimated impact above.
+  @IsOptional() @IsNumber() @Min(0) timeConsumedHours?: number;
+  @IsOptional() @IsInt() @Min(0) delayDaysToDate?: number;
+  @IsOptional() @IsNumber() @Min(0) costIncurred?: number;
+  @IsOptional() @IsString() @MaxLength(2000) costIncurredNote?: string;
 
   @IsOptional() @IsUUID() assignedTo?: string;
   @IsOptional() @IsDateString() dueDate?: string;

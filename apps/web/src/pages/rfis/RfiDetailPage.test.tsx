@@ -46,7 +46,7 @@ function renderPage(role: string | null) {
 describe('RfiDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useAuthStore.setState({ user: { id: 'me', companyRole: 'civil_engineer' } as never, accessToken: 't', isHydrated: true });
+    useAuthStore.setState({ user: { id: 'me', companyRole: 'project_engineer' } as never, accessToken: 't', isHydrated: true });
     vi.mocked(rfisApi.getRfi).mockResolvedValue(baseRfi as never);
     vi.mocked(rfisApi.getRfiComments).mockResolvedValue([]);
     vi.mocked(rfisApi.getRfiAttachments).mockResolvedValue([]);

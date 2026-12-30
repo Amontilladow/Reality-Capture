@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, NotFoundException, SetMetadata } from '@nestjs/common';
-import { canUseToolboxByRole } from '@engineeringos/types';
+import { canUseToolboxByRole, hasFullAccessByRole } from '@engineeringos/types';
 import { PlatformOwnerService } from './platform-owner.service';
 
 export const PLATFORM_OWNER_ONLY_KEY = 'platformOwnerOnly';
@@ -43,6 +43,8 @@ export class PlatformOwnerGuard implements CanActivate {
     if (!ownerOnly && tool && this.owner.engineeringToolsPublic) return true;
     // The technical and BIM team (by company role) may use the Toolbox tools; owner-only areas stay owner-only.
     if (!ownerOnly && tool && canUseToolboxByRole(req.user?.companyRole)) return true;
+
+    if (!ownerOnly && reality && hasFullAccessByRole(req.user?.companyRole)) return true;
 
     if (await this.owner.isPlatformOwner(req.user)) {
       req.platformOwner = true;

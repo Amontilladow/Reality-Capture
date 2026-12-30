@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { EDAR_REVIEWER_COMPANY_ROLES, type AuthenticatedUser, type CompanyRole } from '@engineeringos/types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -9,7 +9,7 @@ import { EdarService } from './edar.service';
 import {
   EdarBulkDto,
   EdarAssignDto, EdarEvidenceAttachDto, EdarEvidenceUploadDto, EdarExternalApprovalDto, EdarJustificationDto, EdarNoteDto,
-  EdarReasonDto, EdarRegisterCommentsDto, EdarRespondDto, EdarReviewerDto, EdarSettingsDto, EdarSubmitDto, EdarVerifyDto,
+  EdarReasonDto, EdarRegisterCommentsDto, EdarRespondDto, EdarSettingsDto, EdarSubmitDto, EdarVerifyDto,
 } from './edar.dto';
 
 // Who may change the engineering review settings: the engineering reviewers plus company administrators and above by
@@ -89,13 +89,6 @@ export class EdarController {
   @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   async start(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string) {
     return ok(await this.edar.startReview(u, pid, id));
-  }
-
-  @Patch('drawings/:drawingId/reviewer')
-  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
-  @ApiOperation({ summary: 'Reassign the responsible reviewer (the SLA clock is not reset)' })
-  async reviewer(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarReviewerDto) {
-    return ok(await this.edar.setReviewer(u, pid, id, dto.reviewerId));
   }
 
   @Post('drawings/:drawingId/release')

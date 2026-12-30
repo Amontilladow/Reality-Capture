@@ -21,6 +21,7 @@ const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/projects/share', label: '
 // Magical converter (Filee): for everyone, like Share files (Moe, 21 Dec 2026).
 const CONVERTER_NAV_ITEM: NavItem = { to: 'converter', href: '/projects/converter', label: 'Magical converter', icon: IconConvert };
 // Peditor (Paperbat): for everyone, like the converter (Moe, 26 Dec 2026).
+const RECLAIM_NAV_ITEM: NavItem = { to: 'reclaim', href: '/projects/reclaim', label: 'Recover files (needs an install)', icon: IconRemote };
 const PEDITOR_NAV_ITEM: NavItem = { to: 'peditor', href: '/projects/peditor', label: 'Peditor', icon: IconPeditor };
 
 // One sidebar, grouped by job, the same inside a project and outside one
@@ -64,7 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
   // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   MY_WORKSPACE_GROUP,
-  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [PEDITOR_NAV_ITEM, CONVERTER_NAV_ITEM, SHARE_NAV_ITEM] },
+  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [PEDITOR_NAV_ITEM, CONVERTER_NAV_ITEM, RECLAIM_NAV_ITEM, SHARE_NAV_ITEM] },
 ];
 
 // Personal, account-level settings, pinned to the bottom of the sidebar so
@@ -131,6 +132,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'remote-desktop', label: 'Remote desktop (needs an install)', icon: IconRemote },
       PEDITOR_NAV_ITEM,
       CONVERTER_NAV_ITEM,
+      RECLAIM_NAV_ITEM,
       SHARE_NAV_ITEM,
     ],
   },

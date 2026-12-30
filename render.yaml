@@ -66,7 +66,7 @@ services:
         sync: false # pins the owner identity to the owner's own company id(s)
       # 'true' re-opens Engineering Tools / GIS to ordinary users. Default (unset) keeps them owner-only.
       - key: ENGINEERING_TOOLS_PUBLIC
-        value: "false"
+        value: "true"
       # Reality Capture is owner-only until this is true.
       - key: REALITY_CAPTURE_PUBLIC
         value: "false"

@@ -113,7 +113,7 @@ describe('OrgCategoryPermissionService.canPerformAction', () => {
     await expect(svc.canPerformAction(user, projectId, 'bim', 'create')).resolves.toBe(true);
   });
 
-  it('document_control (project_document_controller) gets create/view/close on rfis, not edit', async () => {
+  it('a project_document_controller has full access on rfis, edit included (owner, 30 Dec 2026)', async () => {
     const svc = makeService((text) => {
       if (text.includes('SELECT role FROM project_members')) return [];
       return undefined;
@@ -121,6 +121,6 @@ describe('OrgCategoryPermissionService.canPerformAction', () => {
     const user = { companyId, companyRole: 'project_document_controller' as const, id: userId };
     await expect(svc.canPerformAction(user, projectId, 'rfis', 'create')).resolves.toBe(true);
     await expect(svc.canPerformAction(user, projectId, 'rfis', 'close')).resolves.toBe(true);
-    await expect(svc.canPerformAction(user, projectId, 'rfis', 'edit')).resolves.toBe(false);
+    await expect(svc.canPerformAction(user, projectId, 'rfis', 'edit')).resolves.toBe(true);
   });
 });

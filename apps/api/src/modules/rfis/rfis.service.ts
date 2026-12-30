@@ -204,7 +204,12 @@ export class RfisService {
       LEFT JOIN users u_c ON u_c.id = r.created_by
       LEFT JOIN users u_a ON u_a.id = r.assigned_to
       LEFT JOIN users u_dwg ON u_dwg.id = r.drawing_update_owner_id
-      LEFT JOIN rfi_notice_letters nl ON nl.rfi_id = r.id
+      -- The RFI's own letter, or the combined letter that covers it.
+      LEFT JOIN LATERAL (
+        SELECT status, shared_at FROM rfi_notice_letters
+        WHERE company_id = r.company_id AND (rfi_id = r.id OR r.id = ANY(additional_rfi_ids))
+        LIMIT 1
+      ) nl ON true
       WHERE r.project_id = ${projectId} AND r.company_id = ${companyId}
         AND (${query.status ?? null}::text IS NULL OR r.status = ${query.status ?? null})
         AND (${query.priority ?? null}::text IS NULL OR r.priority = ${query.priority ?? null})
@@ -308,6 +313,10 @@ export class RfisService {
         drawing_impact_level        = COALESCE(${dto.drawingImpactLevel ?? null}, drawing_impact_level),
         drawing_impact_description  = COALESCE(${dto.drawingImpactDescription ?? null}, drawing_impact_description),
         drawing_update_owner_id     = COALESCE(${dto.drawingUpdateOwnerId ?? null}::uuid, drawing_update_owner_id),
+        time_consumed_hours       = COALESCE(${dto.timeConsumedHours ?? null}, time_consumed_hours),
+        delay_days_to_date        = COALESCE(${dto.delayDaysToDate ?? null}, delay_days_to_date),
+        cost_incurred             = COALESCE(${dto.costIncurred ?? null}, cost_incurred),
+        cost_incurred_note        = COALESCE(${dto.costIncurredNote ?? null}, cost_incurred_note),
         assigned_to      = COALESCE(${dto.assignedTo ?? null}::uuid, assigned_to),
         due_date         = COALESCE(${dto.dueDate ?? null}::timestamptz, due_date),
         updated_at       = NOW()

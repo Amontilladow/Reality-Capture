@@ -129,6 +129,37 @@ export function RfiInformationSection({ rfi, draft, setField, members, canEdit, 
           </>
         )}
       </div>
+
+      <div className="mt-4 pt-4 border-t border-ink-100/10">
+        <div className="field-label">Consumed to date (actual)</div>
+        {canEdit ? (
+          <div className="grid grid-cols-2 gap-4">
+            {([
+              ['timeConsumedHours', 'Man-hours spent'],
+              ['delayDaysToDate', 'Days of delay'],
+              ['costIncurred', 'Cost incurred'],
+            ] as const).map(([key, label]) => (
+              <label key={key} className="text-xs text-ink-500">
+                {label}
+                <input type="number" min="0" inputMode="decimal" className="field-input !py-2 text-sm w-full mt-2"
+                  value={draft[key]} onChange={(e) => setField(key, e.target.value)} />
+              </label>
+            ))}
+            <label className="text-xs text-ink-500 col-span-2">
+              Breakdown (labour, material, equipment, rework)
+              <textarea className="field-input text-sm w-full mt-2" rows={2}
+                value={draft.costIncurredNote} onChange={(e) => setField('costIncurredNote', e.target.value)} />
+            </label>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <InfoRow label="Man-hours spent" value={rfi.timeConsumedHours != null ? String(Number(rfi.timeConsumedHours)) : '—'} />
+            <InfoRow label="Days of delay" value={rfi.delayDaysToDate != null ? String(rfi.delayDaysToDate) : '—'} />
+            <InfoRow label="Cost incurred" value={rfi.costIncurred != null ? `${rfi.costImpactCurrency ?? ''} ${Number(rfi.costIncurred)}`.trim() : '—'} />
+            {rfi.costIncurredNote && <InfoRow label="Breakdown" value={rfi.costIncurredNote} />}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

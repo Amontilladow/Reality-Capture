@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont } from 'pdf-lib';
-import type { SiteDrawingOverlay } from '@engineeringos/types';
+import { STAMP_SCALE, type SiteDrawingOverlay } from '@engineeringos/types';
 
 // A SEPARATE, generated download copy of a CURRENT revision with the same status stamp the viewer paints on screen
 // (APPROVED FOR CONSTRUCTION, UNDER REVIEW, ...), plus the date the revision was uploaded to M4OS (Moe, 24 Dec 2026:
@@ -35,8 +35,8 @@ export async function buildStampedDownloadCopy(original: Buffer, overlay: SiteDr
       rot === 90 ? { x: v, y: u } : rot === 180 ? { x: w - u, y: v } : rot === 270 ? { x: w - v, y: h - u } : { x: u, y: h - v };
 
     const margin = Math.max(8, vw * 0.015);
-    const sw = Math.max(72, vw * 0.156); // stamp width: 15.6% of the page width, like the viewer
-    const barH = Math.max(1.2, sw * 0.04);
+    const sw = Math.max(72, vw * 0.156) * STAMP_SCALE; // stamp width, like the viewer
+    const barH = Math.max(1.2 * STAMP_SCALE, sw * 0.04);
     const gap = barH * 2;
     const [headline, subline] = overlay.lines;
     const headH = sw * (subline ? 0.3 : 0.34);
@@ -44,7 +44,7 @@ export async function buildStampedDownloadCopy(original: Buffer, overlay: SiteDr
     const textGap = subline ? barH * 0.8 : 0;
     const dateH = sw * 0.075;
     const totalH = barH * 2 + gap * 2 + headH + subH + textGap + dateH * 1.6;
-    const scale = Math.min(1, (vh * 0.132) / totalH);
+    const scale = Math.min(1, (vh * 0.132 * STAMP_SCALE) / totalH);
     const k = scale;
 
     const S = sw * k; // stamp width after scaling
@@ -76,7 +76,7 @@ export async function buildStampedDownloadCopy(original: Buffer, overlay: SiteDr
     bar(v, barH * k);
     v += barH * k;
     // Upload date under the stamp: the document's own date in M4OS, the same on every copy whenever it is downloaded.
-    text(dateLine, Math.min(fitSize(dateLine, font, S, dateH * k * 1.4), Math.max(5, dateH * k * 1.6)), v + dateH * k * 2.3, 0.85);
+    text(dateLine, Math.min(fitSize(dateLine, font, S, dateH * k * 1.4), Math.max(5 * STAMP_SCALE, dateH * k * 1.6)), v + dateH * k * 2.3, 0.85);
   }
   return Buffer.from(await doc.save({ useObjectStreams: false }));
 }

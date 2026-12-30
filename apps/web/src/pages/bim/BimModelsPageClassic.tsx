@@ -105,6 +105,13 @@ export default function BimModelsPageClassic() {
       />
 
       <div className="p-4 sm:p-6">
+        {modelsQuery.isError && (
+          <p role="status" className="mb-4 text-sm text-warn">
+            {modelsQuery.data?.some((m) => m.status === 'pending' || m.status === 'processing')
+              ? 'The server is slow to answer. Your model is still processing; this page keeps checking.'
+              : `Couldn't load the models: ${apiErrorMessage(modelsQuery.error)}`}
+          </p>
+        )}
         {modelsQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
 
         {!modelsQuery.isLoading && models.length === 0 && (
@@ -185,7 +192,7 @@ export default function BimModelsPageClassic() {
                   <div className="mt-2 w-full max-w-xs">
                     <div className="h-1.5 w-full rounded-full bg-base-700">
                       <div
-                        className="h-1.5 rounded-full bg-blueprint"
+                        className="h-1.5 rounded-full bg-blueprint animate-pulse motion-reduce:animate-none transition-all"
                         style={{ width: `${model.processingProgress}%` }}
                       />
                     </div>

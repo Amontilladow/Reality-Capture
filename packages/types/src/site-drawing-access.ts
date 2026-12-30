@@ -8,6 +8,15 @@ import type { DocumentCategory } from './project-document.types';
 // the delete rule) and the web app (which decides whether to draw the Download PDF button), so the two cannot
 // drift apart. Additive: nobody who could do these before loses anything.
 
+// Full access to the Projects Documents Hub, RFIs and Reality Capture (Moe, 30 Dec 2026): the engineering team
+// (its managers, coordinators, BIM staff, architects, engineers, draftsmen) and document control. Construction and
+// QA/QC get nothing from this. Deleting keeps its own rules.
+export function hasFullAccessByRole(role: CompanyRole | string | null | undefined): boolean {
+  if (!role) return false;
+  const category = getOrgCategory(role as CompanyRole);
+  return category === 'engineering_team' || category === 'document_control';
+}
+
 // Delete a drawing (and its whole revision history), in addition to the existing project-level grant
 // 'manage_project_records' and Project Lead, which keep working exactly as before.
 export const DRAWING_DELETE_COMPANY_ROLES: readonly CompanyRole[] = ['technical_coordinator'];
@@ -69,7 +78,7 @@ export function canDeleteDrawingByRole(role: CompanyRole): boolean {
 }
 
 export function canDownloadDrawingPdfByRole(role: CompanyRole): boolean {
-  return DRAWING_PDF_DOWNLOAD_COMPANY_ROLES.includes(role) || getOrgCategory(role) === 'construction_team';
+  return DRAWING_PDF_DOWNLOAD_COMPANY_ROLES.includes(role) || hasFullAccessByRole(role) || getOrgCategory(role) === 'construction_team';
 }
 
 // Who may correct a drawing's register details (number, title, revision, discipline, originator, zone, level,

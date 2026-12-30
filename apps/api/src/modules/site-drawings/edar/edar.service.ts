@@ -237,6 +237,8 @@ export class EdarService {
   }
 
   private async markDisposition(sql: Sql, c: CycleRow, userId: string): Promise<void> {
+    // The reviewer named on the drawing is whoever is signed in and decides; nobody picks it from a list.
+    await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${userId} WHERE id = ${c.id}`;
     if (c.firstDispositionAt) return;
     await sql`UPDATE drawing_review_cycles SET first_disposition_at = now(), first_disposition_by = ${userId} WHERE id = ${c.id} AND first_disposition_at IS NULL`;
     c.firstDispositionAt = new Date();
@@ -384,23 +386,8 @@ export class EdarService {
       const d = await this.loadDrawing(sql, projectId, drawingId);
       const c = await this.ensureCycle(sql, d);
       if (c.status === 'PENDING_REVIEW' || c.status === 'REVIEW_REQUIRED') await this.setCycleStatus(sql, c, 'UNDER_REVIEW', u.id, 'review.started');
-      if (!c.responsibleReviewerId) await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${u.id} WHERE id = ${c.id}`;
+      await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${u.id} WHERE id = ${c.id}`;
     });
-    return this.getDrawingReview(u, projectId, drawingId);
-  }
-
-  async setReviewer(u: User, projectId: string, drawingId: string, reviewerId: string): Promise<EdarDrawingReview> {
-    await this.assertReviewer(u, projectId);
-    await this.db.withTenant(u.companyId, async (sql) => {
-      await this.assertReviewerUser(sql, u.companyId, projectId, reviewerId);
-      const d = await this.loadDrawing(sql, projectId, drawingId);
-      const c = await this.ensureCycle(sql, d);
-      // Reassignment never resets the SLA clock: sla_due_at is not touched.
-      await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${reviewerId}, updated_at = now() WHERE id = ${c.id}`;
-      await this.event(sql, u.companyId, projectId, { drawingId, revisionId: d.revisionId, cycleId: c.id, actorId: u.id, action: 'reviewer.assigned', detail: { from: c.responsibleReviewerId, to: reviewerId } });
-      await this.audit(sql, u, projectId, 'edar.reviewer_assigned', 'site_drawing', drawingId, { reviewerId });
-    });
-    void this.notifyUsers(u.companyId, projectId, [reviewerId], drawingId, 'edar_review_requested', 'You are the responsible engineering reviewer', null, u.id).catch(() => undefined);
     return this.getDrawingReview(u, projectId, drawingId);
   }
 
@@ -638,7 +625,7 @@ export class EdarService {
         INSERT INTO drawing_release_records (company_id, project_id, drawing_id, revision_id, cycle_id, release_ref, drawing_number, revision_number,
           consultant_status, reviewer_id, reviewer_name, authorized_by, authorized_role, release_mode, verification_summary, note)
         VALUES (${u.companyId}, ${projectId}, ${drawingId}, ${d.revisionId!}, ${c.id}, ${ref}, ${d.drawingNumber}, ${d.revisionNumber!},
-          ${d.workflowStatus!}, ${c.responsibleReviewerId ?? u.id}, ${me?.name ?? 'M4 Engineering'}, ${u.id}, ${u.companyRole}, ${acts.length ? 'after_actions' : 'direct'},
+          ${d.workflowStatus!}, ${u.id}, ${me?.name ?? 'M4 Engineering'}, ${u.id}, ${u.companyRole}, ${acts.length ? 'after_actions' : 'direct'},
           ${sql.json(asJson(acts.map((a) => ({ commentRef: a.commentRef, status: a.status, verifiedBy: a.verifiedByName, justification: a.justification }))))},
           ${note?.trim() || null})`;
       await this.markDisposition(sql, c, u.id);

@@ -58,3 +58,6 @@ export function siteDrawingOverlay(revision: {
 export function supersededWatermarkLine(documentCategory: DocumentCategory | null | undefined = 'SITE_DRAWING'): string {
   return !documentCategory || documentCategory === 'SITE_DRAWING' ? 'NOT FOR CONSTRUCTION' : 'NOT FOR USE';
 }
+
+/** Every stamp on a drawing is this fraction of its original size (Moe, 30 Dec 2026: 40% smaller). */
+export const STAMP_SCALE = 0.6;

@@ -24,6 +24,7 @@ import mimetypes
 import os
 import re
 import shutil
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -33,6 +34,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from app.config import settings
+from app.services.pdf_pictures_worker import PILLOW_FORMATS
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -46,6 +48,7 @@ FILEE_HOME = Path(tempfile.gettempdir()) / "filee-home"
 UNAVAILABLE = "The converter is not installed on this server yet. Please try again after the next update."
 TOO_BIG = "This file needs more memory than the converter is allowed on this server. Try a smaller file."
 TOO_SLOW = "The conversion took too long on this server. Try a smaller file."
+SERVICE_ROOT = Path(__file__).resolve().parents[2]
 
 # One converter process at a time (format lists included): two would double the memory the cap is sized for.
 _one_at_a_time = asyncio.Semaphore(1)
@@ -97,11 +100,12 @@ async def _watch_memory(proc: asyncio.subprocess.Process, exceeded: list[float])
         await asyncio.sleep(RSS_POLL_S)
 
 
-async def _run(args: list[str], timeout_s: float, cwd: str | None = None) -> tuple[int, str, str]:
+async def _run(args: list[str], timeout_s: float, cwd: str | None = None, program: list[str] | None = None,
+               extra_env: dict[str, str] | None = None) -> tuple[int, str, str]:
     """Runs filee-cli under the guard rails above. Raises HTTPException for memory and time limits."""
     async with _one_at_a_time:
         proc = await asyncio.create_subprocess_exec(
-            settings.convert_cli, *args, cwd=cwd, env=_env(),
+            *(program or [settings.convert_cli]), *args, cwd=cwd, env={**_env(), **(extra_env or {})},
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         )
         exceeded: list[float] = []
@@ -246,8 +250,16 @@ async def run(file: UploadFile = File(...), target: str = Form(...)):
                     raise HTTPException(413, f"This file is larger than {settings.convert_max_upload_mb} MB, the limit for the converter.")
                 out.write(chunk)
 
-        code, stdout, stderr = await _run(
-            ["convert", str(src), "--to", target, "-o", str(out_dir), "--json"], settings.convert_timeout_s, cwd=str(tmp))
+        if ext == "pdf" and target in PILLOW_FORMATS:
+            # One page at a time (see the worker); its message on stderr is the reason when it refuses a file.
+            code, stdout, stderr = await _run(
+                [str(src), str(out_dir), target, stem], settings.convert_timeout_s, cwd=str(tmp),
+                program=[sys.executable, "-m", "app.services.pdf_pictures_worker"], extra_env={"PYTHONPATH": str(SERVICE_ROOT)})
+            if code != 0:
+                stdout = json.dumps({"error": stderr.strip() if code == 3 else "The file could not be converted."})
+        else:
+            code, stdout, stderr = await _run(
+                ["convert", str(src), "--to", target, "-o", str(out_dir), "--json"], settings.convert_timeout_s, cwd=str(tmp))
         outputs = sorted(p for p in out_dir.rglob("*") if p.is_file())
         if code != 0 or not outputs:
             message = _error_message(stdout, stderr)

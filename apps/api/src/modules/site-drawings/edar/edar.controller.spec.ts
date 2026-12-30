@@ -39,7 +39,7 @@ const serviceCanManage = (role: CompanyRole) =>
   canReviewEdarByRole(role) || (COMPANY_ROLE_WEIGHT[role] ?? 0) >= COMPANY_ROLE_WEIGHT.company_admin;
 
 const REVIEWER_ROUTES: Method[] = [
-  'start', 'reviewer', 'release', 'bulk', 'hold', 'resume', 'reopen', 'assign', 'verify', 'closeNoChange',
+  'start', 'release', 'bulk', 'hold', 'resume', 'reopen', 'assign', 'verify', 'closeNoChange',
 ];
 
 // The assigned engineer, not only a reviewer, may act on these, so the gate has to stay in the service.

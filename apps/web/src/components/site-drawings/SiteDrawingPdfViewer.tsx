@@ -1,3 +1,4 @@
+import { STAMP_SCALE } from '@engineeringos/types';
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -19,15 +20,15 @@ function drawOverlayStamp(canvas: HTMLCanvasElement, overlay: SiteDrawingOverlay
   const { width, height } = canvas;
 
   const margin = Math.max(8, Math.round(width * 0.015));
-  const stampW = Math.max(72, Math.min(216, Math.round(width * 0.156)));
-  const barH = Math.max(3, Math.round(stampW * 0.04));
+  const stampW = Math.round(Math.max(72, Math.min(216, width * 0.156)) * STAMP_SCALE);
+  const barH = Math.max(2, Math.round(stampW * 0.04));
   const gap = Math.round(barH * 2);
   const [headline, subline] = overlay.lines;
   const headH = Math.round(stampW * (subline ? 0.3 : 0.34));
   const subH = subline ? Math.round(stampW * 0.14) : 0;
   const textGap = subline ? Math.round(barH * 0.8) : 0;
   const totalH = barH * 2 + gap * 2 + headH + subH + textGap;
-  const scale = Math.min(1, (height * 0.132) / totalH);
+  const scale = Math.min(1, (height * 0.132 * STAMP_SCALE) / totalH);
 
   ctx.save();
   ctx.translate(margin, margin);

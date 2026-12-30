@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import {
-  getOrgCategory, categoryCan,
+  getOrgCategory, categoryCan, hasFullAccessByRole,
   type CompanyRole, type OrgModule, type OrgAction,
 } from '@engineeringos/types';
 
@@ -23,6 +23,8 @@ export class OrgCategoryPermissionService {
   ): Promise<boolean> {
     if (user.companyRole === 'super_admin') return true;
     if (user.companyRole === 'engineering_manager') return true;
+    // Documents Hub and floor plans ('drawings'), RFIs, and Reality Capture ('bim').
+    if ((orgModule === 'drawings' || orgModule === 'rfis' || orgModule === 'bim') && hasFullAccessByRole(user.companyRole)) return true;
 
     if (projectId) {
       const [membership] = await this.db.withTenant(user.companyId, (sql) => sql`

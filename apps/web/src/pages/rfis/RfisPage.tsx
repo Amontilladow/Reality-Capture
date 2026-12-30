@@ -25,6 +25,7 @@ import {
   markRfiDrawingSentToSite, markRfiDrawingNotSentToSite, remindRfiDrawingUpdate, bulkDeleteRfis,
   type RfiListItem,
 } from '../../lib/api/rfis.api';
+import { hasFullAccessByRole } from '@engineeringos/types';
 import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   RFI_WORKFLOW_STATUS_LABELS,
@@ -91,6 +92,8 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   // gated server-side on 'manage_project_records', which only super_admin
   // and project_lead hold by default.
   const canDelete = currentUser?.companyRole === 'super_admin' || myMembership?.role === 'project_lead';
+  const canWriteLetters = canDelete || hasFullAccessByRole(currentUser?.companyRole);
+  const [combine, setCombine] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const summaryQuery = useQuery({
@@ -274,14 +277,16 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
       cell: (r) => {
         const hasImpact = r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no';
         if (!hasImpact) return <span className="text-ink-500">None</span>;
+        const writer = !readOnly && canWriteLetters;
         if (r.noticeLetterStatus === 'shared') {
           return (
             <span className="inline-flex items-center gap-2 text-ok text-xs" title={`Shared ${formatDate(r.noticeLetterSharedAt)}`}>
               <CheckIcon className="w-3.5 h-3.5" strokeWidth={2.5} /> {formatDate(r.noticeLetterSharedAt)}
+              {writer && <button type="button" onClick={() => setLetterRfi(r)} className="text-blueprint underline">Open</button>}
             </span>
           );
         }
-        if (readOnly) return <span className="text-ink-500">None</span>;
+        if (!writer) return <span className="text-ink-500">{r.noticeLetterStatus === 'draft' ? 'Draft' : 'None'}</span>;
         return (
           <button type="button" onClick={() => setLetterRfi(r)} className="text-blueprint hover:text-blueprint-hover text-xs underline">
             {r.noticeLetterStatus === 'draft' ? 'Edit letter' : 'Create letter'}
@@ -388,9 +393,20 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
           )}
         </div>
 
-        {!readOnly && canDelete && selectedIds.size > 0 && (
+        {!readOnly && canWriteLetters && selectedIds.size > 0 && (
           <div className="flex items-center gap-2 tick-frame panel px-4 py-2">
             <span className="text-sm font-medium">{selectedIds.size} selected</span>
+            {(() => {
+              const eligible = rfiRows.filter((r) => selectedIds.has(r.id) && !r.noticeLetterStatus && (r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no'));
+              return (
+                <button type="button" className="btn-secondary !px-4 !py-2 text-sm" disabled={eligible.length === 0}
+                  title={eligible.length === 0 ? 'Tick RFIs with a cost or time impact and no letter yet' : undefined}
+                  onClick={() => { setCombine(true); setLetterRfi(eligible[0]); }}>
+                  Create notice letter ({eligible.length})
+                </button>
+              );
+            })()}
+            {canDelete && (
             <AnimatedButton
               animation={aTrash}
               interaction="hover"
@@ -400,6 +416,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
             >
               {bulkDeleteMutation.isPending ? 'Deleting…' : 'Delete selected'}
             </AnimatedButton>
+            )}
             {bulkDeleteMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkDeleteMutation.error)}</span>}
           </div>
         )}
@@ -422,7 +439,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
             getRowId={(r) => r.id}
             onRowClick={(r) => navigate(`/projects/${projectId}/rfis/${r.id}`)}
             rowFlagged={(r) => r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no' || isRfiOverdue(r.dueDate, r.status)}
-            selection={!readOnly && canDelete ? { selectedIds, onChange: setSelectedIds } : undefined}
+            selection={!readOnly && canWriteLetters ? { selectedIds, onChange: setSelectedIds } : undefined}
             exportFileName={`${projectQuery.data?.code ?? projectQuery.data?.name ?? 'project'}-rfis`}
             searchPlaceholder="Search number, subject, assignee…"
             columns={rfiColumns}
@@ -435,9 +452,16 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
                   code={shortStatusCode(label)} codeLabel={label} tone={RFI_WORKFLOW_STATUS_TONE[r.status]}
                   number={r.rfiNumber ?? '—'} title={r.subject}
                   meta={{ top: overdue ? 'Overdue' : r.dueDate ? `Due ${registerDate(r.dueDate)}` : undefined, bottom: r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : undefined }}
+                  badge={(
+                    <span className="text-row-meta text-ink-500">
+                      {[r.assignedToName ?? 'Unassigned', RFI_PRIORITY_LABELS[r.priority],
+                        r.costImpactLevel !== 'no' ? 'Cost impact' : '', r.timeImpactLevel !== 'no' ? 'Time impact' : '',
+                        r.noticeLetterStatus === 'shared' ? 'Letter shared' : r.noticeLetterStatus === 'draft' ? 'Letter draft' : ''].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                   flagged={hasImpact || overdue}
                   onOpen={() => navigate(`/projects/${projectId}/rfis/${r.id}`)}
-                  selection={!readOnly && canDelete ? { checked: selected, label: `Select ${r.rfiNumber ?? r.subject}`, onToggle: toggle } : undefined}
+                  selection={!readOnly && canWriteLetters ? { checked: selected, label: `Select ${r.rfiNumber ?? r.subject}`, onToggle: toggle } : undefined}
                 />
               );
             }}
@@ -460,9 +484,10 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
       <UploadRfiModal open={uploadOpen} onClose={() => setUploadOpen(false)} projectId={projectId} />
       <RfiNoticeLetterModal
         open={Boolean(letterRfi)}
-        onClose={() => setLetterRfi(null)}
+        onClose={() => { setLetterRfi(null); setCombine(false); }}
         projectId={projectId}
         rfi={letterRfi}
+        otherRfis={combine ? rfiRows.filter((r) => selectedIds.has(r.id) && r.id !== letterRfi?.id && (r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no')) : undefined}
         project={projectQuery.data}
         members={membersQuery.data ?? []}
       />

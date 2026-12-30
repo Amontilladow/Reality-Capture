@@ -95,13 +95,13 @@ def test_converts_one_file_and_keeps_an_arabic_name(client):
 
 
 def test_strips_folders_and_odd_characters_from_the_name(client):
-    res = client.post("/run", files={"file": ("../../etc/pass;wd.pdf", b"x")}, data={"target": "png"})
+    res = client.post("/run", files={"file": ("../../etc/pass;wd.dwg", b"x")}, data={"target": "png"})
     assert res.status_code == 200
     assert unquote(res.headers["x-convert-filename"]) == "pass_wd.png"
 
 
 def test_several_outputs_come_back_as_one_zip(client):
-    res = client.post("/run", files={"file": ("pages.pdf", b"x")}, data={"target": "png"})
+    res = client.post("/run", files={"file": ("pages.dwg", b"x")}, data={"target": "png"})
     assert res.status_code == 200
     assert res.headers["content-type"] == "application/zip"
     assert res.headers["x-convert-files"] == "3"
@@ -133,7 +133,7 @@ def test_passes_on_the_converters_own_error(client):
 def test_the_converter_never_sees_this_services_secrets(client, monkeypatch):
     monkeypatch.setenv("INTERNAL_SERVICE_SECRET", "s3cret")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
-    res = client.post("/run", files={"file": ("env.pdf", b"x")}, data={"target": "png"})
+    res = client.post("/run", files={"file": ("env.dwg", b"x")}, data={"target": "png"})
     assert res.status_code == 200
     env = res.json()
     assert "INTERNAL_SERVICE_SECRET" not in env and "ANTHROPIC_API_KEY" not in env
@@ -141,3 +141,31 @@ def test_the_converter_never_sees_this_services_secrets(client, monkeypatch):
     assert Path(env["HOME"]).name == "filee-home"
     assert not any("s3cret" in v for v in env.values())
     assert os.environ["INTERNAL_SERVICE_SECRET"] == "s3cret"
+
+
+def _pdf(pages: int) -> bytes:
+    from PIL import Image
+
+    sheets = [Image.new("RGB", (1684, 1191), "white") for _ in range(pages)]
+    buf = io.BytesIO()
+    sheets[0].save(buf, format="PDF", save_all=True, append_images=sheets[1:], resolution=101.6)
+    return buf.getvalue()
+
+
+def test_pdf_to_tiff_keeps_every_page_in_one_file_without_the_converter(client):
+    from PIL import Image
+
+    res = client.post("/run", files={"file": ("plans.pdf", _pdf(3))}, data={"target": "png"})
+    assert res.status_code == 200
+    assert zipfile.ZipFile(io.BytesIO(res.content)).namelist() == ["plans-1.png", "plans-2.png", "plans-3.png"]
+    convert._targets_cache["pdf"] = ["tiff"]
+    res = client.post("/run", files={"file": ("plans.pdf", _pdf(3))}, data={"target": "tiff"})
+    assert res.status_code == 200
+    with Image.open(io.BytesIO(res.content)) as picture:
+        assert picture.n_frames == 3
+
+
+def test_a_damaged_pdf_says_why(client):
+    res = client.post("/run", files={"file": ("broken.pdf", b"not a pdf")}, data={"target": "png"})
+    assert res.status_code == 422
+    assert "could not be opened" in res.json()["detail"]

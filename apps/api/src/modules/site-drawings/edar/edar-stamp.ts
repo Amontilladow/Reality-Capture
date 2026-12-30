@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont } from 'pdf-lib';
-import type { EdarStamp } from '@engineeringos/types';
+import { STAMP_SCALE, type EdarStamp } from '@engineeringos/types';
 
 // The two controlled EDAR stamps (GREEN "M4 ENGINEERING / REVIEWED & RELEASED / RELEASED FOR CONSTRUCTION" with reviewer,
 // release date, revision and release reference; AMBER "M4 ENGINEERING / PENDING REVIEW / NOT RELEASED FOR CONSTRUCTION"),
@@ -30,14 +30,14 @@ export async function buildEdarStampedCopy(original: Buffer, stamp: EdarStamp, f
       rot === 90 ? { x: v, y: u } : rot === 180 ? { x: w - u, y: v } : rot === 270 ? { x: w - v, y: h - u } : { x: u, y: h - v };
 
     const margin = Math.max(8, vw * 0.015);
-    let sw = Math.max(110, vw * 0.2); // stamp width
+    let sw = Math.max(110, vw * 0.2) * STAMP_SCALE; // stamp width
     const pad = sw * 0.045;
     const headH = sw * 0.115; // line 1 and 2
     const line3H = sw * 0.075;
     const detH = sw * 0.05;
     const gap = sw * 0.025;
     let total = pad * 2 + headH * 2 + line3H + gap * 3 + stamp.details.length * (detH + gap * 0.6) + (footer ? detH + gap : 0);
-    const k = Math.min(1, (vh * 0.24) / total);
+    const k = Math.min(1, (vh * 0.24 * STAMP_SCALE) / total);
     sw *= k; total *= k;
 
     const fit = (text: string, f: PDFFont, targetW: number, maxH: number) => Math.min(maxH, (targetW / f.widthOfTextAtSize(text, 100)) * 100);

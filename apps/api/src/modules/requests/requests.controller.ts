@@ -24,6 +24,8 @@ export class RequestsController {
   @Get('mine') async mine(@CurrentUser() u: AuthenticatedUser, @Query('team') team?: string) { return ok(await this.svc.listMine(u, team)); }
   @Get('inbox') async inbox(@CurrentUser() u: AuthenticatedUser, @Query('team') team?: string) { return ok(await this.svc.inbox(u, team)); }
 
+  @Get('all') async all(@CurrentUser() u: AuthenticatedUser, @Query('team') team?: string) { return ok(await this.svc.listAll(u, team)); }
+
   @Get('admin/roles') async roles(@CurrentUser() u: AuthenticatedUser) { return ok(await this.svc.listRoleHolders(u)); }
   @Put('admin/roles/:roleKey')
   async setRole(@CurrentUser() u: AuthenticatedUser, @Param('roleKey') roleKey: string, @Body() dto: RoleHoldersDto) {

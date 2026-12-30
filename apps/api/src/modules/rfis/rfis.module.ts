@@ -12,10 +12,13 @@ import { StorageModule } from '../storage/storage.module';
 import { MessagingModule } from '../messaging/messaging.module';
 import { RiskModule } from '../risk/risk.module';
 
+import { RfiPrefillService } from './rfi-prefill.service';
+import { AiClientModule } from '../ai-platform/ai-service-client/ai-client.module';
+
 @Module({
-  imports: [NotificationsModule, StorageModule, MessagingModule, RiskModule],
+  imports: [NotificationsModule, StorageModule, MessagingModule, RiskModule, AiClientModule],
   controllers: [RfisController, RfiExternalAccessController, RfiExternalAccessPublicController],
-  providers: [RfisService, RfiAttachmentsService, RfiCommentsService, RfiNoticeLettersService, RfiExportService, RfiExternalAccessService],
+  providers: [RfisService, RfiAttachmentsService, RfiCommentsService, RfiNoticeLettersService, RfiExportService, RfiExternalAccessService, RfiPrefillService],
   exports: [RfisService, RfiAttachmentsService, RfiCommentsService],
 })
 export class RfisModule {}

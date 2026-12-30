@@ -61,7 +61,7 @@ const { data, meta } = await res.json();
 console.log(\`\${meta.total} projects\`, data.map((p) => p.name));`;
 
 const LIST_ENVELOPE = `{
-  "data": [ { "id": "6f1c…", "name": "Yamm Beach Villas", … } ],
+  "data": [ { "id": "6f1c…", "name": "Sample Villas Project", … } ],
   "meta": { "page": 1, "perPage": 50, "total": 2, "totalPages": 1 },
   "error": null
 }`;
