@@ -37,3 +37,31 @@ describe('parseRfiDocument', () => {
     expect(parseRfiReply('Dear Sir,\nFollow S-301.')).toBe('Dear Sir,\nFollow S-301.');
   });
 });
+
+describe('the client RFI form with a consultant reply sheet', () => {
+  const text = [
+    'PMC | EllisDon RFINo. | P0059-K00555-M4C-RFI-EL-000001',
+    'Discipline [ 11 Arch 1 Civil/Struct | Elec 11Mech 11 Landscape 11 Interior Design 1 | Others',
+    'REQUEST FOR INFORMATON TITLE: Trench location & Size of Main Electrical intake room',
+    'QUERY: Attachments:',
+    'With reference to the drawings listed below: 2 Specification',
+    'Kindly review and confirm which drawings are to be followed.',
+    'CONTRACTOR PROPOSAL (if any):',
+    'RESPONSE BY CONSULTANT RESIDENT ENGINEER/ PMC: STATUS',
+    'Refer to the response provided below.',
+    'AECOM Response:',
+    'Structural Comments :',
+    'There is no objection to the proposed location.',
+    'Richi',
+  ].join('\n');
+
+  it('reads number, title, question, discipline and the reply sheet', () => {
+    expect(parseRfiDocument(text)).toMatchObject({
+      reference: 'P0059-K00555-M4C-RFI-EL-000001',
+      subject: 'Trench location & Size of Main Electrical intake room',
+      question: 'With reference to the drawings listed below:\nKindly review and confirm which drawings are to be followed.',
+      discipline: 'electrical',
+      answer: 'Structural Comments :\nThere is no objection to the proposed location.',
+    });
+  });
+});

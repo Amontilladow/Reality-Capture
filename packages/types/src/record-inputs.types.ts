@@ -118,6 +118,7 @@ export interface UpdateRfiInput extends RfiImpactInput {
   status?: 'void';
   discipline?: RfiDiscipline;
   disciplineOther?: string;
+  originReference?: string;
 }
 
 // ── Snags ────────────────────────────────────────────────────────────────────

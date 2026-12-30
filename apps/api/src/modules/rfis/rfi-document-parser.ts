@@ -14,7 +14,8 @@ export interface RfiDocumentFields {
 
 const LABELS = {
   reference: /(?:rfi|request for information)\s*(?:ref(?:erence)?\.?|no\.?|number|#)|(?:our\s+)?ref(?:erence)?\.?\s*(?:no\.?|number)?/,
-  subject: /subject|title|rfi title/,
+  // "informat\w*": the client's own form spells it "INFORMATON".
+  subject: /subject|(?:(?:rfi|request for informat\w*) )?title/,
   discipline: /discipline|trade/,
   question: /(?:description of (?:the )?)?(?:query|question)s?(?: ?\/ ?clarification)?(?: description| details)?|information (?:required|requested)|description|clarification required/,
   answer: /(?:consultant(?:'s)?|engineer(?:'s)?|designer(?:'s)?|client(?:'s)?)? ?(?:response|reply|answer)(?: ?\/ ?(?:comments?|instruction))?/,
@@ -35,6 +36,10 @@ function match(line: string, key: Key): string | null {
 
 const isLabel = (line: string) => STOP.test(line.trim()) || (Object.keys(LABELS) as Key[]).some((k) => match(line, k) !== null);
 
+// Forms with a tick-box column beside the question ("□ Specification", read by OCR as "2 Specification") put
+// that column on the same lines as the text.
+const SIDE_COLUMN = /(?:^|\s+)(?:attachments\s*:|(?:[□☐☒■▪◻]|\.?\d|[aoO])\s*(?:specifications?|drawings|b[o0]q|others))\s*$/i;
+
 function single(lines: string[], key: Key): string | undefined {
   for (let i = 0; i < lines.length; i++) {
     const rest = match(lines[i], key);
@@ -50,9 +55,9 @@ function block(lines: string[], key: Key): string | undefined {
   for (let i = 0; i < lines.length; i++) {
     const rest = match(lines[i], key);
     if (rest === null) continue;
-    const out = rest ? [rest] : [];
+    const out = [rest];
     for (let j = i + 1; j < lines.length && !isLabel(lines[j]); j++) out.push(lines[j].trim());
-    const text = out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    const text = out.map((l) => l.replace(SIDE_COLUMN, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     if (text) return text;
   }
   return undefined;
@@ -63,6 +68,38 @@ const DISCIPLINES: [RegExp, RfiDiscipline][] = [
   [/mech/i, 'mechanical'], [/\belv\b/i, 'elv'], [/elec/i, 'electrical'], [/plumb|drain/i, 'plumbing'],
   [/\bmep\b|fire/i, 'mep_general'], [/\binfra/i, 'infra'], [/civil/i, 'civil'],
 ];
+
+// A consultant's own reply sheet: a heading such as "AECOM Response:" with everything under it being the reply,
+// including its own sub-headings. It beats the form's response box, which then only says "see below".
+const REPLY_HEADING = /^\s*(?:[A-Z][\w&.'-]* ){0,3}(?:response|reply)\s*:\s*$/i;
+
+function replySheet(lines: string[]): string | undefined {
+  const start = lines.findIndex((l) => REPLY_HEADING.test(l));
+  if (start < 0) return undefined;
+  const out: string[] = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^\s*page \d+ of \d+/i.test(lines[i]) || /^\s*quality request for informat/i.test(lines[i])) break;
+    out.push(lines[i].trim());
+  }
+  // Signatures under the reply come through as a stray word or two without punctuation.
+  while (out.length && /^$|^(?:\S+\s*){1,3}$/.test(out[out.length - 1]) && !/[.:;)]$/.test(out[out.length - 1])) out.pop();
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() || undefined;
+}
+
+// The discipline code inside the RFI number ("…-RFI-EL-000001"). Tick boxes don't survive text extraction.
+const CODES: Record<string, RfiDiscipline> = {
+  AR: 'architectural', ST: 'structural', CV: 'civil', CI: 'civil', EL: 'electrical', ME: 'mechanical', HV: 'hvac',
+  PL: 'plumbing', ELV: 'elv', MEP: 'mep_general', ID: 'interior_design', IN: 'infra',
+};
+
+function disciplineOf(line: string | undefined, reference: string | undefined): RfiDiscipline | undefined {
+  const code = /[-/]RFI[-/]([A-Z]{2,3})[-/]/i.exec(reference ?? '')?.[1]?.toUpperCase();
+  if (code && CODES[code]) return CODES[code];
+  if (!line) return undefined;
+  // A line naming several disciplines is the row of tick boxes, not the chosen one.
+  const found = DISCIPLINES.filter(([re]) => re.test(line)).map(([, d]) => d);
+  return /\barch/i.test(line) && /\belec/i.test(line) ? undefined : found[0];
+}
 
 /** "12/01/2027" (day first), "12-Jan-2027" or "2027-01-12" as an ISO date. */
 function isoDate(value: string | undefined): string | undefined {
@@ -80,14 +117,14 @@ function isoDate(value: string | undefined): string | undefined {
 
 export function parseRfiDocument(text: string): RfiDocumentFields {
   const lines = text.replace(/\r/g, '').split('\n');
-  const reference = single(lines, 'reference') ?? /\b[A-Z0-9]{2,}(?:[-/][A-Z0-9]{1,})*[-/]RFI[-/][A-Z0-9\-/]*\d+\b/i.exec(text)?.[0];
-  const disciplineText = single(lines, 'discipline');
+  // A document number carrying "RFI" is the surest reference: form tables often put its label mid-row.
+  const reference = /\b[A-Z0-9]{2,}(?:[-/][A-Z0-9]{1,})*[-/]RFI[-/][A-Z0-9\-/]*\d+\b/i.exec(text)?.[0] ?? single(lines, 'reference');
   return {
     reference: reference?.slice(0, 255),
     subject: single(lines, 'subject')?.slice(0, 500),
     question: block(lines, 'question'),
-    discipline: disciplineText ? DISCIPLINES.find(([re]) => re.test(disciplineText))?.[1] : undefined,
-    answer: block(lines, 'answer'),
+    discipline: disciplineOf(single(lines, 'discipline'), reference),
+    answer: replySheet(lines) ?? block(lines, 'answer'),
     dueDate: isoDate(single(lines, 'dueDate')),
   };
 }
@@ -95,5 +132,5 @@ export function parseRfiDocument(text: string): RfiDocumentFields {
 /** A reply file: its "Response" section, or the whole text when it is a plain letter. */
 export function parseRfiReply(text: string): string | undefined {
   const lines = text.replace(/\r/g, '').split('\n');
-  return block(lines, 'answer') ?? (text.replace(/\n{3,}/g, '\n\n').trim() || undefined);
+  return replySheet(lines) ?? block(lines, 'answer') ?? (text.replace(/\n{3,}/g, '\n\n').trim() || undefined);
 }

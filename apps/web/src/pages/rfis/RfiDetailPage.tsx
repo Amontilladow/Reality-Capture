@@ -24,6 +24,7 @@ import { StampPanel } from './detail/RfiDetailFields';
 import { OrganizationSlotRow } from './detail/OrganizationSlotRow';
 import { AttachmentSection } from './detail/AttachmentSection';
 import { rfiPermissions } from './detail/rfi-permissions';
+import { CorrectRfiModal } from './detail/CorrectRfiModal';
 import { RfiActionBar } from './detail/RfiActionBar';
 import { RfiCommentsSection } from './detail/RfiCommentsSection';
 import { RfiAuditTrail } from './detail/RfiAuditTrail';
@@ -40,6 +41,7 @@ export default function RfiDetailPage() {
 
   const [answerDraft, setAnswerDraft] = useState('');
   const [composeEmailOpen, setComposeEmailOpen] = useState(false);
+  const [correctOpen, setCorrectOpen] = useState(false);
 
   const rfiQuery = useQuery({
     queryKey: ['rfi', projectId, rfiId],
@@ -160,6 +162,9 @@ export default function RfiDetailPage() {
         actions={
           <>
             <SaveButton itemType="rfi" itemId={rfi.id} />
+            {canManageRfis && (
+              <button type="button" className="btn-secondary" onClick={() => setCorrectOpen(true)}>Correct details</button>
+            )}
             {!isSubcontractor && (
               <AnimatedButton animation={aMail} onClick={() => setComposeEmailOpen(true)} className="btn-secondary ">
                 Email
@@ -186,6 +191,8 @@ export default function RfiDetailPage() {
       {deleteRfiMutation.isError && (
         <div className="px-6 pt-4 text-xs text-danger">{apiErrorMessage(deleteRfiMutation.error)}</div>
       )}
+
+      {correctOpen && <CorrectRfiModal projectId={projectId} rfi={rfi} onClose={() => setCorrectOpen(false)} onSaved={invalidateAll} />}
 
       {projectId && (
         <EmailComposerModal
