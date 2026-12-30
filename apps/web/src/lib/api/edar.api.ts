@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost, apiPut } from './client';
+import { apiGet, apiPost, apiPut } from './client';
 import { presignedUpload } from './storage-upload';
 import type {
   CompanyRole, EdarAction, EdarDashboard, EdarDrawingReview, EdarProjectSettings, EdarConsultantCode,

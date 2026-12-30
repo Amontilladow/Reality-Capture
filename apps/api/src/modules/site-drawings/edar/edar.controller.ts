@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { EDAR_REVIEWER_COMPANY_ROLES, type AuthenticatedUser, type CompanyRole } from '@engineeringos/types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
