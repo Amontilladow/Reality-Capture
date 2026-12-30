@@ -5,6 +5,13 @@ import { EDAR_REGISTER_FILTER_STATUSES } from '@engineeringos/types';
 // Read helpers shared by SiteDrawingsService (register, download gate) and EdarService. Plain functions over a tenant
 // transaction, so neither service depends on the other.
 
+// The reviewer is never chosen: it is whoever released the drawing, otherwise whoever last acted on it. Derived on
+// read, so releases made before the name was recorded automatically still show the person who made them.
+export const REVIEWER_SQL = `coalesce(
+  (SELECT rr.reviewer_id FROM drawing_release_records rr WHERE rr.cycle_id = c.id AND rr.invalidated_at IS NULL ORDER BY rr.released_at DESC LIMIT 1),
+  CASE WHEN c.first_disposition_at IS NULL AND c.status IN ('PENDING_REVIEW', 'REVIEW_REQUIRED') THEN NULL ELSE c.responsible_reviewer_id END,
+  c.first_disposition_by)`;
+
 // The active M4 Engineering release of one revision (what the GREEN stamp prints), or null.
 export async function loadActiveRelease(sql: TransactionSql, revisionId: string): Promise<(EdarReleaseStampDetails & { id: string }) | null> {
   const [r] = await sql<{ id: string; releaseRef: string; reviewerName: string; releasedAt: Date; revisionNumber: string }[]>`
@@ -30,7 +37,7 @@ export async function loadRowSummaries(sql: TransactionSql, projectId: string, r
     LEFT JOIN LATERAL (
       SELECT * FROM drawing_review_cycles c WHERE c.revision_id = r.id ORDER BY (c.closed_at IS NULL) DESC, c.created_at DESC LIMIT 1
     ) c ON true
-    LEFT JOIN users u ON u.id = c.responsible_reviewer_id
+    LEFT JOIN users u ON u.id = ${sql.unsafe(REVIEWER_SQL)}
     WHERE r.project_id = ${projectId} AND r.id = ANY(${revisionIds}::uuid[])`;
   const now = Date.now();
   for (const r of rows) {

@@ -70,7 +70,7 @@ export function EngineeringReviewPanel({ projectId, drawingId, drawingNumber, re
           <span className="text-xs text-ink-500">Consultant: {consultantCode ? (consultantCode === 'A' ? r.settings.codeALabel : r.settings.codeBLabel) : (c?.consultantStatus ?? 'not approved')}</span>
         </div>
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div><dt className="text-ink-500">Reviewer</dt><dd className="text-ink-100">{c?.responsibleReviewerName ?? 'Not assigned'}</dd></div>
+          <div><dt className="text-ink-500">Reviewer</dt><dd className="text-ink-100">{r.activeRelease?.reviewerName ?? c?.responsibleReviewerName ?? 'Set automatically when reviewed'}</dd></div>
           <div><dt className="text-ink-500">Submitted</dt><dd className="text-ink-100">{c?.submittedAt ? `${formatDateTime(c.submittedAt)}${c.submittedByName ? ` by ${c.submittedByName}` : ''}` : c?.origin === 'backfill' ? 'Existing drawing (no submission)' : 'Not submitted'}</dd></div>
           <div><dt className="text-ink-500">24-hour SLA</dt><dd><SlaCell slaDueAt={c?.slaDueAt} disposed={Boolean(c?.firstDispositionAt)} released={released} /></dd></div>
           <div><dt className="text-ink-500">Open actions</dt><dd className="text-ink-100 tabular-nums">{openActions.length}</dd></div>

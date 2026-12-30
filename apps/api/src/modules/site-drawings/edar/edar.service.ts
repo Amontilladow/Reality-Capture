@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { REVIEWER_SQL } from './edar-queries';
 import type { TransactionSql } from 'postgres';
 import {
   EDAR_CODE_TO_STATUS, EDAR_DEFAULT_SLA, EDAR_ESCALATION_COMPANY_ROLES, EDAR_REVIEWER_COMPANY_ROLES, M4_RELEASE_STATUS_LABELS,
@@ -295,7 +296,7 @@ export class EdarService {
           await sql`
             UPDATE drawing_review_cycles SET submitted_by = ${u.id}, submitted_at = ${now}, submission_note = ${input.note?.trim() || null},
               consultant_status = ${status}, sla_due_at = ${due}, reminder_due_at = ${reminder}, escalation_due_at = ${escalation},
-              responsible_reviewer_id = coalesce(responsible_reviewer_id, ${settings.defaultReviewerId}), updated_at = now()
+              updated_at = now()
             WHERE id = ${c.id}`;
           c.submittedAt = now; c.slaDueAt = due;
         }
@@ -702,9 +703,9 @@ export class EdarService {
       if (!dr) throw new NotFoundException('Drawing not found in this project.');
       const settings = await this.loadSettings(sql, projectId);
       const name = (alias: string) => sql.unsafe(`NULLIF(btrim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), '')`);
-      const [cyc] = dr.currentRevisionId ? await sql<(CycleRow & { submittedByName: string | null; reviewerName: string | null })[]>`
-        SELECT c.*, ${name('us')} AS submitted_by_name, ${name('ur')} AS reviewer_name FROM drawing_review_cycles c
-        LEFT JOIN users us ON us.id = c.submitted_by LEFT JOIN users ur ON ur.id = c.responsible_reviewer_id
+      const [cyc] = dr.currentRevisionId ? await sql<(CycleRow & { submittedByName: string | null; reviewerName: string | null; reviewerUserId: string | null })[]>`
+        SELECT c.*, ${name('us')} AS submitted_by_name, ${name('ur')} AS reviewer_name, ur.id AS reviewer_user_id FROM drawing_review_cycles c
+        LEFT JOIN users us ON us.id = c.submitted_by LEFT JOIN users ur ON ur.id = ${sql.unsafe(REVIEWER_SQL)}
         WHERE c.revision_id = ${dr.currentRevisionId} ORDER BY (c.closed_at IS NULL) DESC, c.created_at DESC LIMIT 1` : [];
       const commentRows = await sql<{ id: string; commentRef: string; scope: 'drawing' | 'package'; packageLabel: string | null; appliesToEntirePackage: boolean; originalText: string; pageRef: string | null; locationRef: string | null; discipline: string | null; requiredAction: string | null; createdByName: string | null; createdAt: Date }[]>`
         SELECT c.id, c.comment_ref, c.scope, c.package_label, c.applies_to_entire_package, c.original_text, c.page_ref, c.location_ref, c.discipline,
@@ -731,7 +732,7 @@ export class EdarService {
         id: cyc.id, drawingId: cyc.drawingId, revisionId: cyc.revisionId, status: cyc.status, origin: cyc.origin, holdKind: cyc.holdKind,
         holdReason: cyc.holdReason, holdClarification: cyc.holdClarification, consultantStatus: cyc.consultantStatus, submittedBy: cyc.submittedBy,
         submittedByName: cyc.submittedByName, submittedAt: iso(cyc.submittedAt), submissionNote: cyc.submissionNote, slaDueAt: iso(cyc.slaDueAt),
-        firstDispositionAt: iso(cyc.firstDispositionAt), responsibleReviewerId: cyc.responsibleReviewerId, responsibleReviewerName: cyc.reviewerName,
+        firstDispositionAt: iso(cyc.firstDispositionAt), responsibleReviewerId: cyc.reviewerUserId, responsibleReviewerName: cyc.reviewerName,
         closedAt: iso(cyc.closedAt), closedReason: cyc.closedReason, createdAt: iso(cyc.createdAt)!,
       } : null;
       return {
@@ -768,7 +769,7 @@ export class EdarService {
         WHERE a.project_id = ${projectId} AND a.status IN ('OPEN', 'ASSIGNED', 'PENDING_VERIFICATION') GROUP BY 1 ORDER BY 2 DESC, 1`;
       const overdueItems = await sql<{ drawingId: string; drawingNumber: string; revisionNumber: string; slaDueAt: Date; reviewerName: string | null }[]>`
         SELECT c.drawing_id, d.drawing_number, r.revision_number, c.sla_due_at, NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS reviewer_name
-        FROM drawing_review_cycles c JOIN site_drawings d ON d.id = c.drawing_id JOIN site_drawing_revisions r ON r.id = c.revision_id LEFT JOIN users u ON u.id = c.responsible_reviewer_id
+        FROM drawing_review_cycles c JOIN site_drawings d ON d.id = c.drawing_id JOIN site_drawing_revisions r ON r.id = c.revision_id LEFT JOIN users u ON u.id = ${sql.unsafe(REVIEWER_SQL)}
         WHERE c.project_id = ${projectId} AND c.closed_at IS NULL AND c.sla_due_at < now() AND c.first_disposition_at IS NULL ORDER BY c.sla_due_at LIMIT 20`;
       const mine = await sql<{ applicabilityId: string; drawingId: string; drawingNumber: string; commentRef: string; status: EdarActionStatus; dueDate: Date | null }[]>`
         SELECT a.id AS applicability_id, a.drawing_id, d.drawing_number, c.comment_ref, a.status, a.due_date
