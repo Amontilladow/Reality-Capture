@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { copyFileSync, mkdirSync } from 'node:fs';
 
 // Standalone build of the personal website for moe.m4os.com (owner's spec, 27 Dec 2026):
 //   pnpm --filter web build:personal   ->   apps/web/dist-personal/
@@ -24,11 +25,28 @@ function siteMeta(): Plugin {
   };
 }
 
+// A copy of index.html under each page's folder, so a visitor who opens or refreshes moe.m4os.com/experience (or a
+// shared link to it) gets the site instead of the host's Not Found. Keep in step with PERSONAL_SITE_PAGES.
+export const PERSONAL_SITE_PAGE_FOLDERS = ['experience', 'expertise', 'm4os', 'portfolio', 'contact'] as const;
+function pageFolders(): Plugin {
+  return {
+    name: 'personal-site-page-folders',
+    apply: 'build',
+    closeBundle() {
+      const out = path.resolve(__dirname, 'dist-personal');
+      for (const folder of PERSONAL_SITE_PAGE_FOLDERS) {
+        mkdirSync(path.join(out, folder), { recursive: true });
+        copyFileSync(path.join(out, 'index.html'), path.join(out, folder, 'index.html'));
+      }
+    },
+  };
+}
+
 export default defineConfig({
   root: path.resolve(__dirname, 'personal'),
   publicDir: path.resolve(__dirname, 'personal/public'),
   envDir: __dirname,
-  plugins: [react(), siteMeta()],
+  plugins: [react(), siteMeta(), pageFolders()],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
   optimizeDeps: { include: ['@engineeringos/types'] },
   build: {

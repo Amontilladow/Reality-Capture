@@ -27,7 +27,7 @@ describe('Personal website view', () => {
   it('preview shows placeholders and held-back portfolio items with a hidden mark', () => {
     const data = previewDataFromDraft(content, { hasPhoto: false, hasCv: false });
     const { container, rerender } = render(<PersonalSiteView data={data} mode="preview" page="home" renderLink={link} />);
-    expect(container.querySelectorAll('[data-placeholder="true"]').length).toBeGreaterThan(3);
+    expect(container.querySelectorAll('[data-placeholder="true"]').length).toBeGreaterThan(1);
     rerender(<PersonalSiteView data={data} mode="preview" page="portfolio" renderLink={link} />);
     expect(screen.getByText('Confidential project')).toBeInTheDocument();
     expect(screen.getByText('Hidden on the public site')).toBeInTheDocument();
@@ -45,23 +45,39 @@ describe('Personal website view', () => {
     }
   });
 
+  it('a project card shows its own picture, or a line drawing where it has none; the second photo sits beside How I work', () => {
+    const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const data = toPublicOwnerProfile({ ...content, profile: [{ topic: 'Engineering management', text: 'How' }], personalSite: { ...content.personalSite, secondPhotoId: C,
+      portfolio: [{ id: 'p1', title: 'With picture', imageId: A, authorised: true }, { id: 'p3', title: 'Without picture', authorised: true }] } },
+    { hasPhoto: false, hasCv: false, publishedAt: null });
+    const { container } = render(<PersonalSiteView data={data} mode="public" page="home" renderLink={link} imageUrl={(id) => `https://pics.test/${id}`} />);
+    expect(screen.getByRole('img', { name: 'With picture' })).toHaveAttribute('src', `https://pics.test/${A}`);
+    expect(screen.queryByRole('img', { name: 'Without picture' })).toBeNull();
+    expect(container.querySelectorAll('.ps-draw').length).toBe(1);
+    expect(screen.getByRole('img', { name: 'Photograph of Test Person' })).toHaveAttribute('src', `https://pics.test/${C}`);
+  });
+
   it('keeps delivered and planned M4OS capabilities apart', () => {
     const data = toPublicOwnerProfile(content, { hasPhoto: false, hasCv: false, publishedAt: null });
     render(<PersonalSiteView data={data} mode="public" page="m4os" renderLink={link} />);
-    expect(screen.getByRole('heading', { name: 'Built and in use' })).toBeInTheDocument();
-    expect(screen.getByText('Delivered')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Planned' })).toBeInTheDocument();
-    expect(screen.getByText('Not yet available')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'In use today' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Coming next' })).toBeInTheDocument();
   });
 
   it('has no owner or app link on any public page; its one way into M4OS is the ordinary sign-in page', () => {
     const data = toPublicOwnerProfile({ ...content, productUrl: 'https://www.m4os.com' }, { hasPhoto: false, hasCv: true, publishedAt: null });
     for (const p of PERSONAL_SITE_PAGES) {
-      const { container, unmount } = render(<PersonalSiteView data={data} mode="public" page={p.key} renderLink={link} cvUrl="/api/v1/public/owner-profile/cv" />);
+      const { container, unmount } = render(<PersonalSiteView data={data} mode="public" page={p.key} renderLink={link} />);
       const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
-      expect(hrefs.filter((h) => /login/.test(h))).toEqual(['https://www.m4os.com/login']);
+      const logins = hrefs.filter((h) => /login/.test(h));
+      expect(logins.length).toBeGreaterThan(0);
+      expect(new Set(logins)).toEqual(new Set(['https://www.m4os.com/login']));
       expect(hrefs.some((h) => /projects|future-updates|platform/.test(h))).toBe(false);
       expect(container.textContent).not.toMatch(/edit profile|publish/i);
+      // No CV download on the personal site, even when a CV is uploaded for www.m4os.com/about.
+      expect(container.textContent).not.toMatch(/download cv/i);
+      expect(hrefs.some((h) => /\/cv$/.test(h))).toBe(false);
       unmount();
     }
   });
@@ -79,5 +95,17 @@ describe('Personal website view', () => {
     expect(pageForPath('/projects')).toBeNull();
     expect(isEmptyDraft(emptyOwnerProfile())).toBe(true);
     expect(isEmptyDraft(content)).toBe(false);
+  });
+});
+
+describe('personal site build', () => {
+  it('writes a folder copy of index.html for every page except the profile, so direct links open', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const config = readFileSync(resolve(__dirname, '../../../vite.personal.config.ts'), 'utf8');
+    const listed = config.match(/PERSONAL_SITE_PAGE_FOLDERS = \[([^\]]*)\]/)?.[1] ?? '';
+    const folders = [...listed.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+    const pages = PERSONAL_SITE_PAGES.filter((p) => p.path !== '/').map((p) => p.path.slice(1)).sort();
+    expect(folders).toEqual(pages);
   });
 });

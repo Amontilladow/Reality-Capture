@@ -5,7 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { emptyOwnerProfile, type OwnerProfileAdminView } from '@engineeringos/types';
 import { readStartingDraft } from '../../components/personal-site/personal-site-data';
 
-const api = vi.hoisted(() => ({ getOwnerProfile: vi.fn(), saveOwnerProfile: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getOwnerProfile: vi.fn(), saveOwnerProfile: vi.fn(), ownerProfileFileUrl: vi.fn(), ownerProfileImageUrls: vi.fn(),
+  uploadOwnerProfileImage: vi.fn(), removeOwnerProfileImage: vi.fn(),
+}));
 vi.mock('../../lib/api/owner-profile.api', () => api);
 vi.mock('../../lib/api/client', () => ({ apiErrorMessage: () => 'Not found.' }));
 
@@ -53,6 +56,24 @@ describe('Personal website preview (Future updates, owner only)', () => {
     await userEvent.upload(await screen.findByLabelText('Load starting draft file'), draftFile(sample));
     await userEvent.click(await screen.findByRole('button', { name: 'Save as draft' }));
     expect(api.saveOwnerProfile).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'File Name' }));
+  });
+
+  it('adds a project picture: uploads it, saves its id into the draft and shows it in the preview', async () => {
+    const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const draft = { ...emptyOwnerProfile(), headline: 'Saved', personalSite: { ...emptyOwnerProfile().personalSite, executiveSummary: 'x',
+      portfolio: [{ id: 'pf-1', title: 'Tower', kind: 'Project', organisation: '', location: '', period: '', role: '', summary: '', url: '', imageId: '', authorised: true }] } };
+    const withPic = { ...draft, personalSite: { ...draft.personalSite, portfolio: [{ ...draft.personalSite.portfolio[0], imageId: A }] } };
+    api.getOwnerProfile.mockResolvedValue(view({ storageReady: true, draft }));
+    api.ownerProfileImageUrls.mockResolvedValue({});
+    api.uploadOwnerProfileImage.mockResolvedValue(A);
+    api.saveOwnerProfile.mockResolvedValue(view({ storageReady: true, draft: withPic, updatedAt: '2026-12-30T21:00:00Z' }));
+    renderIt();
+    const input = await screen.findByLabelText('Add picture: Tower');
+    api.ownerProfileImageUrls.mockResolvedValue({ [A]: 'https://signed.test/a' });
+    await userEvent.upload(input, new File(['x'], 'tower.jpg', { type: 'image/jpeg' }));
+    expect(api.saveOwnerProfile).toHaveBeenCalledWith(expect.objectContaining({ personalSite: expect.objectContaining({ portfolio: [expect.objectContaining({ imageId: A })] }) }));
+    expect(await screen.findByRole('img', { name: 'Tower' })).toHaveAttribute('src', 'https://signed.test/a');
+    expect(api.removeOwnerProfileImage).not.toHaveBeenCalled();
   });
 
   it('shows an error, not the site, when the owner profile cannot be read', async () => {

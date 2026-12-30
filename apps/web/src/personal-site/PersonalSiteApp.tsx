@@ -129,7 +129,7 @@ export function PersonalSiteApp({ load = fetchPublishedProfile }: { load?: () =>
       page={page}
       renderLink={renderLink}
       photoUrl={state.data.hasPhoto ? `${files}/photo` : null}
-      cvUrl={state.data.hasCv ? `${files}/cv` : null}
+      imageUrl={(id) => `${files}/image/${encodeURIComponent(id)}`}
     />
   );
 }
