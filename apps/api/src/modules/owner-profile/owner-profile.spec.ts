@@ -53,6 +53,15 @@ describe('Owner profile: who can reach what', () => {
     expect(Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, PublicOwnerProfileController)).toBeUndefined();
   });
 
+  it('keeps a project link only when it is a plain https address', () => {
+    const c = normaliseOwnerProfile({ personalSite: { portfolio: [
+      { title: 'A', url: 'https://example.com/project' },
+      { title: 'B', url: 'javascript:alert(1)' },
+      { title: 'C', url: 'http://example.com' },
+    ] } });
+    expect(c.personalSite.portfolio.map((p) => p.url)).toEqual(['https://example.com/project', '', '']);
+  });
+
   it('the published photo and CV can be shown on another site (moe.m4os.com)', () => {
     const headers: Array<{ name: string; value: string }> = Reflect.getMetadata('__headers__', PublicOwnerProfileController.prototype.file);
     expect(headers).toEqual(expect.arrayContaining([{ name: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }]));

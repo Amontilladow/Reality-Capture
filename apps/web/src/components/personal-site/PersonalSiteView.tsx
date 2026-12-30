@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Placeholder } from '../owner-profile/AboutDeveloperView';
 import { PERSONAL_SITE_PAGES, type PersonalSiteData, type PersonalSitePage } from './personal-site-data';
+import { PersonalSiteHome } from './PersonalSiteHome';
 
 // The personal website at moe.m4os.com (owner's spec, 27 Dec 2026), shared by the public site and the owner's
 // preview in Future updates.
@@ -20,10 +21,6 @@ export type RenderLink = (page: PersonalSitePage, children: ReactNode, className
 
 const has = (s: string | undefined | null) => !!s && s.trim() !== '';
 const year = new Date().getFullYear();
-
-function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-ink-500">{children}</p>;
-}
 
 function PageHeading({ title, intro }: { title: string; intro?: ReactNode }) {
   return (
@@ -209,81 +206,25 @@ export function PersonalSiteView({
           </div>
         );
       default:
-        return (
-          <div className="space-y-10">
-            <section className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center pt-4">
-              <div className="space-y-4 min-w-0">
-                <Eyebrow>{has(s.location) ? s.location : preview ? 'Location' : 'Professional profile'}</Eyebrow>
-                <h1 className="text-5xl sm:text-6xl font-bold tracking-tight text-ink-100">{data.displayName}</h1>
-                <p className="text-xl text-ink-100 max-w-measure">{text(data.headline, 'professional headline')}</p>
-                {(preview || has(s.tagline)) && <p className="text-base text-ink-300 max-w-measure">{text(s.tagline, 'tagline')}</p>}
-                {has(data.position) && <p className="text-sm text-ink-500">{data.position}</p>}
-                <div className="flex flex-wrap gap-2 pt-2">
-                  {renderLink('experience', 'View experience', 'btn-primary', false)}
-                  {renderLink('m4os', 'About M4OS', 'btn-secondary', false)}
-                  {data.hasCv && cvUrl && <a href={cvUrl} className="btn-secondary" rel="noopener" download>Download CV</a>}
-                </div>
-              </div>
-              <div className="shrink-0">
-                {data.hasPhoto && photoUrl ? (
-                  <img src={photoUrl} alt={`Photograph of ${data.displayName}`} className="h-56 w-48 sm:h-80 sm:w-64 rounded-md object-cover" />
-                ) : preview ? (
-                  <div className="flex h-40 w-40 sm:h-56 sm:w-56 items-center justify-center rounded-2xl border-2 border-dashed border-warn/60 bg-warn/10 p-4 text-center text-xs text-warn">Placeholder: professional photograph</div>
-                ) : null}
-              </div>
-            </section>
-
-            {(preview || s.keyFacts.length > 0) && (
-              <section aria-label="Key facts" className="flex flex-wrap gap-y-4 border-y border-ink-100/10 py-6">
-                {s.keyFacts.length === 0 && preview && <Placeholder>key facts</Placeholder>}
-                {s.keyFacts.map((k) => (
-                  <div key={k.label} className="min-w-[9rem] flex-1 border-ink-100/10 pr-6 [&:not(:first-child)]:border-l [&:not(:first-child)]:pl-6">
-                    <p className="text-2xl font-semibold text-ink-100 tabular-nums">{k.value}</p>
-                    <p className="text-sm text-ink-500">{k.label}</p>
-                  </div>
-                ))}
-              </section>
-            )}
-
-            <section aria-labelledby="summary" className="grid gap-4 lg:grid-cols-[12rem_1fr]">
-              <h2 id="summary" className="text-lg font-semibold text-ink-100">About</h2>
-              <p className="text-base leading-relaxed text-ink-300 whitespace-pre-line max-w-measure">{text(s.executiveSummary || data.introduction, 'executive summary')}</p>
-            </section>
-
-            {data.profile.some((p) => preview || has(p.text)) && (
-              <section aria-labelledby="leadership" className="grid gap-4 lg:grid-cols-[12rem_1fr]">
-                <h2 id="leadership" className="text-lg font-semibold text-ink-100">How I work</h2>
-                <dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
-                  {data.profile.filter((p) => preview || has(p.text)).map((p) => (
-                    <div key={p.topic}><dt className="text-sm font-semibold text-ink-100 pb-2">{p.topic}</dt><dd className="text-sm leading-relaxed text-ink-300 whitespace-pre-line">{text(p.text, `your own words on ${p.topic.toLowerCase()}`)}</dd></div>
-                  ))}
-                </dl>
-              </section>
-            )}
-
-            {(preview || data.achievements.length > 0) && (
-              <Card><h2 className="text-lg font-semibold text-ink-100 pb-4">Results</h2>{listOr(data.achievements, 'achievements you want to show (with figures you can stand behind)')}</Card>
-            )}
-          </div>
-        );
+        return <PersonalSiteHome data={data} preview={preview} renderLink={renderLink} photoUrl={photoUrl} />;
     }
   })();
 
   return (
     <div className="min-h-full bg-base-950 font-sans text-ink-100">
-      <header className="sticky top-0 z-10 border-b border-ink-100/10 bg-base-950/95 backdrop-blur">
+      <header className={`sticky top-0 z-20 border-b backdrop-blur ${page === 'home' ? 'border-[#CFCBC4] bg-[#ECEAE6]/90 text-[#111]' : 'border-ink-100/10 bg-base-950/95'}`}>
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 sm:px-6 py-2">
-          {renderLink('home', <span className="flex items-center gap-2"><img src="/logo-mark.png" alt="" className="h-7 w-7" /><span className="font-semibold text-ink-100">{data.displayName}</span></span>, 'shrink-0', page === 'home')}
+          {renderLink('home', <span className="flex items-center gap-2"><img src="/logo-mark.png" alt="" className="h-7 w-7" /><span className={`font-semibold ${page === 'home' ? 'text-[#111]' : 'text-ink-100'}`}>{data.displayName}</span></span>, 'shrink-0', page === 'home')}
           <nav aria-label="Site" className="flex flex-1 justify-end overflow-x-auto">
             <ul className="flex gap-2 whitespace-nowrap">
               {navItems.filter((p) => p.key !== 'home').map((p) => (
-                <li key={p.key}>{renderLink(p.key, p.label, `inline-flex min-h-11 items-center rounded-md px-4 text-sm ${page === p.key ? 'bg-base-800 font-semibold text-ink-100' : 'text-ink-300 hover:text-ink-100'}`, page === p.key)}</li>
+                <li key={p.key}>{renderLink(p.key, p.label, `inline-flex min-h-11 items-center rounded-md px-4 text-sm ${page === 'home' ? 'ps-underline text-[#333] hover:text-[#111]' : page === p.key ? 'bg-base-800 font-semibold text-ink-100' : 'text-ink-300 hover:text-ink-100'}`, page === p.key)}</li>
               ))}
             </ul>
           </nav>
         </div>
       </header>
-      <main id="main" className="mx-auto max-w-6xl px-4 sm:px-6 py-10">{body}</main>
+      <main id="main" className={page === 'home' ? '' : 'mx-auto max-w-6xl px-4 sm:px-6 py-10'}>{body}</main>
       <footer className="border-t border-ink-100/10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-6 text-xs text-ink-500">
           <span>© {year} {data.displayName}</span>

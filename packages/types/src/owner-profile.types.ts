@@ -82,6 +82,8 @@ export interface OwnerPortfolioItem {
   period: string;
   role: string;
   summary: string;
+  /** Optional https link to the project's own official public page. */
+  url: string;
   /**
    * Client or project details may be confidential. An item reaches the public site ONLY when the owner has ticked
    * that he is authorised to publish it. Unticked items stay in the draft and the owner's preview.
@@ -327,6 +329,7 @@ export function normalisePersonalSite(raw: unknown): OwnerPersonalSite {
           period: str(o.period, 60),
           role: str(o.role, L.short),
           summary: str(o.summary, L.text),
+          url: httpsUrl(o.url),
           authorised: o.authorised === true,
         };
       }).filter((p) => p.title)
