@@ -183,7 +183,7 @@ export function PersonalSiteView({
                     {preview && p.authorised === false && <span className="rounded border border-warn/50 bg-warn/10 px-2 py-0 text-xs font-semibold text-warn">Hidden on the public site</span>}
                   </div>
                   <h2 className="text-base font-semibold text-ink-100">{p.title}</h2>
-                  <p className="text-xs text-ink-500 pb-2">{[p.organisation, p.location, p.period].filter(has).join(' · ')}</p>
+                  <p className="text-xs text-ink-500 pb-2">{[p.organisation, p.location].filter(has).join(' · ')}</p>
                   {has(p.role) && <p className="text-sm font-medium text-ink-300">{p.role}</p>}
                   {has(p.summary) && <p className="text-sm text-ink-300 pt-2">{p.summary}</p>}
                 </Card>

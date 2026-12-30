@@ -84,6 +84,17 @@ describe('Personal website view', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Please try again later.');
   });
 
+  it('shows no project years on any page (owner, 30 Dec 2026: the years are not accurate)', () => {
+    const data = toPublicOwnerProfile({ ...content, personalSite: { ...content.personalSite, portfolio: [{ id: 'p1', title: 'Dated project', location: 'Dubai', period: '2014–2021', authorised: true }] } },
+      { hasPhoto: false, hasCv: false, publishedAt: null });
+    for (const page of ['home', 'portfolio'] as const) {
+      const { container, unmount } = render(<PersonalSiteView data={data} mode="public" page={page} renderLink={link} />);
+      expect(container.textContent).toContain('Dated project');
+      expect(container.textContent).not.toContain('2014');
+      unmount();
+    }
+  });
+
   it('keeps delivered and planned M4OS capabilities apart', () => {
     const data = toPublicOwnerProfile(content, { hasPhoto: false, hasCv: false, publishedAt: null });
     render(<PersonalSiteView data={data} mode="public" page="m4os" renderLink={link} />);
