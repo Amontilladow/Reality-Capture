@@ -208,6 +208,10 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
       expect(out.m4ReleaseStatus).toBe('RELEASED');
       expect(out.activeRelease).toMatchObject({ releaseMode: 'direct', consultantStatus: 'APPROVED', reviewerName: 'Aya Architect', revisionNumber: '00' });
       expect(out.activeRelease!.releaseRef).toMatch(/^M4-ER-\d{5}$/);
+      // The reviewer is whoever released it, even where the cycle never stored a name (releases made before it did).
+      expect(out.cycle).toMatchObject({ responsibleReviewerId: ids.arch, responsibleReviewerName: 'Aya Architect' });
+      await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = NULL, first_disposition_by = NULL, first_disposition_at = NULL WHERE drawing_id = ${id}`;
+      expect((await edar.getDrawingReview(DC, projectId, id)).cycle).toMatchObject({ responsibleReviewerName: 'Aya Architect' });
       const r = await rev(id);
       await expect(sql`UPDATE drawing_release_records SET reviewer_name = 'X' WHERE revision_id = ${r.id}`).rejects.toThrow(/immutable/);
       await expect(sql`DELETE FROM drawing_release_records WHERE revision_id = ${r.id}`).rejects.toThrow(/cannot be deleted/);
@@ -221,6 +225,20 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
       expect(raw).not.toContain(hex('NOT RELEASED FOR CONSTRUCTION'));
       // The original consultant-approved PDF is untouched.
       expect(objects.get(r.storageKey)!.subarray(0, pdf.length).equals(pdf)).toBe(true);
+    });
+  });
+
+  describe('Assigning a cover reviewer', () => {
+    it('only the Technical Manager or super admin can; whoever then releases is the reviewer', async () => {
+      const id = await register('YBV-SD-AR-0977');
+      await edar.submit(DC, projectId, { drawingIds: [id], consultantCode: 'A' });
+      await expect(edar.assignReviewer(ARCH, projectId, id, ids.arch)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(edar.assignReviewer(TM, projectId, id, ids.site)).rejects.toBeInstanceOf(BadRequestException);
+      const named = await edar.assignReviewer(TM, projectId, id, ids.arch);
+      expect(named.cycle).toMatchObject({ responsibleReviewerName: 'Aya Architect' });
+      const out = await edar.release(TM, projectId, id);
+      expect(out.cycle!.responsibleReviewerId).not.toBe(ids.arch);
+      await expect(edar.assignReviewer(TM, projectId, id, ids.arch)).rejects.toBeInstanceOf(ConflictException);
     });
   });
 

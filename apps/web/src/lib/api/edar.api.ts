@@ -40,6 +40,8 @@ export const holdDrawing = (projectId: string, drawingId: string, reason: string
 export const resumeDrawing = (projectId: string, drawingId: string, note?: string) => apiPost<EdarDrawingReview>(`${base(projectId)}/drawings/${drawingId}/resume`, { note });
 export const reopenDrawing = (projectId: string, drawingId: string, reason: string) => apiPost<EdarDrawingReview>(`${base(projectId)}/drawings/${drawingId}/reopen`, { reason });
 
+export const assignEdarReviewer = (projectId: string, drawingId: string, reviewerId: string) => apiPost<EdarDrawingReview>(`${base(projectId)}/drawings/${drawingId}/reviewer`, { reviewerId });
+
 export const assignEdarActions = (projectId: string, body: {
   applicabilityIds: string[]; assignedTo: string; instructions?: string; dueDate?: string; requiresDrawingChange?: boolean; requiresExternalApproval?: boolean; discipline?: string;
 }) => apiPost<{ assigned: number }>(`${base(projectId)}/actions/assign`, body);
