@@ -53,6 +53,11 @@ describe('Owner profile: who can reach what', () => {
     expect(Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, PublicOwnerProfileController)).toBeUndefined();
   });
 
+  it('the published photo and CV can be shown on another site (moe.m4os.com)', () => {
+    const headers: Array<{ name: string; value: string }> = Reflect.getMetadata('__headers__', PublicOwnerProfileController.prototype.file);
+    expect(headers).toEqual(expect.arrayContaining([{ name: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }]));
+  });
+
   it('PlatformOwnerGuard answers 404 to an ordinary user and to a company admin or super admin who is not the owner', async () => {
     class Area {}
     PlatformOwnerOnly('hidden')(Area);

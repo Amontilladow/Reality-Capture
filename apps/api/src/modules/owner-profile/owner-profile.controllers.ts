@@ -89,10 +89,13 @@ export class PublicOwnerProfileController {
   async get() { return ok(await this.svc.publicProfile()); }
 
   // A 302 to a short-lived signed link, so the storage bucket itself stays private.
+  // Helmet's default Cross-Origin-Resource-Policy (same-origin) would stop moe.m4os.com from showing the photo,
+  // because browsers check that header on the redirect too; these two published files are meant for any site.
   @Public()
   @Get(':kind')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Header('Cache-Control', 'no-store')
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
   @Redirect()
   @ApiOperation({ summary: 'Download the published CV (cv) or open the published photo (photo)' })
   async file(@Param('kind') kind: string) {
