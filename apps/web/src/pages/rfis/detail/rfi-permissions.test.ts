@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { rfiPermissions, type RfiPermissionInput } from './rfi-permissions';
 
-const user = { id: 'u1', companyRole: 'civil_engineer' };
+const user = { id: 'u1', companyRole: 'architect' };
 const perms = (over: Partial<RfiPermissionInput> & { status?: string } = {}) => rfiPermissions({
   rfi: { status: over.status ?? 'submitted', createdBy: 'someone-else', ...over.rfi },
   user: over.user === undefined ? user : over.user,
@@ -10,6 +10,11 @@ const perms = (over: Partial<RfiPermissionInput> & { status?: string } = {}) => 
 });
 
 describe('rfiPermissions', () => {
+  it('lets an engineer run the RFI without a grant, but not delete it (owner, 30 Dec 2026)', () => {
+    const p = perms({ user: { id: 'u1', companyRole: 'civil_engineer' } });
+    expect(p).toMatchObject({ canManageRfis: true, canDeleteRfi: false });
+  });
+
   it('gives a plain member no workflow controls', () => {
     const p = perms();
     expect(p).toMatchObject({
