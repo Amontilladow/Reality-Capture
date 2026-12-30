@@ -23,6 +23,17 @@ export async function uploadOwnerProfileFile(kind: OwnerProfileFileKind, file: F
   return apiPost<OwnerProfileAdminView>('/platform/owner-profile/files', { kind, storageKey: link.storageKey });
 }
 
+/** A site picture (project image or second portrait): uploaded and checked like the photo, then kept by its id. */
+export async function uploadOwnerProfileImage(file: File): Promise<string> {
+  const link = await apiPost<{ uploadUrl: string; storageKey: string; contentType: string; maxSizeBytes: number }>('/platform/owner-profile/upload-url', { kind: 'image' });
+  if (file.size > link.maxSizeBytes) throw new Error(`The picture must be under ${Math.round(link.maxSizeBytes / 1024 / 1024)} MB.`);
+  await axios.put(link.uploadUrl, file, { headers: { 'Content-Type': link.contentType } });
+  return (await apiPost<{ imageId: string }>('/platform/owner-profile/images', { storageKey: link.storageKey })).imageId;
+}
+export const ownerProfileImageUrls = () => apiGet<Record<string, string>>('/platform/owner-profile/images/urls');
+export const removeOwnerProfileImage = (id: string) => apiDelete<{ removed: boolean }>(`/platform/owner-profile/images/${id}`);
+
 // Public: no sign-in.
 export const getPublicOwnerProfile = () => apiGet<OwnerProfilePublicView>('/public/owner-profile');
 export const publicOwnerProfileFileUrl = (kind: OwnerProfileFileKind) => `${API_BASE}/public/owner-profile/${kind}`;
+export const publicOwnerProfileImageUrl = (id: string) => `${API_BASE}/public/owner-profile/image/${id}`;

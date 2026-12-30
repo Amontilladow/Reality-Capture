@@ -2,20 +2,18 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EdarProjectSettings } from '@engineeringos/types';
 import { Modal } from '../../ui/Modal';
-import { Listbox } from '../../ui/Listbox';
 import { apiErrorMessage } from '../../../lib/api/client';
-import { getEdarPeople, getEdarSettings, updateEdarSettings } from '../../../lib/api/edar.api';
+import { getEdarSettings, updateEdarSettings } from '../../../lib/api/edar.api';
 import { edarKeys } from '../../../lib/query-keys';
 
 const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [7, 'Sun']] as const;
 
 // Per-project engineering review settings: what consultant Code A and Code B mean on this project, the 24-hour SLA
-// with its reminder and escalation points, the working-hours calendar, and the default reviewer. The server allows
+// with its reminder and escalation points, and the working-hours calendar. The reviewer is never chosen. The server allows
 // engineering reviewers and company administrators to save; everyone else gets its refusal.
 export function EdarSettingsModal({ open, onClose, projectId }: { open: boolean; onClose: () => void; projectId: string }) {
   const queryClient = useQueryClient();
   const q = useQuery({ queryKey: edarKeys.settings(projectId), queryFn: () => getEdarSettings(projectId), enabled: open });
-  const people = useQuery({ queryKey: edarKeys.people(projectId), queryFn: () => getEdarPeople(projectId), enabled: open });
   const [f, setF] = useState<EdarProjectSettings | null>(null);
   useEffect(() => { if (q.data) setF(q.data); }, [q.data]);
   const save = useMutation({
@@ -63,12 +61,6 @@ export function EdarSettingsModal({ open, onClose, projectId }: { open: boolean;
               </div>
             )}
           </fieldset>
-          <label className="block text-xs text-ink-300">Default reviewer
-            <Listbox aria-label="Default reviewer" value={f.defaultReviewerId ?? ''} onChange={(e) => set({ defaultReviewerId: e.target.value || null })} className="field-input w-full">
-              <option value="">No default (every project reviewer is notified)</option>
-              {(people.data?.reviewers ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Listbox>
-          </label>
           {save.isError && <p className="field-error">{apiErrorMessage(save.error)}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>

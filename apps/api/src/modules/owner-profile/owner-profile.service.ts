@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import type { TransactionSql } from 'postgres';
 import {
-  normaliseOwnerProfile, toPublicOwnerProfile, emptyOwnerProfile, OWNER_PROFILE_LIMITS,
+  normaliseOwnerProfile, toPublicOwnerProfile, emptyOwnerProfile, ownerProfileImageIds, isOwnerImageId, OWNER_PROFILE_LIMITS,
   type AuthenticatedUser, type OwnerProfileAdminView, type OwnerProfileContent, type OwnerProfilePublicView,
 } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
@@ -12,15 +12,17 @@ import { ProjectAccessService } from '../../common/authorization/project-access.
 import { errorMessage } from '../../common/exceptions/error-message';
 
 export type OwnerProfileFileKind = 'photo' | 'cv';
+/** Upload kinds: the photo and CV slots, plus site pictures (project images, a second portrait) kept by id. */
+export type OwnerProfileUploadKind = OwnerProfileFileKind | 'image';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-export const ownerProfileIncomingKey = (kind: OwnerProfileFileKind, ownerId: string, uuid: string) => `owner-profile-incoming/${kind}/${ownerId}/${uuid}`;
-export const ownerProfileFinalKey = (kind: OwnerProfileFileKind, uuid: string) => `owner-profile/${kind}/${uuid}`;
-export const isOwnerProfileIncomingKeyFor = (key: unknown, kind: OwnerProfileFileKind, ownerId: string): key is string =>
+export const ownerProfileIncomingKey = (kind: OwnerProfileUploadKind, ownerId: string, uuid: string) => `owner-profile-incoming/${kind}/${ownerId}/${uuid}`;
+export const ownerProfileFinalKey = (kind: OwnerProfileUploadKind, uuid: string) => `owner-profile/${kind}/${uuid}`;
+export const isOwnerProfileIncomingKeyFor = (key: unknown, kind: OwnerProfileUploadKind, ownerId: string): key is string =>
   typeof key === 'string' && key.length < 200 && new RegExp(`^owner-profile-incoming/${kind}/${ownerId}/${UUID}$`, 'i').test(key);
 
 /** Only these file types are accepted, checked on the stored bytes, never on the name or a browser header. */
-export function sniffOwnerProfileFile(kind: OwnerProfileFileKind, head: Buffer): string | null {
+export function sniffOwnerProfileFile(kind: OwnerProfileUploadKind, head: Buffer): string | null {
   if (kind === 'cv') return head.subarray(0, 5).toString('latin1') === '%PDF-' ? 'application/pdf' : null;
   if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
   if (head.length >= 8 && head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
@@ -28,7 +30,9 @@ export function sniffOwnerProfileFile(kind: OwnerProfileFileKind, head: Buffer):
   return null;
 }
 
-export const OWNER_PROFILE_FILE_LIMIT: Record<OwnerProfileFileKind, number> = { photo: OWNER_PROFILE_LIMITS.photoBytes, cv: OWNER_PROFILE_LIMITS.cvBytes };
+export const OWNER_PROFILE_FILE_LIMIT: Record<OwnerProfileUploadKind, number> = {
+  photo: OWNER_PROFILE_LIMITS.photoBytes, cv: OWNER_PROFILE_LIMITS.cvBytes, image: OWNER_PROFILE_LIMITS.photoBytes,
+};
 
 interface Row {
   draft: unknown;
@@ -127,7 +131,7 @@ export class OwnerProfileService {
     return this.get(o);
   }
 
-  async uploadUrl(o: Owner, kind: OwnerProfileFileKind) {
+  async uploadUrl(o: Owner, kind: OwnerProfileUploadKind) {
     await this.ownerTx((sql) => sql`SELECT 1 FROM owner_profile LIMIT 1`); // refuses clearly while migration 141 is held
     const key = ownerProfileIncomingKey(kind, o.id, randomUUID());
     // Content-Type is pinned to opaque bytes; the real type is checked on the stored bytes when the upload is confirmed.
@@ -135,7 +139,8 @@ export class OwnerProfileService {
     return { ...url, contentType: 'application/octet-stream', maxSizeBytes: OWNER_PROFILE_FILE_LIMIT[kind] };
   }
 
-  async confirmUpload(o: Owner, kind: OwnerProfileFileKind, storageKey: unknown, ip?: string): Promise<OwnerProfileAdminView> {
+  /** Checks an upload on its stored bytes (owner's key, size, real type) and stores it again with that type. */
+  private async storeChecked(o: Owner, kind: OwnerProfileUploadKind, storageKey: unknown, finalId: string) {
     if (!isOwnerProfileIncomingKeyFor(storageKey, kind, o.id)) throw new ForbiddenException({ code: 'STORAGE_KEY_NOT_OWNED', message: 'Not found.' });
     const size = await this.storage.getObjectSize(storageKey);
     if (size === null) throw new BadRequestException('Uploaded file not found. Complete the upload first.');
@@ -148,12 +153,17 @@ export class OwnerProfileService {
     const mime = sniffOwnerProfileFile(kind, bytes.subarray(0, 16));
     if (!mime) {
       await this.storage.deleteIfExists(storageKey);
-      throw new BadRequestException(kind === 'cv' ? 'The CV must be a PDF file. It was removed.' : 'The photo must be a JPEG, PNG or WebP image. It was removed.');
+      throw new BadRequestException(kind === 'cv' ? 'The CV must be a PDF file. It was removed.' : 'The picture must be a JPEG, PNG or WebP image. It was removed.');
     }
-    const finalKey = ownerProfileFinalKey(kind, randomUUID());
+    const finalKey = ownerProfileFinalKey(kind, finalId);
     // Stored again with its verified type, so the public link serves it as exactly that type.
     await this.storage.upload(finalKey, bytes, mime);
     await this.storage.deleteIfExists(storageKey);
+    return { finalKey, size, mime };
+  }
+
+  async confirmUpload(o: Owner, kind: OwnerProfileFileKind, storageKey: unknown, ip?: string): Promise<OwnerProfileAdminView> {
+    const { finalKey, size, mime } = await this.storeChecked(o, kind, storageKey, randomUUID());
 
     const previous = await this.ownerTx(async (sql) => {
       const [cur] = await sql`SELECT photo_key, cv_key, published_photo_key, published_cv_key FROM owner_profile WHERE id = 1`;
@@ -172,6 +182,36 @@ export class OwnerProfileService {
     if (old && old !== live) await this.storage.deleteIfExists(old).catch(() => undefined);
     await this.audit(o, kind === 'cv' ? 'owner_profile.cv_uploaded' : 'owner_profile.photo_uploaded', { sizeBytes: size, type: mime }, ip);
     return this.get(o);
+  }
+
+  /**
+   * A site picture (a project image or the second portrait). It is kept by a random id that the owner then puts in
+   * the draft; it shows publicly only once a published snapshot refers to it (for a project, an authorised one).
+   */
+  async confirmImage(o: Owner, storageKey: unknown, ip?: string): Promise<{ imageId: string }> {
+    await this.ownerTx((sql) => sql`SELECT 1 FROM owner_profile LIMIT 1`);
+    const imageId = randomUUID();
+    const { size, mime } = await this.storeChecked(o, 'image', storageKey, imageId);
+    await this.audit(o, 'owner_profile.image_uploaded', { imageId, sizeBytes: size, type: mime }, ip);
+    return { imageId };
+  }
+
+  /** Owner-only short-lived links to every site picture the draft refers to, for the preview. */
+  async draftImageUrls(): Promise<Record<string, string>> {
+    const r = await this.row();
+    const out: Record<string, string> = {};
+    for (const id of ownerProfileImageIds(r?.draft)) out[id] = await this.storage.getReadUrl(ownerProfileFinalKey('image', id), 300);
+    return out;
+  }
+
+  /** Deletes a site picture the public page does not show. One still published goes on the next publish instead. */
+  async removeImage(o: Owner, imageId: string, ip?: string): Promise<{ removed: boolean }> {
+    if (!isOwnerImageId(imageId)) throw new NotFoundException('Not found.');
+    const r = await this.row();
+    if (r?.published && ownerProfileImageIds(r.published).includes(imageId)) return { removed: false };
+    await this.storage.deleteIfExists(ownerProfileFinalKey('image', imageId)).catch(() => undefined);
+    await this.audit(o, 'owner_profile.image_removed', { imageId }, ip);
+    return { removed: true };
   }
 
   async removeFile(o: Owner, kind: OwnerProfileFileKind, ip?: string): Promise<OwnerProfileAdminView> {
@@ -197,7 +237,10 @@ export class OwnerProfileService {
       const snapshot = normaliseOwnerProfile(r.draft);
       await sql`UPDATE owner_profile SET published = ${sql.json(snapshot as never)}, published_photo_key = photo_key,
         published_cv_key = cv_key, published_at = now(), updated_by = ${o.id}, updated_at = now() WHERE id = 1`;
-      return [r.publishedPhotoKey !== r.photoKey ? r.publishedPhotoKey : null, r.publishedCvKey !== r.cvKey ? r.publishedCvKey : null];
+      // Site pictures the old snapshot showed that the new one no longer refers to.
+      const keep = new Set(ownerProfileImageIds(snapshot));
+      const dropped = r.published ? ownerProfileImageIds(r.published).filter((id) => !keep.has(id)).map((id) => ownerProfileFinalKey('image', id)) : [];
+      return [r.publishedPhotoKey !== r.photoKey ? r.publishedPhotoKey : null, r.publishedCvKey !== r.cvKey ? r.publishedCvKey : null, ...dropped];
     });
     for (const k of stale) if (k) await this.storage.deleteIfExists(k).catch(() => undefined);
     await this.audit(o, 'owner_profile.published', undefined, ip);
@@ -260,6 +303,15 @@ export class OwnerProfileService {
     const key = kind === 'photo' ? r?.publishedPhotoKey : r?.publishedCvKey;
     if (!r || !key) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Not found.' });
     return kind === 'cv' ? this.storage.getDownloadUrl(key, normaliseOwnerProfile(r.published).cvFilename) : this.storage.getReadUrl(key, 300);
+  }
+
+  /** A site picture of the published page: only one the published snapshot shows (authorised projects only). */
+  async publicImageUrl(imageId: string): Promise<string> {
+    const r = await this.publishedRow();
+    if (!r || !isOwnerImageId(imageId) || !ownerProfileImageIds(r.published, true).includes(imageId)) {
+      throw new NotFoundException({ code: 'NOT_FOUND', message: 'Not found.' });
+    }
+    return this.storage.getReadUrl(ownerProfileFinalKey('image', imageId), 300);
   }
 
   private async audit(o: Owner, action: string, metadata?: Record<string, unknown>, ip?: string) {
