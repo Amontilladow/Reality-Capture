@@ -15,6 +15,7 @@ export type RfiNoticeLetterStatus = 'draft' | 'shared';
 export interface RfiNoticeLetter {
   id: string;
   rfiId: string;
+  additionalRfiIds?: string[];
   recipientUserId: string;
   recipientTitle: string;
   body: string;
@@ -31,6 +32,7 @@ export function getRfiLetter(projectId: string, rfiId: string) {
 }
 
 export interface SaveRfiLetterPayload {
+  additionalRfiIds?: string[];
   recipientUserId: string;
   recipientTitle: string;
   body: string;
@@ -76,6 +78,7 @@ export type DefaultLetterBodyRfi = Pick<
   | 'rfiNumber' | 'subject'
   | 'costImpactLevel' | 'costImpactAmount' | 'costImpactCurrency' | 'costImpactDescription'
   | 'timeImpactLevel' | 'timeImpactDays' | 'timeImpactDescription'
+  | 'timeConsumedHours' | 'delayDaysToDate' | 'costIncurred' | 'costIncurredNote' | 'createdAt'
 >;
 
 export interface BuildDefaultLetterBodyParams {
@@ -85,6 +88,60 @@ export interface BuildDefaultLetterBodyParams {
   recipientTitle: string;
   senderName: string;
   senderTitle?: string;
+}
+
+const money = (currency: string | undefined, amount: number) => `${currency ? `${currency} ` : ''}${Number(amount)}`;
+
+/** The actual figures to date, listed apart from the estimate. Nothing recorded, nothing printed. */
+function incurredLines(rfi: DefaultLetterBodyRfi): string[] {
+  const out: string[] = [];
+  if (rfi.costIncurred != null) out.push(`Cost incurred to date: ${money(rfi.costImpactCurrency, rfi.costIncurred)}${rfi.costIncurredNote ? ` (${rfi.costIncurredNote})` : ''}`);
+  if (rfi.timeConsumedHours != null) out.push(`Man-hours spent to date: ${Number(rfi.timeConsumedHours)}`);
+  if (rfi.delayDaysToDate != null) out.push(`Delay to date: ${rfi.delayDaysToDate} calendar days`);
+  return out;
+}
+
+/** One letter for several RFIs: each listed, totals per currency. Days are not added up, since delays overlap. */
+export function buildCombinedLetterBody(
+  { rfis, project, recipientTitle, senderName, senderTitle }:
+  { rfis: DefaultLetterBodyRfi[]; project?: Pick<Project, 'name' | 'code'> | null; recipientTitle: string; senderName: string; senderTitle?: string },
+): string {
+  const totals = (pick: (r: DefaultLetterBodyRfi) => number | undefined) => {
+    const by = new Map<string, number>();
+    for (const r of rfis) {
+      const value = pick(r);
+      if (value != null) by.set(r.costImpactCurrency ?? '', (by.get(r.costImpactCurrency ?? '') ?? 0) + Number(value));
+    }
+    return [...by].map(([currency, sum]) => money(currency, Math.round(sum * 100) / 100)).join(' + ') || 'TBD';
+  };
+  return [
+    'NOTICE OF COST AND/OR TIME IMPACT',
+    '',
+    `To: [Recipient Name], ${recipientTitle}`,
+    `From: ${senderName}`,
+    `Date: ${formatToday()}`,
+    `Project: ${project ? `${project.name}${project.code ? ` (${project.code})` : ''}` : '—'}`,
+    '',
+    `This letter serves as formal notice that the ${rfis.length} RFIs listed below carry a cost and/or time impact to the Works.`,
+    '',
+    ...rfis.flatMap((r, i) => [
+      `${i + 1}. RFI ${r.rfiNumber ?? '—'}: ${r.subject}${r.createdAt ? ` (raised ${new Date(r.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })})` : ''}`,
+      ...(r.costImpactLevel !== 'no' ? [`Estimated cost impact: ${r.costImpactAmount != null ? money(r.costImpactCurrency, r.costImpactAmount) : 'TBD'}`] : []),
+      ...(r.timeImpactLevel !== 'no' ? [`Estimated time impact: ${r.timeImpactDays != null ? `${r.timeImpactDays} calendar days` : 'TBD'}`] : []),
+      ...incurredLines(r),
+      '',
+    ]),
+    `Total estimated cost impact: ${totals((r) => (r.costImpactLevel !== 'no' ? r.costImpactAmount : undefined))}`,
+    `Total cost incurred to date: ${totals((r) => r.costIncurred)}`,
+    'Extension of time claimed: [enter days] calendar days',
+    '',
+    'This notice is issued so that the above impacts are recorded and accounted for in any related claim for',
+    'additional cost and/or extension of time. Please acknowledge receipt at your earliest convenience.',
+    '',
+    'Regards,',
+    senderName,
+    senderTitle ?? '',
+  ].join('\n');
 }
 
 // Builds the editable placeholder text a new letter starts from. Only ever
@@ -131,6 +188,7 @@ export function buildDefaultLetterBody(params: BuildDefaultLetterBodyParams): st
     const descText = rfi.timeImpactDescription ? ` — ${rfi.timeImpactDescription}` : '';
     lines.push(`Time impact: ${daysText}${descText}`);
   }
+  lines.push(...incurredLines(rfi));
   if (costApplies || timeApplies) lines.push('');
 
   lines.push(

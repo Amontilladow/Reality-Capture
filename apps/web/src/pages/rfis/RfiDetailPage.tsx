@@ -27,6 +27,7 @@ import { rfiPermissions } from './detail/rfi-permissions';
 import { RfiActionBar } from './detail/RfiActionBar';
 import { RfiCommentsSection } from './detail/RfiCommentsSection';
 import { RfiAuditTrail } from './detail/RfiAuditTrail';
+import { RfiNoticeLetterSection } from './detail/RfiNoticeLetterSection';
 import { RfiStatusStrip } from './detail/RfiStatusStrip';
 import { RfiInformationSection } from './detail/RfiInformationSection';
 import { projectKeys, rfiKeys, auditKeys } from '../../lib/query-keys';
@@ -228,6 +229,14 @@ export default function RfiDetailPage() {
               canEdit={canEditQuery}
               onSave={() => saveDraftMutation.mutate()}
               saving={saveDraftMutation.isPending}
+            />
+
+            <RfiNoticeLetterSection
+              projectId={projectId!}
+              rfi={rfi}
+              project={projectQuery.data}
+              members={membersQuery.data ?? []}
+              canWrite={canManageRfis}
             />
 
             {/* Human Risk Assessment */}

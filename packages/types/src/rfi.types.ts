@@ -319,6 +319,11 @@ export interface Rfi {
   timeImpactLevel: RfiImpactLevel;
   timeImpactDays?: number;
   timeImpactDescription?: string;
+  // Actual figures to date, kept apart from the estimate (migration 143).
+  timeConsumedHours?: number;
+  delayDaysToDate?: number;
+  costIncurred?: number;
+  costIncurredNote?: string;
   // Third impact field (migration 044), structurally identical to cost/time
   // above but with no amount/currency-or-days companion; just level +
   // description. drawingUpdateApplied only means anything once

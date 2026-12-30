@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { MessagingService } from '../messaging/messaging.service';
 import { RfisService } from './rfis.service';
@@ -6,7 +6,7 @@ import type { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dt
 
 /** rfi_notice_letters (migration 035). */
 export interface RfiNoticeLetterRow {
-  id: string; companyId: string; projectId: string; rfiId: string; recipientUserId: string; recipientTitle: string; body: string;
+  id: string; companyId: string; projectId: string; rfiId: string; recipientUserId: string; recipientTitle: string; body: string; additionalRfiIds: string[];
   status: 'draft' | 'shared'; sharedAt: Date | null; sharedBy: string | null; createdBy: string; createdAt: Date; updatedAt: Date;
 }
 
@@ -27,7 +27,9 @@ export class RfiNoticeLettersService {
   async getNoticeLetter(companyId: string, projectId: string, rfiId: string): Promise<RfiNoticeLetterRow | null> {
     const [letter] = await this.db.withTenant(companyId, sql => sql<RfiNoticeLetterRow[]>`
       SELECT * FROM rfi_notice_letters
-      WHERE rfi_id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
+      WHERE (rfi_id = ${rfiId} OR ${rfiId}::uuid = ANY(additional_rfi_ids))
+        AND project_id = ${projectId} AND company_id = ${companyId}
+      LIMIT 1
     `);
     return letter ?? null;
   }
@@ -41,23 +43,34 @@ export class RfiNoticeLettersService {
   // shared_by are left alone so editing an already-shared letter's text
   // doesn't silently erase its sharing record.
   async upsertNoticeLetter(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpsertRfiNoticeLetterDto): Promise<RfiNoticeLetterRow> {
-    const rfi = await this.rfis.findOne(companyId, projectId, rfiId);
-    const costImpactLevel = rfi.costImpactLevel ?? 'no';
-    const timeImpactLevel = rfi.timeImpactLevel ?? 'no';
-    if (costImpactLevel === 'no' && timeImpactLevel === 'no') {
-      throw new BadRequestException('Only RFIs with a cost or time impact can have a notice letter.');
+    // A combined letter stays on the RFI it was first written for; opening it from a covered RFI edits it.
+    const existing = await this.getNoticeLetter(companyId, projectId, rfiId);
+    const primaryId = existing?.rfiId ?? rfiId;
+    const covered = [...new Set(dto.additionalRfiIds ?? existing?.additionalRfiIds ?? [])].filter(id => id !== primaryId);
+
+    // Every RFI named must be in this project, carry an impact, and not sit in another letter.
+    for (const id of [primaryId, ...covered]) {
+      const rfi = await this.rfis.findOne(companyId, projectId, id);
+      if ((rfi.costImpactLevel ?? 'no') === 'no' && (rfi.timeImpactLevel ?? 'no') === 'no') {
+        throw new BadRequestException('Only RFIs with a cost or time impact can have a notice letter.');
+      }
+      const other = await this.getNoticeLetter(companyId, projectId, id);
+      if (other && other.rfiId !== primaryId) {
+        throw new ConflictException(`RFI ${rfi.rfiNumber ?? id} already has a notice letter.`);
+      }
     }
 
     const [letter] = await this.db.withTenant(companyId, sql => sql<RfiNoticeLetterRow[]>`
       INSERT INTO rfi_notice_letters (
-        company_id, project_id, rfi_id, recipient_user_id, recipient_title, body, created_by
+        company_id, project_id, rfi_id, recipient_user_id, recipient_title, body, created_by, additional_rfi_ids
       ) VALUES (
-        ${companyId}, ${projectId}, ${rfiId}, ${dto.recipientUserId}, ${dto.recipientTitle}, ${dto.body}, ${userId}
+        ${companyId}, ${projectId}, ${primaryId}, ${dto.recipientUserId}, ${dto.recipientTitle}, ${dto.body}, ${userId}, ${covered}::uuid[]
       )
       ON CONFLICT (rfi_id) DO UPDATE SET
         recipient_user_id = EXCLUDED.recipient_user_id,
         recipient_title    = EXCLUDED.recipient_title,
         body                = EXCLUDED.body,
+        additional_rfi_ids  = EXCLUDED.additional_rfi_ids,
         updated_at          = NOW()
       RETURNING *
     `);

@@ -356,7 +356,7 @@ export class RfisController {
   }
 
   @Put(':id/letter')
-  @RequireProjectPermission('manage_project_records')
+  @RequireProjectPermission('manage_project_records', 'manage_rfis')
   @ApiOperation({ summary: 'Create or update this RFI\'s notice letter draft' })
   async upsertNoticeLetter(
     @CurrentUser() u: AuthenticatedUser,
@@ -368,7 +368,7 @@ export class RfisController {
   }
 
   @Post(':id/letter/share')
-  @RequireProjectPermission('manage_project_records')
+  @RequireProjectPermission('manage_project_records', 'manage_rfis')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Share this RFI\'s notice letter with its recipient via internal messaging' })
   async shareNoticeLetter(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
