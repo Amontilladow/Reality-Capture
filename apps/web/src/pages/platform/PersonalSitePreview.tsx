@@ -72,7 +72,7 @@ export default function PersonalSitePreview() {
         <ul className="list-disc pl-6 text-sm text-ink-300 space-y-2">
           <li>Content comes from the same draft as About the Developer, so a fact is written once.</li>
           <li>Portfolio items stay hidden on the public site until you mark each one as authorised.</li>
-          <li>The public site has no sign-in or owner controls; editing stays here, behind your owner identity.</li>
+          <li>The public site has no owner controls, only an Enter M4OS link to the normal sign-in page; editing stays here, behind your owner identity.</li>
         </ul>
         <div className="flex flex-wrap items-center gap-4">
           <label className="btn-secondary cursor-pointer">

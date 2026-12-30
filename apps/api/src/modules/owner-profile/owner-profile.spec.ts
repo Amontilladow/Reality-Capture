@@ -259,16 +259,16 @@ describe('Owner profile: content rules', () => {
   });
 });
 
-describe('Owner profile: migration 141 is held', () => {
-  it('lives in pending-migrations, not in migrations, and is above the approved ceiling', () => {
-    expect(existsSync(join(__dirname, '../../database/pending-migrations/141_owner_profile.sql'))).toBe(true);
-    expect(readdirSync(join(__dirname, '../../database/migrations')).some((f) => f.startsWith('141_'))).toBe(false);
-    expect(141 > APPROVED_MIGRATION_CEILING || HELD_MIGRATION_NUMBERS.has(141)).toBe(true);
-    expect(selectMigrations(['141_owner_profile.sql'], new Set()).run).toEqual([]);
+describe('Owner profile: migration 141 is released', () => {
+  it('lives in migrations, not in pending-migrations, and runs under the approved ceiling', () => {
+    expect(existsSync(join(__dirname, '../../database/migrations/141_owner_profile.sql'))).toBe(true);
+    expect(readdirSync(join(__dirname, '../../database/pending-migrations')).some((f) => f.startsWith('141_'))).toBe(false);
+    expect(141 <= APPROVED_MIGRATION_CEILING && !HELD_MIGRATION_NUMBERS.has(141)).toBe(true);
+    expect(selectMigrations(['141_owner_profile.sql'], new Set()).run).toEqual(['141_owner_profile.sql']);
   });
 
   it('is additive: creates its own tables with row-level security and touches no existing table', () => {
-    const sql = readFileSync(join(__dirname, '../../database/pending-migrations/141_owner_profile.sql'), 'utf8')
+    const sql = readFileSync(join(__dirname, '../../database/migrations/141_owner_profile.sql'), 'utf8')
       .split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
     expect(sql).not.toMatch(/^\s*(UPDATE|DELETE FROM|DROP TABLE|TRUNCATE)\b/im);
     expect(sql).not.toMatch(/ALTER TABLE (?!owner_profile\b|owner_profile_audit\b)/i);
