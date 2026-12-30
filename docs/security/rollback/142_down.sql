@@ -1,4 +1,4 @@
--- Rollback of migration 141: restores the earlier default chains. Re-routed pending requests keep their steps.
+-- Rollback of migration 142: restores the earlier default chains. Re-routed pending requests keep their steps.
 BEGIN;
 ALTER TABLE request_types NO FORCE ROW LEVEL SECURITY;
 UPDATE request_types SET chain =
@@ -9,5 +9,5 @@ UPDATE request_types t SET chain = (SELECT jsonb_agg(CASE WHEN e.step->>'role' =
     THEN e.step || '{"role":"department_head","label":"Department head"}'::jsonb ELSE e.step END ORDER BY e.n)
     FROM jsonb_array_elements(t.chain) WITH ORDINALITY AS e(step, n)) WHERE t.kind = 'leave';
 ALTER TABLE request_types FORCE ROW LEVEL SECURITY;
-DELETE FROM _migrations WHERE filename = '141_request_approval_routing.sql';
+DELETE FROM _migrations WHERE filename = '142_request_approval_routing.sql';
 COMMIT;
