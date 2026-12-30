@@ -68,13 +68,16 @@ describe('Personal website view', () => {
   it('has no owner or app link on any public page; its one way into M4OS is the ordinary sign-in page', () => {
     const data = toPublicOwnerProfile({ ...content, productUrl: 'https://www.m4os.com' }, { hasPhoto: false, hasCv: true, publishedAt: null });
     for (const p of PERSONAL_SITE_PAGES) {
-      const { container, unmount } = render(<PersonalSiteView data={data} mode="public" page={p.key} renderLink={link} cvUrl="/api/v1/public/owner-profile/cv" />);
+      const { container, unmount } = render(<PersonalSiteView data={data} mode="public" page={p.key} renderLink={link} />);
       const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
       const logins = hrefs.filter((h) => /login/.test(h));
       expect(logins.length).toBeGreaterThan(0);
       expect(new Set(logins)).toEqual(new Set(['https://www.m4os.com/login']));
       expect(hrefs.some((h) => /projects|future-updates|platform/.test(h))).toBe(false);
       expect(container.textContent).not.toMatch(/edit profile|publish/i);
+      // No CV download on the personal site, even when a CV is uploaded for www.m4os.com/about.
+      expect(container.textContent).not.toMatch(/download cv/i);
+      expect(hrefs.some((h) => /\/cv$/.test(h))).toBe(false);
       unmount();
     }
   });
