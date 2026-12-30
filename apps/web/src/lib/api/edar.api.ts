@@ -35,7 +35,6 @@ export const registerEdarComments = (projectId: string, comments: EdarCommentInp
   apiPost<{ commentRefs: string[] }>(`${base(projectId)}/comments`, { comments, packageLabel });
 
 export const startEngineeringReview = (projectId: string, drawingId: string) => apiPost<EdarDrawingReview>(`${base(projectId)}/drawings/${drawingId}/start`, {});
-export const setEdarReviewer = (projectId: string, drawingId: string, reviewerId: string) => apiPatch<EdarDrawingReview>(`${base(projectId)}/drawings/${drawingId}/reviewer`, { reviewerId });
 export const releaseDrawing = (projectId: string, drawingId: string, note?: string) => apiPost<EdarDrawingReview>(`${base(projectId)}/drawings/${drawingId}/release`, { note });
 export const holdDrawing = (projectId: string, drawingId: string, reason: string, clarification?: string) => apiPost<EdarDrawingReview>(`${base(projectId)}/drawings/${drawingId}/hold`, { reason, clarification });
 export const resumeDrawing = (projectId: string, drawingId: string, note?: string) => apiPost<EdarDrawingReview>(`${base(projectId)}/drawings/${drawingId}/resume`, { note });

@@ -6,7 +6,7 @@ import {
 import { apiErrorMessage } from '../../../lib/api/client';
 import {
   assignEdarActions, closeEdarActionNoChange, getDrawingReview, getEdarEvidenceUrl, getEdarPeople, holdDrawing, registerEdarComments,
-  releaseDrawing, reopenDrawing, respondToEdarAction, resumeDrawing, setEdarExternalApproval, setEdarReviewer, startEngineeringReview,
+  releaseDrawing, reopenDrawing, respondToEdarAction, resumeDrawing, setEdarExternalApproval, startEngineeringReview,
   uploadEdarEvidence, verifyEdarAction,
 } from '../../../lib/api/edar.api';
 import { edarKeys, siteDrawingKeys } from '../../../lib/query-keys';
@@ -120,12 +120,8 @@ export function EngineeringReviewPanel({ projectId, drawingId, drawingNumber, re
               if (reason) act.mutate(() => reopenDrawing(projectId, drawingId, reason));
             }}>Withdraw release</button>
           )}
-          {r.canReview && !released && (peopleQuery.data?.reviewers.length ?? 0) > 0 && (
-            <Listbox aria-label="Responsible reviewer" className="field-input w-auto text-xs !py-2" value={c?.responsibleReviewerId ?? ''}
-              onChange={(e) => { if (e.target.value) act.mutate(() => setEdarReviewer(projectId, drawingId, e.target.value)); }}>
-              <option value="" hidden>Assign reviewer…</option>
-              {peopleQuery.data!.reviewers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Listbox>
+          {c?.responsibleReviewerName && !released && (
+            <span className="text-xs text-ink-300">Reviewer: {c.responsibleReviewerName}</span>
           )}
         </div>
         {error && <p className="field-error">{error}</p>}

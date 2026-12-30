@@ -1,4 +1,4 @@
-import { siteDrawingOverlay, type DocumentCategory, type SiteDrawingDocumentClassification, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import { STAMP_SCALE, siteDrawingOverlay, type DocumentCategory, type SiteDrawingDocumentClassification, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb } from 'pdf-lib';
 import { stampDateLabel } from '../site-drawings/drawing-stamp';
 
@@ -48,8 +48,8 @@ function stampPage(page: PDFPage, spec: StampSpec, font: PDFFont): void {
   const vh = quarter ? box.width : box.height;
 
   const margin = Math.max(8, Math.round(vw * 0.015));
-  const stampW = Math.max(72, Math.min(216, Math.round(vw * 0.156)));
-  const barH = Math.max(3, Math.round(stampW * 0.04));
+  const stampW = Math.round(Math.max(72, Math.min(216, vw * 0.156)) * STAMP_SCALE);
+  const barH = Math.max(2, Math.round(stampW * 0.04));
   const gap = Math.round(barH * 2);
   const [headline, subline] = spec.lines;
   const headH = Math.round(stampW * (subline ? 0.3 : 0.34));
@@ -57,7 +57,7 @@ function stampPage(page: PDFPage, spec: StampSpec, font: PDFFont): void {
   const textGap = subline ? Math.round(barH * 0.8) : 0;
   const dateH = spec.dateLine ? Math.round(stampW * 0.075) : 0;
   const totalH = barH * 2 + gap * 2 + headH + subH + textGap + dateH * 2.3;
-  const scale = Math.min(1, (vh * 0.132) / totalH);
+  const scale = Math.min(1, (vh * 0.132 * STAMP_SCALE) / totalH);
 
   // Wrap the page's own content in q/Q so a clip path or transform it leaves open cannot shift or clip the stamp.
   const ctx = page.doc.context;
