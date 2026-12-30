@@ -45,6 +45,19 @@ describe('Personal website view', () => {
     }
   });
 
+  it('a project card shows its own picture, or a line drawing where it has none; the second photo sits beside How I work', () => {
+    const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const data = toPublicOwnerProfile({ ...content, profile: [{ topic: 'Engineering management', text: 'How' }], personalSite: { ...content.personalSite, secondPhotoId: C,
+      portfolio: [{ id: 'p1', title: 'With picture', imageId: A, authorised: true }, { id: 'p3', title: 'Without picture', authorised: true }] } },
+    { hasPhoto: false, hasCv: false, publishedAt: null });
+    const { container } = render(<PersonalSiteView data={data} mode="public" page="home" renderLink={link} imageUrl={(id) => `https://pics.test/${id}`} />);
+    expect(screen.getByRole('img', { name: 'With picture' })).toHaveAttribute('src', `https://pics.test/${A}`);
+    expect(screen.queryByRole('img', { name: 'Without picture' })).toBeNull();
+    expect(container.querySelectorAll('.ps-draw').length).toBe(1);
+    expect(screen.getByRole('img', { name: 'Photograph of Test Person' })).toHaveAttribute('src', `https://pics.test/${C}`);
+  });
+
   it('keeps delivered and planned M4OS capabilities apart', () => {
     const data = toPublicOwnerProfile(content, { hasPhoto: false, hasCv: false, publishedAt: null });
     render(<PersonalSiteView data={data} mode="public" page="m4os" renderLink={link} />);

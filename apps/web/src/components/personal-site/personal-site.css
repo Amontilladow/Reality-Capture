@@ -42,9 +42,6 @@
 .ps-arrow { display: inline-block; transition: transform 200ms ease; }
 .ps-btn:hover .ps-arrow, a:hover > .ps-arrow, a:hover .ps-arrow { transform: translate(4px, -4px); }
 
-.ps-shot { position: relative; overflow: hidden; background: #2A2B2E; transition: transform 400ms cubic-bezier(.2,.7,.2,1); }
-.ps-shot:hover { transform: translateY(-8px); }
-.ps-shot img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.1); transform: scale(var(--z, 1.6)); transform-origin: var(--o, 50% 30%); }
 .ps-streak { position: absolute; left: -60%; width: 160%; height: var(--h, 10%); top: var(--t, 40%); background: linear-gradient(90deg, transparent, rgba(255,120,60,.85) 35%, rgba(255,240,220,.95) 50%, rgba(90,170,255,.8) 65%, transparent); filter: blur(6px); mix-blend-mode: screen; opacity: .85; animation: ps-streak var(--s, 4.5s) cubic-bezier(.6,0,.4,1) infinite; animation-delay: var(--d, 0ms); }
 @keyframes ps-streak { 0% { transform: translateX(-40%) scaleY(.6); opacity: 0; } 30% { opacity: .9; } 60% { transform: translateX(40%) scaleY(1); opacity: .9; } 100% { transform: translateX(60%) scaleY(.4); opacity: 0; } }
 .ps-smear { position: absolute; inset: 0; background: inherit; }
@@ -66,7 +63,6 @@
   .ps-in-left, .ps-in-up, .ps-spin, .ps-bob, .ps-streak, .ps-ghost-strip, .ps-marquee { animation: none; }
   .ps-par-1, .ps-par-2, .ps-par-3 { transform: none; }
   .ps-reveal { opacity: 1; transform: none; transition: none; }
-  .ps-shot:hover { transform: none; }
 }
 
 /* Project line drawings */
@@ -76,6 +72,12 @@
 .is-in .ps-draw path:nth-child(2) { transition-delay: 150ms; } .is-in .ps-draw path:nth-child(3) { transition-delay: 300ms; }
 .is-in .ps-draw path:nth-child(4) { transition-delay: 450ms; } .is-in .ps-draw path:nth-child(5) { transition-delay: 600ms; }
 .is-in .ps-draw path:nth-child(n+6) { transition-delay: 750ms; }
+.ps-photo { background: #15201C; }
+.ps-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14,15,17,.65) 0%, transparent 30%, transparent 70%, rgba(14,15,17,.45) 100%); pointer-events: none; }
+.ps-photo .ps-label { z-index: 1; color: #fff; }
+.ps-photo-img { filter: grayscale(1) contrast(1.05); transform: scale(1.12); transition: filter 1400ms ease 300ms, transform 1600ms cubic-bezier(.2,.7,.2,1); }
+.is-in .ps-photo-img { filter: grayscale(0); transform: scale(1.02); }
+.ps-pcard:hover .ps-photo-img { transform: scale(1.08); transition-delay: 0ms; }
 .ps-pcard { transition: transform 350ms cubic-bezier(.2,.7,.2,1), border-color 300ms ease; }
 .ps-pcard:hover { transform: translateY(-8px); border-color: rgba(191,240,212,.6); }
 .ps-pcard .ps-scanline { position: absolute; inset: -50% 0; background: linear-gradient(180deg, transparent 49%, rgba(191,240,212,.55) 50%, transparent 51%); animation: ps-scanline 4.5s linear infinite; animation-delay: var(--d, 0ms); pointer-events: none; }
@@ -83,6 +85,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ps-draw path { stroke-dashoffset: 0; transition: none; }
   .ps-pcard:hover { transform: none; }
+  .ps-photo-img, .is-in .ps-photo-img, .ps-pcard:hover .ps-photo-img { transition: none; transform: none; filter: none; }
   .ps-pcard .ps-scanline { animation: none; display: none; }
 }
 

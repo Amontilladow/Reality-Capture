@@ -9,7 +9,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PlatformOwnerGuard, PlatformOwnerOnly } from '../../common/platform-owner/platform-owner.guard';
 import { ok } from '../../common/http/ok-response';
 import { OwnerProfileService, type OwnerProfileFileKind } from './owner-profile.service';
-import { ConfirmOwnerProfileUploadDto, OwnerProfileUploadUrlDto, SaveOwnerProfileDto } from './owner-profile.dto';
+import { ConfirmOwnerProfileImageDto, ConfirmOwnerProfileUploadDto, OwnerProfileUploadUrlDto, SaveOwnerProfileDto } from './owner-profile.dto';
 
 enum FileKind { photo = 'photo', cv = 'cv' }
 
@@ -38,7 +38,7 @@ export class OwnerProfileAdminController {
   async preview() { return ok(await this.svc.preview()); }
 
   @Post('upload-url') @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Get an upload link for the profile photo or the CV PDF' })
+  @ApiOperation({ summary: 'Get an upload link for the profile photo, the CV PDF or a site picture' })
   async uploadUrl(@CurrentUser() u: AuthenticatedUser, @Body() dto: OwnerProfileUploadUrlDto) {
     return ok(await this.svc.uploadUrl(u, dto.kind));
   }
@@ -59,6 +59,22 @@ export class OwnerProfileAdminController {
   @ApiOperation({ summary: 'Remove the draft photo or CV' })
   async removeFile(@CurrentUser() u: AuthenticatedUser, @Param('kind', new ParseEnumPipe(FileKind)) kind: OwnerProfileFileKind, @Ip() ip: string) {
     return ok(await this.svc.removeFile(u, kind, ip));
+  }
+
+  @Post('images')
+  @ApiOperation({ summary: 'Confirm an uploaded site picture (project image or second portrait); returns its id for the draft' })
+  async confirmImage(@CurrentUser() u: AuthenticatedUser, @Body() dto: ConfirmOwnerProfileImageDto, @Ip() ip: string) {
+    return ok(await this.svc.confirmImage(u, dto.storageKey, ip));
+  }
+
+  @Get('images/urls')
+  @ApiOperation({ summary: 'Short-lived links to the site pictures the draft refers to (owner only)' })
+  async imageUrls() { return ok(await this.svc.draftImageUrls()); }
+
+  @Delete('images/:id') @HttpCode(200)
+  @ApiOperation({ summary: 'Delete a site picture the public page does not show' })
+  async removeImage(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Ip() ip: string) {
+    return ok(await this.svc.removeImage(u, id, ip));
   }
 
   @Post('publish') @HttpCode(200)
@@ -87,6 +103,18 @@ export class PublicOwnerProfileController {
   @Header('Cache-Control', 'public, max-age=60')
   @ApiOperation({ summary: 'The published About the Developer profile' })
   async get() { return ok(await this.svc.publicProfile()); }
+
+  // A site picture the published page shows (an authorised project's image or the second portrait).
+  @Public()
+  @Get('image/:id')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Header('Cache-Control', 'no-store')
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
+  @Redirect()
+  @ApiOperation({ summary: 'Open a published site picture' })
+  async image(@Param('id') id: string) {
+    return { url: await this.svc.publicImageUrl(id), statusCode: 302 };
+  }
 
   // A 302 to a short-lived signed link, so the storage bucket itself stays private.
   // Helmet's default Cross-Origin-Resource-Policy (same-origin) would stop moe.m4os.com from showing the photo,

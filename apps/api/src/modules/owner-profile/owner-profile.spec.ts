@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { normaliseOwnerProfile, toPublicOwnerProfile, emptyOwnerProfile } from '@engineeringos/types';
+import { normaliseOwnerProfile, toPublicOwnerProfile, emptyOwnerProfile, ownerProfileImageIds } from '@engineeringos/types';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { PlatformOwnerGuard, PLATFORM_OWNER_ONLY_KEY, PlatformOwnerOnly } from '../../common/platform-owner/platform-owner.guard';
 import { APPROVED_MIGRATION_CEILING, HELD_MIGRATION_NUMBERS, selectMigrations } from '../../database/migration-selection';
@@ -47,9 +47,10 @@ describe('Owner profile: who can reach what', () => {
     }
   });
 
-  it('only the two public read routes skip sign-in, and they are not owner-gated', () => {
+  it('only the public read routes skip sign-in, and they are not owner-gated', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, PublicOwnerProfileController.prototype.get)).toBe(true);
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, PublicOwnerProfileController.prototype.file)).toBe(true);
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, PublicOwnerProfileController.prototype.image)).toBe(true);
     expect(Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, PublicOwnerProfileController)).toBeUndefined();
   });
 
@@ -288,5 +289,54 @@ describe('Owner profile: migration 141 is released', () => {
     expect(sql).not.toMatch(/ALTER TABLE (?!owner_profile\b|owner_profile_audit\b)/i);
     expect(sql).toMatch(/ALTER TABLE owner_profile FORCE ROW LEVEL SECURITY/);
     expect(sql).toMatch(/ALTER TABLE owner_profile_audit FORCE ROW LEVEL SECURITY/);
+  });
+});
+
+describe('Owner profile: site pictures (project images, second portrait)', () => {
+  const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const site = { secondPhotoId: C, portfolio: [{ title: 'Shown', imageId: A, authorised: true }, { title: 'Held', imageId: B, authorised: false }] };
+  const published = { ...emptyOwnerProfile(), personalSite: site };
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+  it('keeps a picture id only when it is a server-made UUID', () => {
+    const c = normaliseOwnerProfile({ personalSite: { secondPhotoId: '../photo/x', portfolio: [{ title: 'A', imageId: A }, { title: 'B', imageId: 'owner-profile/cv/c' }] } });
+    expect(c.personalSite.portfolio.map((p) => p.imageId)).toEqual([A, '']);
+    expect(c.personalSite.secondPhotoId).toBe('');
+    expect(ownerProfileImageIds(published).sort()).toEqual([A, B, C]);
+    expect(ownerProfileImageIds(published, true).sort()).toEqual([A, C]);
+  });
+
+  it('confirms only this owner\'s fresh upload of a real image and returns a new id', async () => {
+    const { svc, storage, calls } = make({}, [], storageDouble(png));
+    await expect(svc.confirmImage(OWNER, ownerProfileIncomingKey('photo', OWNER.id, A))).rejects.toBeInstanceOf(ForbiddenException);
+    const { imageId } = await svc.confirmImage(OWNER, ownerProfileIncomingKey('image', OWNER.id, A));
+    expect(imageId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(storage.upload).toHaveBeenCalledWith(`owner-profile/image/${imageId}`, expect.any(Buffer), 'image/png');
+    expect(calls.some((c) => c.values.includes('owner_profile.image_uploaded'))).toBe(true);
+    const bad = make({}, [], storageDouble(Buffer.from('%PDF-1.7')));
+    await expect(bad.svc.confirmImage(OWNER, ownerProfileIncomingKey('image', OWNER.id, A))).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('the public route opens only pictures the published page shows, never a held project\'s', async () => {
+    const { svc, storage } = make({ OWNER_PROFILE_PUBLIC: 'true' }, [{ match: /FROM owner_profile/, result: [{ ...PUBLISHED_ROW, published }] }]);
+    await expect(svc.publicImageUrl(A)).resolves.toContain(`owner-profile/image/${A}`);
+    await expect(svc.publicImageUrl(C)).resolves.toContain(`owner-profile/image/${C}`);
+    await expect(svc.publicImageUrl(B)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(svc.publicImageUrl('../cv/c')).rejects.toBeInstanceOf(NotFoundException);
+    expect(storage.getReadUrl).toHaveBeenCalledTimes(2);
+    const headers: Array<{ name: string; value: string }> = Reflect.getMetadata('__headers__', PublicOwnerProfileController.prototype.image);
+    expect(headers).toEqual(expect.arrayContaining([{ name: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }]));
+  });
+
+  it('a picture still on the public page is not deleted; publish deletes the ones it no longer shows', async () => {
+    const { svc, storage } = make({}, [{ match: /SELECT \* FROM owner_profile/, result: [{ draft: { personalSite: { portfolio: [{ title: 'Shown', imageId: A, authorised: true }] } }, published }] }]);
+    await expect(svc.removeImage(OWNER, A)).resolves.toEqual({ removed: false });
+    expect(storage.deleteIfExists).not.toHaveBeenCalled();
+    await svc.publish(OWNER);
+    expect(storage.deleteIfExists).toHaveBeenCalledWith(`owner-profile/image/${B}`);
+    expect(storage.deleteIfExists).toHaveBeenCalledWith(`owner-profile/image/${C}`);
+    expect(storage.deleteIfExists).not.toHaveBeenCalledWith(`owner-profile/image/${A}`);
   });
 });

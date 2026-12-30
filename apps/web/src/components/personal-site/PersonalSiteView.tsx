@@ -49,7 +49,7 @@ function Chips({ items }: { items: string[] }) {
 }
 
 export function PersonalSiteView({
-  data, mode, page, renderLink, photoUrl, cvUrl,
+  data, mode, page, renderLink, photoUrl, cvUrl, imageUrl,
 }: {
   data: PersonalSiteData;
   mode: PersonalSiteMode;
@@ -57,6 +57,8 @@ export function PersonalSiteView({
   renderLink: RenderLink;
   photoUrl?: string | null;
   cvUrl?: string | null;
+  /** Link to a site picture (project image or second portrait) by its id; null when it cannot be shown. */
+  imageUrl?: (id: string) => string | null;
 }) {
   const preview = mode === 'preview';
   const s = data.personalSite;
@@ -207,7 +209,7 @@ export function PersonalSiteView({
           </div>
         );
       default:
-        return <PersonalSiteHome data={data} preview={preview} renderLink={renderLink} photoUrl={photoUrl} />;
+        return <PersonalSiteHome data={data} preview={preview} renderLink={renderLink} photoUrl={photoUrl} imageUrl={imageUrl} />;
     }
   })();
 
