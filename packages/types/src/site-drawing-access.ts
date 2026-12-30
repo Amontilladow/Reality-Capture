@@ -8,6 +8,23 @@ import type { DocumentCategory } from './project-document.types';
 // the delete rule) and the web app (which decides whether to draw the Download PDF button), so the two cannot
 // drift apart. Additive: nobody who could do these before loses anything.
 
+// Full access to the Projects Documents Hub, RFIs and Reality Capture (Moe, 30 Dec 2026): the Technical Manager,
+// Technical Coordinator, document controllers and the main contractor's engineers. View, add, edit, approve and
+// close; deleting keeps its own rules, and the Construction Team still downloads approved copies only.
+const ENGINEER_TITLES = [
+  'civil', 'structural', 'geotechnical', 'mechanical', 'electrical', 'plumbing', 'fire_fighting', 'materials',
+  'project', 'qaqc', 'noc', 'planning', 'sustainability',
+] as const;
+export const FULL_ACCESS_COMPANY_ROLES: readonly CompanyRole[] = [
+  'technical_manager', 'technical_coordinator', 'project_document_controller', 'document_control_assistant',
+  ...ENGINEER_TITLES.flatMap((t) => [`${t}_engineer`, `senior_${t}_engineer`] as CompanyRole[]),
+  'mechanical_engineer_general', 'senior_mechanical_engineer_general',
+];
+
+export function hasFullAccessByRole(role: CompanyRole | string | null | undefined): boolean {
+  return FULL_ACCESS_COMPANY_ROLES.includes(role as CompanyRole);
+}
+
 // Delete a drawing (and its whole revision history), in addition to the existing project-level grant
 // 'manage_project_records' and Project Lead, which keep working exactly as before.
 export const DRAWING_DELETE_COMPANY_ROLES: readonly CompanyRole[] = ['technical_coordinator'];
@@ -69,7 +86,7 @@ export function canDeleteDrawingByRole(role: CompanyRole): boolean {
 }
 
 export function canDownloadDrawingPdfByRole(role: CompanyRole): boolean {
-  return DRAWING_PDF_DOWNLOAD_COMPANY_ROLES.includes(role) || getOrgCategory(role) === 'construction_team';
+  return DRAWING_PDF_DOWNLOAD_COMPANY_ROLES.includes(role) || hasFullAccessByRole(role) || getOrgCategory(role) === 'construction_team';
 }
 
 // Who may correct a drawing's register details (number, title, revision, discipline, originator, zone, level,
