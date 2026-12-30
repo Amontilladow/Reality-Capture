@@ -24,6 +24,9 @@ import { ifcUserMessage, noViewWarning, skippedElementWarning, NO_FINGERPRINT_WA
 // realistic scalability lever available on top of web-ifc's synchronous,
 // whole-file-open API.
 const ELEMENT_BATCH_SIZE = 200;
+// How often a long stage writes to the model row, which the page polls and the API uses to tell a live import from a dead one.
+const HEARTBEAT_MS = 2000;
+const percentAtStage = (stage: IfcProcessingStage) => Math.round(((IFC_PROCESSING_STAGES.indexOf(stage) + 1) / IFC_PROCESSING_STAGES.length) * 100);
 
 @Processor(IFC_PROCESSING_QUEUE)
 export class IfcProcessingProcessor {
@@ -63,10 +66,9 @@ export class IfcProcessingProcessor {
     await this.repo.markJobStarted(companyId, modelId);
 
     const stageDone = (stage: IfcProcessingStage) => this.repo.isStageComplete(model, stage);
-    const stageIndex = (stage: IfcProcessingStage) => IFC_PROCESSING_STAGES.indexOf(stage);
     const reportProgress = async (stage: IfcProcessingStage) => {
       currentStage = stage;
-      const percent = Math.round(((stageIndex(stage) + 1) / IFC_PROCESSING_STAGES.length) * 100);
+      const percent = percentAtStage(stage);
       await this.repo.updateProgress(companyId, modelId, stage, percent);
       await job.progress(percent);
     };
@@ -159,6 +161,20 @@ export class IfcProcessingProcessor {
         await reportProgress('extracting_properties');
         metrics.startStage('extracting_properties');
 
+        // This one pass covers properties, quantities and materials, so it owns that whole stretch of the bar.
+        const from = percentAtStage('extracting_properties');
+        const to = percentAtStage('extracting_materials');
+        const total = Math.max(1, walk.elementSkeletons.length);
+        let lastBeat = Date.now();
+        const beat = async (read: number) => {
+          if (Date.now() - lastBeat < HEARTBEAT_MS) return;
+          lastBeat = Date.now();
+          const percent = from + Math.floor((Math.min(read, total) / total) * (to - from));
+          // Its own connection, so the page sees it while the extraction transaction is still open. Never fails the import.
+          await this.repo.updateProgress(companyId, modelId, 'extracting_properties', percent).catch(() => undefined);
+          await job.progress(percent);
+        };
+
         await this.repo.runStage(companyId, modelId, 'extracting_properties', async (sql) => {
           // Re-fetch spatial node ids fresh in case this stage is running
           // standalone on a resumed job where extracting_hierarchy was
@@ -175,7 +191,8 @@ export class IfcProcessingProcessor {
             const batchMaterials = [];
             const batchElementMaterials = [];
 
-            for (const skeleton of batch) {
+            for (const [n, skeleton] of batch.entries()) {
+              await beat(i + n);
               try {
                 const extracted = await this.parser.extractElement(api!, ifcModelId!, skeleton, walk.spatialNodeGuidByElement);
                 batchElements.push(extracted.element);
@@ -194,14 +211,11 @@ export class IfcProcessingProcessor {
             materialsCount += await this.repo.insertMaterialsAndLinks(sql, companyId, modelId, batchMaterials, batchElementMaterials, idByGuid);
             propertiesCount += batchElements.reduce((sum, el) => sum + Object.keys(el.properties ?? {}).length, 0);
             metrics.elementsProcessed += batchElements.length;
-
-            const pct = Math.min(99, Math.round(((i + batch.length) / Math.max(1, walk.elementSkeletons.length)) * 100));
-            await job.progress(pct);
+            await beat(i + batch.length);
           }
         });
 
         metrics.endStage('extracting_properties');
-        await reportProgress('extracting_quantities');
         await reportProgress('extracting_materials');
       } else {
         this.logger.log(`Model ${modelId} — property/quantity/material extraction already complete, skipping (resume).`);
@@ -243,8 +257,11 @@ export class IfcProcessingProcessor {
       if (!stageDone('generating_fragments') || !stageDone('uploading_fragments')) {
         metrics.startStage('generating_fragments');
         await reportProgress('generating_fragments');
+        const alive = setInterval(() => {
+          void this.repo.updateProgress(companyId, modelId, 'generating_fragments', percentAtStage('generating_fragments')).catch(() => undefined);
+        }, HEARTBEAT_MS * 5);
         try {
-          const fragBytes = await this.fragments.generate(bytes);
+          const fragBytes = await this.fragments.generate(bytes).finally(() => clearInterval(alive));
           const fragmentsDigest = digest(fragBytes);
           fragmentsSizeBytes = fragmentsDigest.sizeBytes;
           fragmentsSha256 = fragmentsDigest.sha256;
