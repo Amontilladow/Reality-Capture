@@ -16,3 +16,20 @@ export function parseAllowedOrigins(raw: string | undefined = process.env.ALLOWE
 export function isAllowedSocketOrigin(origin: string | undefined): boolean {
   return !origin || parseAllowedOrigins().includes(origin);
 }
+
+/** The owner's personal website (moe.m4os.com, owner's word 30 Dec 2026). It only reads the public owner profile. */
+export const PERSONAL_SITE_ORIGIN = 'https://moe.m4os.com';
+const PERSONAL_SITE_PATH = /^\/api\/v1\/public\/owner-profile(?:\/|\?|$)/;
+
+export interface CorsDecision { origin: boolean; credentials: boolean }
+
+/**
+ * Per-request CORS decision. ALLOWED_ORIGINS keep full access with credentials, as before. The personal site's origin
+ * is added on top of whatever ALLOWED_ORIGINS holds, but only for the public owner-profile routes and never with
+ * credentials, so a page on moe.m4os.com can read the published profile and nothing that needs a sign-in.
+ */
+export function corsDecision(origin: string | undefined, path: string, allowed: readonly string[]): CorsDecision {
+  if (origin && allowed.includes(origin)) return { origin: true, credentials: true };
+  if (origin === PERSONAL_SITE_ORIGIN && PERSONAL_SITE_PATH.test(path)) return { origin: true, credentials: false };
+  return { origin: false, credentials: false };
+}

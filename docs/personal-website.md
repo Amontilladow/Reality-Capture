@@ -92,7 +92,7 @@ Cloudflare's record list could not be read from this session (blocked), so check
 2. Render > `engineeringos-personal` > Custom Domains > add `moe.m4os.com`.
 3. Cloudflare > m4os.com > DNS > add `CNAME moe → engineeringos-personal.onrender.com`, **DNS only (grey cloud)**
    until Render shows the certificate; then optionally proxy with SSL Full (strict).
-4. Render > `engineeringos-api` > `ALLOWED_ORIGINS`: append `,https://moe.m4os.com`.
+4. Nothing to add to `ALLOWED_ORIGINS`: the API lets `https://moe.m4os.com` read the public owner-profile routes only, without credentials (`corsDecision` in `apps/api/src/config/allowed-origins.ts`).
 5. Release migration 141 (reviewed change), fill and publish the profile, then `OWNER_PROFILE_PUBLIC=true` on the API.
 
 Rollback: delete the CNAME (or suspend the static site). Nothing on www.m4os.com depends on it.
