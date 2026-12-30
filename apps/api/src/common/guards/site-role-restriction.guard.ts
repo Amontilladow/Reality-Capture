@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { SITE_RESTRICTED_COMPANY_ROLES, hasFullAccessByRole } from '@engineeringos/types';
+import { SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { SiteRoleService } from '../authorization/site-role.service';
 import { projectRouteParam } from '../authorization/project-access.service';
 import { isPublicRoute } from '../decorators/public.decorator';
@@ -58,9 +58,6 @@ const DRAWING_DETAILS_EDIT_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/site-dra
 // of ids. The controller checks the caller's role.
 const DRAWING_BULK_DOWNLOAD_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/site-drawings\/bulk-download\/?$/;
 
-// The areas the full-access roles (engineers among them) work in: Documents Hub, floor plans, RFIs, Reality Capture.
-const FULL_ACCESS_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(site-drawings|drawings|rfis|reality|bim|captures)(\/|$)`);
-
 // The caller's own personal workspace (WorkspaceController: personal tasks,
 // reminders, saved items, dashboard preferences). Those routes only ever
 // read or write the authenticated user's own rows and touch no project
@@ -97,7 +94,6 @@ export class SiteRoleRestrictionGuard implements CanActivate {
     const isCompanyRoleRestricted = SITE_RESTRICTED_COMPANY_ROLES.includes(user.companyRole);
     const allowedPattern = isCompanyRoleRestricted ? COMPANY_ROLE_ALLOWED_PATH_PATTERN : ALLOWED_PATH_PATTERN;
     if (allowedPattern.test(path)) return true;
-    if (hasFullAccessByRole(user.companyRole) && FULL_ACCESS_PATH_PATTERN.test(path)) return true;
     if (isCompanyRoleRestricted && request.method === 'PATCH' && DRAWING_DETAILS_EDIT_PATH_PATTERN.test(path)) return true;
     if (isCompanyRoleRestricted && request.method === 'POST' && DRAWING_BULK_DOWNLOAD_PATH_PATTERN.test(path)) return true;
 

@@ -8,21 +8,13 @@ import type { DocumentCategory } from './project-document.types';
 // the delete rule) and the web app (which decides whether to draw the Download PDF button), so the two cannot
 // drift apart. Additive: nobody who could do these before loses anything.
 
-// Full access to the Projects Documents Hub, RFIs and Reality Capture (Moe, 30 Dec 2026): the Technical Manager,
-// Technical Coordinator, document controllers and the main contractor's engineers. View, add, edit, approve and
-// close; deleting keeps its own rules, and the Construction Team still downloads approved copies only.
-const ENGINEER_TITLES = [
-  'civil', 'structural', 'geotechnical', 'mechanical', 'electrical', 'plumbing', 'fire_fighting', 'materials',
-  'project', 'qaqc', 'noc', 'planning', 'sustainability',
-] as const;
-export const FULL_ACCESS_COMPANY_ROLES: readonly CompanyRole[] = [
-  'technical_manager', 'technical_coordinator', 'project_document_controller', 'document_control_assistant',
-  ...ENGINEER_TITLES.flatMap((t) => [`${t}_engineer`, `senior_${t}_engineer`] as CompanyRole[]),
-  'mechanical_engineer_general', 'senior_mechanical_engineer_general',
-];
-
+// Full access to the Projects Documents Hub, RFIs and Reality Capture (Moe, 30 Dec 2026): the engineering team
+// (its managers, coordinators, BIM staff, architects, engineers, draftsmen) and document control. Construction and
+// QA/QC get nothing from this. Deleting keeps its own rules.
 export function hasFullAccessByRole(role: CompanyRole | string | null | undefined): boolean {
-  return FULL_ACCESS_COMPANY_ROLES.includes(role as CompanyRole);
+  if (!role) return false;
+  const category = getOrgCategory(role as CompanyRole);
+  return category === 'engineering_team' || category === 'document_control';
 }
 
 // Delete a drawing (and its whole revision history), in addition to the existing project-level grant

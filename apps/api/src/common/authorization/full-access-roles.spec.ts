@@ -6,7 +6,7 @@ const db = { withTenant: jest.fn(async (_c: string, fn: (s: unknown) => unknown)
 const user = (companyRole: string) => ({ id: 'u', companyId: 'c', companyRole }) as never;
 
 describe('full access to Documents Hub, RFIs and Reality Capture (owner, 30 Dec 2026)', () => {
-  it.each(['technical_manager', 'technical_coordinator', 'project_document_controller', 'civil_engineer', 'project_engineer'])('%s', async (role) => {
+  it.each(['technical_manager', 'technical_coordinator', 'project_document_controller', 'civil_engineer', 'bim_manager', 'architectural_bim_modeler'])('%s', async (role) => {
     const org = new OrgCategoryPermissionService(db as never);
     for (const m of ['drawings', 'rfis', 'bim'] as const) {
       expect(await org.canPerformAction(user(role), 'p', m, 'approve')).toBe(true);
@@ -17,8 +17,8 @@ describe('full access to Documents Hub, RFIs and Reality Capture (owner, 30 Dec 
     expect(canDownloadDrawingPdfByRole(role as never)).toBe(true);
   });
 
-  it('leaves outside parties alone, and the Construction Team on approved copies only', () => {
-    for (const role of ['pmc_civil_engineer', 'client_civil_engineer', 'sub_civil_engineer', 'ldc_structural_engineer', 'architect']) {
+  it('leaves construction, QA/QC and outside parties alone', () => {
+    for (const role of ['pmc_civil_engineer', 'client_civil_engineer', 'sub_civil_engineer', 'ldc_structural_engineer', 'project_engineer', 'noc_engineer', 'planning_engineer', 'qaqc_engineer']) {
       expect(hasFullAccessByRole(role)).toBe(false);
     }
     expect(downloadsApprovedOnlyByRole('project_engineer')).toBe(true);

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { rfiPermissions, type RfiPermissionInput } from './rfi-permissions';
 
-const user = { id: 'u1', companyRole: 'architect' };
+const user = { id: 'u1', companyRole: 'project_engineer' };
 const perms = (over: Partial<RfiPermissionInput> & { status?: string } = {}) => rfiPermissions({
   rfi: { status: over.status ?? 'submitted', createdBy: 'someone-else', ...over.rfi },
   user: over.user === undefined ? user : over.user,
