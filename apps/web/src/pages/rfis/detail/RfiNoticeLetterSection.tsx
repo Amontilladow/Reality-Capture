@@ -22,7 +22,7 @@ export function RfiNoticeLetterSection({ projectId, rfi, project, members, canWr
   if (!hasImpact) return null;
 
   return (
-    <section className="panel tick-frame p-6 space-y-3">
+    <section className="panel tick-frame p-6 space-y-4">
       <div className="field-label !mb-0">Notice letter</div>
       <p className="text-xs text-ink-500">
         {letter ? (letter.status === 'shared' ? 'Shared.' : 'Draft saved.') : 'Not written yet.'}

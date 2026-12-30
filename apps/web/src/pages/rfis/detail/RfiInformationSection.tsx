@@ -141,13 +141,13 @@ export function RfiInformationSection({ rfi, draft, setField, members, canEdit, 
             ] as const).map(([key, label]) => (
               <label key={key} className="text-xs text-ink-500">
                 {label}
-                <input type="number" min="0" inputMode="decimal" className="field-input !py-2 text-sm w-full mt-1"
+                <input type="number" min="0" inputMode="decimal" className="field-input !py-2 text-sm w-full mt-2"
                   value={draft[key]} onChange={(e) => setField(key, e.target.value)} />
               </label>
             ))}
             <label className="text-xs text-ink-500 col-span-2">
               Breakdown (labour, material, equipment, rework)
-              <textarea className="field-input text-sm w-full mt-1" rows={2}
+              <textarea className="field-input text-sm w-full mt-2" rows={2}
                 value={draft.costIncurredNote} onChange={(e) => setField('costIncurredNote', e.target.value)} />
             </label>
           </div>
