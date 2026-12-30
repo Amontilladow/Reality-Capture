@@ -39,8 +39,8 @@ export function AttachmentSection({
       {attachments.length === 0 && <p className="text-xs text-ink-500 mb-2">No files attached yet.</p>}
       {attachments.length > 0 && (
         <div className="overflow-x-auto mb-2" tabIndex={0}>
-          <table className="w-full text-xs">
-            <thead>
+          <table className="block sm:table w-full text-xs">
+            <thead className="hidden sm:table-header-group">
               <tr className="text-left text-ink-500 border-b border-base-600">
                 <th className="py-2 pr-4 font-medium">File</th>
                 <th className="py-2 pr-4 font-medium">Document type</th>
@@ -50,10 +50,10 @@ export function AttachmentSection({
                 <th className="py-2 pr-4 font-medium" />
               </tr>
             </thead>
-            <tbody>
+            <tbody className="block sm:table-row-group">
               {attachments.map((a) => (
-                <tr key={a.id} className="border-b border-base-700/60 last:border-0">
-                  <td className="py-2 pr-4">
+                <tr key={a.id} className="flex flex-wrap items-baseline gap-x-4 sm:table-row border-b border-base-700/60 last:border-0">
+                  <td className="basis-full pt-2 sm:py-2 pr-4 [overflow-wrap:anywhere]">
                     {a.attachmentReadUrl ? (
                       <FileAttachmentLink url={a.attachmentReadUrl} name={a.filename} className="text-blueprint hover:text-blueprint-hover underline">
                         {a.filename}
@@ -70,7 +70,7 @@ export function AttachmentSection({
                   <td className="py-2 pr-4 text-ink-300">{a.revision ?? '—'}</td>
                   <td className="py-2 pr-4 text-ink-300">{a.uploadedByName ?? '—'}</td>
                   <td className="py-2 pr-4 text-ink-300">{formatDateTime(a.uploadedAt)}</td>
-                  <td className="py-2 text-right">
+                  <td className="ml-auto py-2 text-right">
                     {canUpload && (
                       <button onClick={() => deleteMutation.mutate(a.id)} disabled={deleteMutation.isPending} className="text-danger hover:text-danger/80" title="Remove">
                         ✕
@@ -85,7 +85,7 @@ export function AttachmentSection({
       )}
       {uploadMutation.isError && <p className="field-error">{apiErrorMessage(uploadMutation.error)}</p>}
       {canUpload && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Listbox aria-label="Document type" className="field-input w-auto !py-2 text-xs" value={documentType} onChange={(e) => setDocumentType(e.target.value as RfiDocumentType)}>
             {RFI_DOCUMENT_TYPES.map((t) => (
               <option key={t} value={t}>{RFI_DOCUMENT_TYPE_LABELS[t]}</option>

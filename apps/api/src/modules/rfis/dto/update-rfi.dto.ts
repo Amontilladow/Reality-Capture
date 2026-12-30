@@ -21,7 +21,7 @@ export class UpdateRfiDto extends PickType(CreateRfiDto, [
   'timeImpactLevel', 'timeImpactDays', 'timeImpactDescription',
   'drawingImpactLevel', 'drawingImpactDescription', 'drawingUpdateOwnerId',
   'timeConsumedHours', 'delayDaysToDate', 'costIncurred', 'costIncurredNote',
-  'assignedTo', 'dueDate',
+  'assignedTo', 'dueDate', 'originReference',
 ] as const) implements UpdateRfiInput {
   @IsOptional() @IsString() @MaxLength(500) subject?: string;
   @IsOptional() @IsString() question?: string;

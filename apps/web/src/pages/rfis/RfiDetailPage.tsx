@@ -24,6 +24,7 @@ import { StampPanel } from './detail/RfiDetailFields';
 import { OrganizationSlotRow } from './detail/OrganizationSlotRow';
 import { AttachmentSection } from './detail/AttachmentSection';
 import { rfiPermissions } from './detail/rfi-permissions';
+import { CorrectRfiModal } from './detail/CorrectRfiModal';
 import { RfiActionBar } from './detail/RfiActionBar';
 import { RfiCommentsSection } from './detail/RfiCommentsSection';
 import { RfiAuditTrail } from './detail/RfiAuditTrail';
@@ -40,6 +41,7 @@ export default function RfiDetailPage() {
 
   const [answerDraft, setAnswerDraft] = useState('');
   const [composeEmailOpen, setComposeEmailOpen] = useState(false);
+  const [correctOpen, setCorrectOpen] = useState(false);
 
   const rfiQuery = useQuery({
     queryKey: ['rfi', projectId, rfiId],
@@ -160,6 +162,9 @@ export default function RfiDetailPage() {
         actions={
           <>
             <SaveButton itemType="rfi" itemId={rfi.id} />
+            {canManageRfis && (
+              <button type="button" className="btn-secondary" onClick={() => setCorrectOpen(true)}>Correct details</button>
+            )}
             {!isSubcontractor && (
               <AnimatedButton animation={aMail} onClick={() => setComposeEmailOpen(true)} className="btn-secondary ">
                 Email
@@ -187,6 +192,8 @@ export default function RfiDetailPage() {
         <div className="px-6 pt-4 text-xs text-danger">{apiErrorMessage(deleteRfiMutation.error)}</div>
       )}
 
+      {correctOpen && <CorrectRfiModal projectId={projectId} rfi={rfi} onClose={() => setCorrectOpen(false)} onSaved={invalidateAll} />}
+
       {projectId && (
         <EmailComposerModal
           open={composeEmailOpen}
@@ -204,6 +211,31 @@ export default function RfiDetailPage() {
             Phones keep the original order: facts first, then the conversation. */}
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] items-start">
           <aside aria-label="RFI facts" className="space-y-6 min-w-0 xl:col-start-2 xl:row-start-1">
+            {(rfi.costImpactLevel !== 'no' || rfi.timeImpactLevel !== 'no') && <RfiNoticeLetterSection
+              projectId={projectId!}
+              rfi={rfi}
+              project={projectQuery.data}
+              members={membersQuery.data ?? []}
+              canWrite={canManageRfis}
+            />}
+            <RfiInformationSection
+              rfi={rfi}
+              draft={draft}
+              setField={setField}
+              members={membersQuery.data ?? []}
+              canEdit={canEditQuery}
+              onSave={() => saveDraftMutation.mutate()}
+              saving={saveDraftMutation.isPending}
+            />
+            {rfi.costImpactLevel === 'no' && rfi.timeImpactLevel === 'no' && <RfiNoticeLetterSection
+              projectId={projectId!}
+              rfi={rfi}
+              project={projectQuery.data}
+              members={membersQuery.data ?? []}
+              canWrite={canManageRfis}
+            />}
+
+
             {/* 5-organization header row: live since Phase 4 (project_organizations
                 admin endpoints + ManageMembersModal's "Project Organizations"
                 section). See OrganizationSlotRow below. */}
@@ -220,24 +252,6 @@ export default function RfiDetailPage() {
               </section>
               </MobileFold>
             )}
-
-            <RfiInformationSection
-              rfi={rfi}
-              draft={draft}
-              setField={setField}
-              members={membersQuery.data ?? []}
-              canEdit={canEditQuery}
-              onSave={() => saveDraftMutation.mutate()}
-              saving={saveDraftMutation.isPending}
-            />
-
-            <RfiNoticeLetterSection
-              projectId={projectId!}
-              rfi={rfi}
-              project={projectQuery.data}
-              members={membersQuery.data ?? []}
-              canWrite={canManageRfis}
-            />
 
             {/* Human Risk Assessment */}
             <MobileFold title="Risk assessment" summary="Probability × impact">

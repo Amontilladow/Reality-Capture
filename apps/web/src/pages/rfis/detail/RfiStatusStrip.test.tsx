@@ -50,8 +50,8 @@ describe('RfiStatusStrip', () => {
   it('shows the closed-by line with organization for a closed RFI', () => {
     renderStrip({ status: 'closed', closedAt: '2026-12-01T09:00:00Z', closedByName: 'Huda', closedAsOrganizationSlot: 'client' });
     expect(screen.getByText(/Closed by Huda \(Client\) on/)).toBeInTheDocument();
-    // closed status replaces the countdown badge
-    expect(screen.getAllByText('Closed').length).toBeGreaterThanOrEqual(2);
+    // the countdown badge would only repeat the status, so it is shown once
+    expect(screen.getAllByText('Closed')).toHaveLength(1);
   });
 
   it('falls back to the external email, then Unknown, for who closed it', () => {

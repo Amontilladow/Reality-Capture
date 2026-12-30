@@ -130,8 +130,9 @@ export function RfiInformationSection({ rfi, draft, setField, members, canEdit, 
         )}
       </div>
 
-      <div className="mt-4 pt-4 border-t border-ink-100/10">
-        <div className="field-label">Consumed to date (actual)</div>
+      <details className="mt-4 pt-4 border-t border-ink-100/10"
+        open={[rfi.timeConsumedHours, rfi.delayDaysToDate, rfi.costIncurred, rfi.costIncurredNote].some((v) => v != null && v !== '')}>
+        <summary className="field-label cursor-pointer">Consumed to date (actual)</summary>
         {canEdit ? (
           <div className="grid grid-cols-2 gap-4">
             {([
@@ -159,7 +160,7 @@ export function RfiInformationSection({ rfi, draft, setField, members, canEdit, 
             {rfi.costIncurredNote && <InfoRow label="Breakdown" value={rfi.costIncurredNote} />}
           </div>
         )}
-      </div>
+      </details>
     </section>
   );
 }

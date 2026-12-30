@@ -84,7 +84,7 @@ export function ImpactEditor({
           {onAmountChange && (
             <div className="flex gap-2">
               <input
-                className="field-input !py-2 text-xs w-20"
+                className="field-input !py-2 text-xs w-24"
                 placeholder="Currency"
                 value={currency ?? ''}
                 onChange={(e) => onCurrencyChange?.(e.target.value)}

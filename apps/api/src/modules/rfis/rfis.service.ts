@@ -276,7 +276,7 @@ export class RfisService {
   // always been this route only; a voided RFI stays void). UpdateRfiDto
   // refuses any other status at the HTTP layer; this check covers any other
   // caller. Other fields stay editable at any status, as before.
-  async update(companyId: string, projectId: string, rfiId: string, _userId: string, dto: UpdateRfiDto): Promise<Rfi> {
+  async update(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpdateRfiDto): Promise<Rfi> {
     if (dto.status !== undefined && dto.status !== 'void') {
       throw new BadRequestException(RFI_STATUS_NOT_EDITABLE_MESSAGE);
     }
@@ -297,6 +297,7 @@ export class RfisService {
         subject                  = COALESCE(${dto.subject ?? null}, subject),
         question                 = COALESCE(${dto.question ?? null}, question),
         answer                   = COALESCE(${dto.answer ?? null}, answer),
+        origin_reference         = COALESCE(${dto.originReference ?? null}, origin_reference),
         status                   = CASE WHEN ${voiding} THEN 'void' ELSE status END,
         priority                 = COALESCE(${dto.priority ?? null}, priority),
         discipline               = COALESCE(${dto.discipline ?? null}, discipline),
@@ -323,6 +324,15 @@ export class RfisService {
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
+    // A changed title, question, response, discipline or number is kept in the audit trail, closed RFIs included.
+    const corrected = (['subject', 'question', 'answer', 'discipline', 'originReference'] as const)
+      .filter((k) => dto[k] !== undefined && dto[k] !== existing[k]);
+    if (corrected.length) {
+      await writeRfiAudit(this.db, companyId, projectId, userId, rfiId, existing.subject, 'rfi.details_corrected', {
+        previousValue: Object.fromEntries(corrected.map((k) => [k, existing[k] ?? null])),
+        newValue: Object.fromEntries(corrected.map((k) => [k, dto[k]])),
+      });
+    }
     await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }

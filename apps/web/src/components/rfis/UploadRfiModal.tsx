@@ -145,7 +145,7 @@ export function UploadRfiModal({
         {reading && <p role="status" className="text-xs text-ink-500">Reading the file…</p>}
         {readNote && <p role="status" className="text-xs text-ink-500">{readNote}</p>}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="field-label" htmlFor="upload-origin">Received via *</label>
             <Listbox

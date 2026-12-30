@@ -54,7 +54,7 @@ export function RfiCommentsSection({ projectId, rfiId }: { projectId: string; rf
         )}
       </div>
 
-      <div className="flex gap-2 items-start pt-2">
+      <div className="flex flex-wrap gap-2 items-start pt-2">
         <Listbox aria-label="Comment as organization"
           className="field-input w-auto shrink-0"
           value={commentOrgSlot}
@@ -67,7 +67,7 @@ export function RfiCommentsSection({ projectId, rfiId }: { projectId: string; rf
           ))}
         </Listbox>
         <input
-          className="field-input"
+          className="field-input !w-auto flex-1 basis-40 min-w-0"
           placeholder="Add a comment…"
           value={commentBody}
           onChange={(e) => setCommentBody(e.target.value)}

@@ -37,3 +37,59 @@ describe('parseRfiDocument', () => {
     expect(parseRfiReply('Dear Sir,\nFollow S-301.')).toBe('Dear Sir,\nFollow S-301.');
   });
 });
+
+describe('the client RFI form with a consultant reply sheet', () => {
+  const text = [
+    'PMC | EllisDon RFINo. | P0059-K00555-M4C-RFI-EL-000001',
+    'Discipline [ 11 Arch 1 Civil/Struct | Elec 11Mech 11 Landscape 11 Interior Design 1 | Others',
+    'REQUEST FOR INFORMATON TITLE: Trench location & Size of Main Electrical intake room',
+    'QUERY: Attachments:',
+    'With reference to the drawings listed below: 2 Specification',
+    'Kindly review and confirm which drawings are to be followed.',
+    'CONTRACTOR PROPOSAL (if any):',
+    'RESPONSE BY CONSULTANT RESIDENT ENGINEER/ PMC: STATUS',
+    'Refer to the response provided below.',
+    'AECOM Response:',
+    'Structural Comments :',
+    'There is no objection to the proposed location.',
+    'Richi',
+  ].join('\n');
+
+  it('reads number, title, question, discipline and the reply sheet', () => {
+    expect(parseRfiDocument(text)).toMatchObject({
+      reference: 'P0059-K00555-M4C-RFI-EL-000001',
+      subject: 'Trench location & Size of Main Electrical intake room',
+      question: 'With reference to the drawings listed below:\nKindly review and confirm which drawings are to be followed.',
+      discipline: 'electrical',
+      answer: 'Structural Comments :\nThere is no objection to the proposed location.',
+    });
+  });
+});
+
+// The client's form as read from a real PDF (31 Dec 2026): the question has no heading, and the consultant's
+// reply was typed on top of page 2, so it follows the printed text.
+it('reads a question with no heading and a reply sheet typed over the form', () => {
+  const fields = parseRfiDocument([
+    'RFI No. M4C-RFI-CW-00013',
+    'REQUEST FOR INFORMATON TITLE: Concrete Infill at Lifts Pit',
+    'SPECIFICATION /DRAWING REFERENCE: AS PER ATTACHED',
+    'With reference to the attached detail, we propose filling the voids on',
+    'both sides of the lift pit.',
+    'Attachments:',
+    '□ Drawings',
+    'RESPONSE BY CONSULTANT RESIDENT ENGINEER/ PMC: STATUS',
+    'AECOM Response:',
+    'The proposal is accepted, subject to:',
+    '1- Cast the infill monolithically with',
+    'the lift pit walls.',
+    '2- No time or cost impact.',
+    'Refer to the response provided below. Mahmoud Dghaym 8-12-2026',
+  ].join('\n'));
+  expect(fields).toMatchObject({
+    reference: 'M4C-RFI-CW-00013',
+    subject: 'Concrete Infill at Lifts Pit',
+    discipline: 'civil',
+    question: 'With reference to the attached detail, we propose filling the voids on both sides of the lift pit.',
+    answer: 'The proposal is accepted, subject to:\n1- Cast the infill monolithically with the lift pit walls.\n2- No time or cost impact.',
+  });
+});

@@ -59,7 +59,9 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   const [assignedTo, setAssignedTo] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [origin, setOrigin] = useState('');
+  const activeFilters = [status, discipline, costImpactLevel, timeImpactLevel, assignedTo, view === 'main' ? origin : '', dateFrom, dateTo].filter(Boolean).length;
   // ?new=1 (the Overview's quick actions) opens the form straight away.
   const [newParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(newParams.get('new') === '1');
@@ -322,6 +324,11 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
 
       <div className="p-4 sm:p-6 space-y-4">
         <div className="filter-bar">
+          {/* On a phone the filters fold behind one button, so the register starts on the first screen. */}
+          <button type="button" className="btn-secondary md:hidden" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}>
+            Filters{activeFilters > 0 ? ` (${activeFilters})` : ''}
+          </button>
+          <div className={filtersOpen ? 'contents' : 'hidden md:contents'}>
           <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
             {RFI_WORKFLOW_STATUSES.map((s) => (
@@ -382,6 +389,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
               onChange={(e) => setDateTo(e.target.value)}
               title="Created to"
             />
+          </div>
           </div>
 
           {summaryQuery.data && (

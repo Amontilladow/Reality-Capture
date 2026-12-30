@@ -33,7 +33,7 @@ function progressConclusion(report: ProgressReport): string {
     const parts: string[] = [];
     if (blockers.length > 0) parts.push(`${blockers.length} blocker${blockers.length === 1 ? '' : 's'}`);
     if (overdueIssues.length > 0) parts.push(`${overdueIssues.length} overdue issue${overdueIssues.length === 1 ? '' : 's'}`);
-    return `${parts.join(' and ')} need attention this period.`;
+    return `${parts.join(' and ')} ${blockers.length + overdueIssues.length === 1 ? 'needs' : 'need'} attention this period.`;
   }
   if (newIssues.length === 0 && closedIssues.length === 0 && captureCount === 0) {
     return 'No activity recorded in this reporting period.';
@@ -183,7 +183,7 @@ export default function ProgressReportPage() {
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="Progress report"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button onClick={handleRefresh} disabled={isRefreshing} className="btn-secondary">
               {isRefreshing ? 'Refreshing…' : 'Refresh'}
             </button>
