@@ -482,7 +482,7 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     area: 'Platform',
     status: 'held',
     since: '2026-12-27',
-    why: 'Built for your review (owner spec, 27 Dec 2026). Migration 141 is held, the public route switch is off and the page has no public web address yet.',
+    why: 'Built for your review (owner spec, 27 Dec 2026). Migration 141 is released (30 Dec 2026); the public route switch is off and the page has no public web address yet.',
     needs: ['migration', 'server_setting', 'decision', 'code_change'],
     steps: [
       'Decide the public address: /about on www.m4os.com (today held for an unpublished company page) or app.m4os.com/about.',
@@ -520,7 +520,7 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     area: 'Platform',
     status: 'held',
     since: '2026-12-27',
-    why: 'Built for your review (owner spec, 27 Dec 2026). It shares the About the Developer draft, so it waits for migration 141, your missing details and your approval; no DNS record or hosting exists for moe.m4os.com yet.',
+    why: 'Built for your review (owner spec, 27 Dec 2026). It shares the About the Developer draft (migration 141 released 30 Dec 2026). Its footer has an Enter M4OS link to the normal sign-in page. It waits for your saved draft and approval, and moe.m4os.com does not serve it yet.',
     needs: ['decision', 'migration', 'outside_setup', 'server_setting'],
     steps: [
       'Review the preview on the Personal website tab and fill the missing details listed in docs/personal-website.md.',

@@ -34,7 +34,7 @@ d('Owner profile (real database, migration 141)', () => {
   beforeAll(async () => {
     admin = postgres(URL!, { transform: postgres.camel, max: 4, onnotice: () => undefined });
     app = postgres(APP_URL!, { transform: postgres.camel, max: 4, onnotice: () => undefined });
-    await admin.unsafe(readFileSync(join(__dirname, '../../database/pending-migrations/141_owner_profile.sql'), 'utf8'));
+    await admin.unsafe(readFileSync(join(__dirname, '../../database/migrations/141_owner_profile.sql'), 'utf8'));
     await admin`INSERT INTO companies (id, name, slug) VALUES (${company}, ${'op-' + company}, ${'op-' + company})`;
     await admin`INSERT INTO users (id, company_id, email, first_name, last_name, company_role, email_verified)
                 VALUES (${owner}, ${company}, ${`owner-${owner}@m4os.test`}, 'Owner', 'T', 'super_admin', true)`;

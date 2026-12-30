@@ -7,8 +7,13 @@ import { PERSONAL_SITE_PAGES, type PersonalSiteData, type PersonalSitePage } fro
 //
 // mode 'preview' (owner only): every empty field shows as a dashed placeholder, and portfolio items the owner has
 // not authorised are shown with a "hidden on the public site" mark. mode 'public': empty fields and sections are
-// left out and nothing can show a placeholder. This component has no sign-in, edit or owner control of any kind:
-// the public site cannot reach an owner area through it.
+// left out and nothing can show a placeholder. This component has no edit or owner control of any kind. Its one way
+// into M4OS is the footer link to the ordinary M4OS sign-in page (owner's word, 30 Dec 2026: he enters M4OS from
+// moe.m4os.com too). Signing in happens on www.m4os.com with the same account, so no owner area is reachable here and
+// owner and super admin rights stay server-verified.
+
+/** The ordinary M4OS sign-in page: the only way from the personal site into M4OS. */
+export const M4OS_SIGN_IN_URL = 'https://www.m4os.com/login';
 
 export type PersonalSiteMode = 'preview' | 'public';
 export type RenderLink = (page: PersonalSitePage, children: ReactNode, className: string, current: boolean) => ReactNode;
@@ -297,7 +302,10 @@ export function PersonalSiteView({
       <footer className="border-t border-ink-100/10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-6 text-xs text-ink-500">
           <span>© {year} {data.displayName}</span>
-          {has(data.productUrl) && <a className="hover:text-ink-300" href={data.productUrl} rel="noopener">Creator of M4OS</a>}
+          <span className="flex flex-wrap items-center gap-4">
+            {has(data.productUrl) && <a className="hover:text-ink-300" href={data.productUrl} rel="noopener">Creator of M4OS</a>}
+            <a className="inline-flex min-h-11 items-center hover:text-ink-300" href={M4OS_SIGN_IN_URL}>Enter M4OS</a>
+          </span>
         </div>
       </footer>
     </div>

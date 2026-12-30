@@ -54,13 +54,14 @@ describe('Personal website view', () => {
     expect(screen.getByText('Not yet available')).toBeInTheDocument();
   });
 
-  it('has no sign-in, owner or app link on any public page', () => {
+  it('has no owner or app link on any public page; its one way into M4OS is the ordinary sign-in page', () => {
     const data = toPublicOwnerProfile({ ...content, productUrl: 'https://www.m4os.com' }, { hasPhoto: false, hasCv: true, publishedAt: null });
     for (const p of PERSONAL_SITE_PAGES) {
       const { container, unmount } = render(<PersonalSiteView data={data} mode="public" page={p.key} renderLink={link} cvUrl="/api/v1/public/owner-profile/cv" />);
       const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
-      expect(hrefs.some((h) => /login|projects|future-updates|platform/.test(h))).toBe(false);
-      expect(container.textContent).not.toMatch(/sign in|edit profile|publish/i);
+      expect(hrefs.filter((h) => /login/.test(h))).toEqual(['https://www.m4os.com/login']);
+      expect(hrefs.some((h) => /projects|future-updates|platform/.test(h))).toBe(false);
+      expect(container.textContent).not.toMatch(/edit profile|publish/i);
       unmount();
     }
   });

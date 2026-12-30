@@ -5,7 +5,7 @@ import { PersonalSiteView } from '../components/personal-site/PersonalSiteView';
 import { pageForPath, pageTitle, PERSONAL_SITE_PAGES, type PersonalSiteData, type PersonalSitePage } from '../components/personal-site/personal-site-data';
 
 // The standalone public site served at moe.m4os.com (owner's spec, 27 Dec 2026). Its own small build
-// (vite.personal.config.ts), with no sign-in, no account, no owner area and no link into the M4OS app.
+// (vite.personal.config.ts), with no sign-in, no account and no owner area; its one link into M4OS is the ordinary sign-in page.
 //
 // It reads ONLY the published snapshot from GET /public/owner-profile, which answers 404 until the owner has
 // published and OWNER_PROFILE_PUBLIC is on. Plain fetch on purpose: the app's API client carries sign-in refresh
