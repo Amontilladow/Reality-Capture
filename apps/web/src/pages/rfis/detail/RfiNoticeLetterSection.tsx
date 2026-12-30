@@ -19,7 +19,16 @@ export function RfiNoticeLetterSection({ projectId, rfi, project, members, canWr
     queryFn: () => getRfiLetter(projectId, rfi.id),
     enabled: hasImpact,
   }).data;
-  if (!hasImpact) return null;
+  if (!hasImpact) {
+    return (
+      <section className="panel tick-frame p-6 space-y-2">
+        <div className="field-label !mb-0">Notice letter</div>
+        <p className="text-xs text-ink-500">
+          For an RFI with cost or time impact. {canWrite ? 'Set Cost impact or Time impact to Yes and press Save; the letter opens here.' : 'This RFI has none recorded.'}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="panel tick-frame p-6 space-y-4">

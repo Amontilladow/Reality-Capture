@@ -88,7 +88,7 @@ export function RegisterRow({
           onChange={selection.onToggle} aria-label={selection.label} title={selection.title}
         />
       )}
-      <button type="button" onClick={onOpen} className="flex-1 min-w-0 min-h-11 flex items-center gap-2 md:gap-4 pr-2 md:pr-4 py-2 text-left hover:bg-base-700/50 transition-colors">
+      <button type="button" onClick={onOpen} className="flex-1 min-w-0 min-h-11 flex flex-wrap md:flex-nowrap items-center gap-x-2 md:gap-x-4 pr-2 md:pr-4 py-2 text-left hover:bg-base-700/50 transition-colors">
         <CodeBadge code={code} label={codeLabel} tone={tone} codeClass={codeClass} dense />
         <span className="flex-1 min-w-0">
           {/* The whole number, never cut: a long number wraps at its hyphens,
@@ -101,9 +101,9 @@ export function RegisterRow({
           {badge && <span className="block mt-2">{badge}</span>}
         </span>
         {meta && (meta.top || meta.bottom) && (
-          // Capped, so a long company or discipline name is cut short
-          // rather than squeezing the title into one word per line.
-          <span className="shrink-0 max-w-24 md:max-w-32 text-right text-row-meta md:text-xs tabular-nums">
+          // On a phone this is its own line under the title, which then gets the
+          // full width (beside it, titles broke one word per line, 31 Dec 2026).
+          <span className="basis-full pl-12 flex gap-x-4 min-w-0 md:basis-auto md:pl-0 md:block md:shrink-0 md:max-w-32 md:text-right text-row-meta md:text-xs tabular-nums">
             {meta.top && <span className="block text-ink-300 truncate" title={meta.top}>{meta.top}</span>}
             {meta.bottom && <span className="block text-ink-500 truncate" title={meta.bottom}>{meta.bottom}</span>}
           </span>

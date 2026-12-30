@@ -211,6 +211,31 @@ export default function RfiDetailPage() {
             Phones keep the original order: facts first, then the conversation. */}
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] items-start">
           <aside aria-label="RFI facts" className="space-y-6 min-w-0 xl:col-start-2 xl:row-start-1">
+            {(rfi.costImpactLevel !== 'no' || rfi.timeImpactLevel !== 'no') && <RfiNoticeLetterSection
+              projectId={projectId!}
+              rfi={rfi}
+              project={projectQuery.data}
+              members={membersQuery.data ?? []}
+              canWrite={canManageRfis}
+            />}
+            <RfiInformationSection
+              rfi={rfi}
+              draft={draft}
+              setField={setField}
+              members={membersQuery.data ?? []}
+              canEdit={canEditQuery}
+              onSave={() => saveDraftMutation.mutate()}
+              saving={saveDraftMutation.isPending}
+            />
+            {rfi.costImpactLevel === 'no' && rfi.timeImpactLevel === 'no' && <RfiNoticeLetterSection
+              projectId={projectId!}
+              rfi={rfi}
+              project={projectQuery.data}
+              members={membersQuery.data ?? []}
+              canWrite={canManageRfis}
+            />}
+
+
             {/* 5-organization header row: live since Phase 4 (project_organizations
                 admin endpoints + ManageMembersModal's "Project Organizations"
                 section). See OrganizationSlotRow below. */}
@@ -227,24 +252,6 @@ export default function RfiDetailPage() {
               </section>
               </MobileFold>
             )}
-
-            <RfiInformationSection
-              rfi={rfi}
-              draft={draft}
-              setField={setField}
-              members={membersQuery.data ?? []}
-              canEdit={canEditQuery}
-              onSave={() => saveDraftMutation.mutate()}
-              saving={saveDraftMutation.isPending}
-            />
-
-            <RfiNoticeLetterSection
-              projectId={projectId!}
-              rfi={rfi}
-              project={projectQuery.data}
-              members={membersQuery.data ?? []}
-              canWrite={canManageRfis}
-            />
 
             {/* Human Risk Assessment */}
             <MobileFold title="Risk assessment" summary="Probability × impact">
