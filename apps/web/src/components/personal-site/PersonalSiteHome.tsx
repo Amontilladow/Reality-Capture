@@ -57,7 +57,6 @@ export function PersonalSiteHome({ data, preview, renderLink, photoUrl }: {
   const photo = data.hasPhoto && photoUrl ? photoUrl : null;
   const topics = data.profile.filter((p) => has(p.text));
   const employers = [...new Set(data.experience.map((e) => e.employer.replace(/\s*\(.*\)\s*$/, '').trim()).filter(has))];
-  const year = new Date().getFullYear();
 
   return (
     <div ref={root} className="ps-root overflow-x-clip">
@@ -78,8 +77,8 @@ export function PersonalSiteHome({ data, preview, renderLink, photoUrl }: {
         )}
 
         <h1 className="px-4 pt-8 sm:px-6 lg:absolute lg:inset-x-0 lg:top-[30%] lg:grid lg:grid-cols-2 lg:items-baseline lg:px-0 lg:pt-0">
-          <span className="ps-cond ps-name ps-in-left relative z-10 block whitespace-nowrap lg:pr-[15%] lg:text-right" style={v({ '--d': '150ms' })}>{firstLine}</span>{' '}
-          <span className="ps-name-light ps-in-right ps-par-3 relative z-30 hidden whitespace-nowrap text-white mix-blend-difference lg:block lg:pl-[15%]" style={v({ '--d': '300ms' })}>{lastLine}</span>
+          <span className="ps-cond ps-name ps-in-left relative z-10 block whitespace-nowrap lg:pr-28 lg:text-right" style={v({ '--d': '150ms' })}>{firstLine}</span>{' '}
+          <span className="ps-name-light ps-in-right ps-par-3 relative z-30 hidden whitespace-nowrap text-white mix-blend-difference lg:block lg:pl-28" style={v({ '--d': '300ms' })}>{lastLine}</span>
         </h1>
 
         {/* Phone: the photo in the middle, the surname over its lower edge. */}
