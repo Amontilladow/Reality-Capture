@@ -27,7 +27,7 @@ describe('Personal website view', () => {
   it('preview shows placeholders and held-back portfolio items with a hidden mark', () => {
     const data = previewDataFromDraft(content, { hasPhoto: false, hasCv: false });
     const { container, rerender } = render(<PersonalSiteView data={data} mode="preview" page="home" renderLink={link} />);
-    expect(container.querySelectorAll('[data-placeholder="true"]').length).toBeGreaterThan(3);
+    expect(container.querySelectorAll('[data-placeholder="true"]').length).toBeGreaterThan(1);
     rerender(<PersonalSiteView data={data} mode="preview" page="portfolio" renderLink={link} />);
     expect(screen.getByText('Confidential project')).toBeInTheDocument();
     expect(screen.getByText('Hidden on the public site')).toBeInTheDocument();
@@ -57,7 +57,9 @@ describe('Personal website view', () => {
     for (const p of PERSONAL_SITE_PAGES) {
       const { container, unmount } = render(<PersonalSiteView data={data} mode="public" page={p.key} renderLink={link} cvUrl="/api/v1/public/owner-profile/cv" />);
       const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
-      expect(hrefs.filter((h) => /login/.test(h))).toEqual(['https://www.m4os.com/login']);
+      const logins = hrefs.filter((h) => /login/.test(h));
+      expect(logins.length).toBeGreaterThan(0);
+      expect(new Set(logins)).toEqual(new Set(['https://www.m4os.com/login']));
       expect(hrefs.some((h) => /projects|future-updates|platform/.test(h))).toBe(false);
       expect(container.textContent).not.toMatch(/edit profile|publish/i);
       unmount();

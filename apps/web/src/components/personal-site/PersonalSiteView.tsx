@@ -13,8 +13,9 @@ import { PersonalSiteHome } from './PersonalSiteHome';
 // moe.m4os.com too). Signing in happens on www.m4os.com with the same account, so no owner area is reachable here and
 // owner and super admin rights stay server-verified.
 
-/** The ordinary M4OS sign-in page: the only way from the personal site into M4OS. */
-export const M4OS_SIGN_IN_URL = 'https://www.m4os.com/login';
+import { M4OS_SIGN_IN_URL } from './personal-site-links';
+
+export { M4OS_SIGN_IN_URL };
 
 export type PersonalSiteMode = 'preview' | 'public';
 export type RenderLink = (page: PersonalSitePage, children: ReactNode, className: string, current: boolean) => ReactNode;
