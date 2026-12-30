@@ -87,6 +87,8 @@ Cloudflare's record list could not be read from this session (blocked), so check
    - Environment: `VITE_API_BASE=https://api.m4os.com/api/v1`, plus `PERSONAL_SITE_TITLE`,
      `PERSONAL_SITE_DESCRIPTION` and `PERSONAL_SITE_NAME` with the wording the owner approves
    - Redirects/Rewrites: redirect `/login` → `https://www.m4os.com/login` (302), then rewrite `/*` → `/index.html`
+     (optional: the build also writes `experience/`, `expertise/`, `m4os/`, `portfolio/` and `contact/` copies of
+     `index.html`, so direct links to those pages open even without the rewrite)
    - Headers: `/assets/*` `Cache-Control: public, max-age=31536000, immutable`; `/*` `X-Frame-Options: DENY`,
      `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`
 2. Render > `engineeringos-personal` > Custom Domains > add `moe.m4os.com`.

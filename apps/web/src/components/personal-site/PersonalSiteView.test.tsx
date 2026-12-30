@@ -81,3 +81,15 @@ describe('Personal website view', () => {
     expect(isEmptyDraft(content)).toBe(false);
   });
 });
+
+describe('personal site build', () => {
+  it('writes a folder copy of index.html for every page except the profile, so direct links open', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const config = readFileSync(resolve(__dirname, '../../../vite.personal.config.ts'), 'utf8');
+    const listed = config.match(/PERSONAL_SITE_PAGE_FOLDERS = \[([^\]]*)\]/)?.[1] ?? '';
+    const folders = [...listed.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+    const pages = PERSONAL_SITE_PAGES.filter((p) => p.path !== '/').map((p) => p.path.slice(1)).sort();
+    expect(folders).toEqual(pages);
+  });
+});
