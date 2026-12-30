@@ -88,7 +88,7 @@ function replySheet(lines: string[]): string | undefined {
 
 // The discipline code inside the RFI number ("…-RFI-EL-000001"). Tick boxes don't survive text extraction.
 const CODES: Record<string, RfiDiscipline> = {
-  AR: 'architectural', ST: 'structural', CV: 'civil', CI: 'civil', EL: 'electrical', ME: 'mechanical', HV: 'hvac',
+  AR: 'architectural', ST: 'structural', CV: 'civil', CI: 'civil', CW: 'civil', EL: 'electrical', ME: 'mechanical', HV: 'hvac',
   PL: 'plumbing', ELV: 'elv', MEP: 'mep_general', ID: 'interior_design', IN: 'infra',
 };
 
