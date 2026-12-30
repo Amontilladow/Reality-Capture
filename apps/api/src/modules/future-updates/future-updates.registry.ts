@@ -528,7 +528,7 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
       'Release migration 141 in a reviewed change, then load your starting draft file on the Personal website tab, save it, edit it and press Publish.',
       'Create the free Render static site engineeringos-personal from docs/personal-website.md (build: pnpm --filter web build:personal).',
       'Add moe.m4os.com as its custom domain, then the CNAME record Render shows in Cloudflare (DNS only until the certificate is issued).',
-      'Add https://moe.m4os.com to ALLOWED_ORIGINS and set OWNER_PROFILE_PUBLIC to true on the API service in Render.',
+      'Set OWNER_PROFILE_PUBLIC to true on the API service in Render (moe.m4os.com is already allowed to read the public profile in code).',
     ],
     cost: 'None expected: Render static sites and Cloudflare DNS on the free plan cost nothing at this traffic.',
     migrations: [141],
