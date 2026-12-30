@@ -180,7 +180,7 @@ export function PersonalSiteView({
                     {preview && p.authorised === false && <span className="rounded border border-warn/50 bg-warn/10 px-2 py-0 text-xs font-semibold text-warn">Hidden on the public site</span>}
                   </div>
                   <h2 className="text-base font-semibold text-ink-100">{p.title}</h2>
-                  <p className="text-xs text-ink-500 pb-2">{[p.organisation, p.location, p.period].filter(has).join(' · ')}</p>
+                  <p className="text-xs text-ink-500 pb-2">{[p.organisation, p.location].filter(has).join(' · ')}</p>
                   {has(p.role) && <p className="text-sm font-medium text-ink-300">{p.role}</p>}
                   {has(p.summary) && <p className="text-sm text-ink-300 pt-2">{p.summary}</p>}
                 </Card>
@@ -209,25 +209,25 @@ export function PersonalSiteView({
 
   return (
     <div className="min-h-full bg-base-950 font-sans text-ink-100">
-      <header className={`sticky top-0 z-20 border-b backdrop-blur ${page === 'home' ? 'border-[#CFCBC4] bg-[#ECEAE6]/90 text-[#111]' : 'border-ink-100/10 bg-base-950/95'}`}>
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 sm:px-6 py-2">
+      <header className={`z-20 sm:sticky sm:top-0 border-b backdrop-blur ${page === 'home' ? 'border-[#DAD5CC] bg-[#F5F3EF]/95 text-[#15171A]' : 'border-ink-100/10 bg-base-950/95'}`}>
+        <div className={`mx-auto flex flex-wrap items-center gap-x-4 gap-y-0 px-4 py-2 ${page === 'home' ? 'max-w-7xl sm:px-8' : 'max-w-6xl sm:px-6'}`}>
           {renderLink('home', <span className="flex items-center gap-2"><img src="/logo-mark.png" alt="" className="h-7 w-7" /><span className={`font-semibold ${page === 'home' ? 'text-[#111]' : 'text-ink-100'}`}>{data.displayName}</span></span>, 'shrink-0', page === 'home')}
-          <nav aria-label="Site" className="flex flex-1 justify-end overflow-x-auto">
-            <ul className="flex gap-2 whitespace-nowrap">
+          <nav aria-label="Site" className="-mx-2 w-full sm:mx-0 sm:ml-auto sm:w-auto">
+            <ul className="flex flex-wrap gap-0 whitespace-nowrap sm:gap-2">
               {navItems.filter((p) => p.key !== 'home').map((p) => (
-                <li key={p.key}>{renderLink(p.key, p.label, `inline-flex min-h-11 items-center rounded-md px-4 text-sm ${page === 'home' ? 'ps-underline text-[#333] hover:text-[#111]' : page === p.key ? 'bg-base-800 font-semibold text-ink-100' : 'text-ink-300 hover:text-ink-100'}`, page === p.key)}</li>
+                <li key={p.key}>{renderLink(p.key, p.label, `inline-flex min-h-11 items-center rounded-md px-2 text-sm sm:px-4 ${page === 'home' ? 'ps-underline text-[#3D4248] hover:text-[#15171A]' : page === p.key ? 'bg-base-800 font-semibold text-ink-100' : 'text-ink-300 hover:text-ink-100'}`, page === p.key)}</li>
               ))}
             </ul>
           </nav>
         </div>
       </header>
       <main id="main" className={page === 'home' ? '' : 'mx-auto max-w-6xl px-4 sm:px-6 py-10'}>{body}</main>
-      <footer className="border-t border-ink-100/10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-6 text-xs text-ink-500">
+      <footer className={page === 'home' ? 'border-t border-[#DAD5CC] bg-[#F5F3EF] text-[#6B7178]' : 'border-t border-ink-100/10 text-ink-500'}>
+        <div className={`mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs ${page === 'home' ? 'max-w-7xl sm:px-8' : 'max-w-6xl sm:px-6'}`}>
           <span>© {year} {data.displayName}</span>
           <span className="flex flex-wrap items-center gap-4">
-            {has(data.productUrl) && <a className="hover:text-ink-300" href={data.productUrl} rel="noopener">M4OS</a>}
-            <a className="inline-flex min-h-11 items-center hover:text-ink-300" href={M4OS_SIGN_IN_URL}>Enter M4OS</a>
+            {has(data.productUrl) && <a className="inline-flex min-h-11 items-center hover:underline" href={data.productUrl} rel="noopener">M4OS</a>}
+            <a className="inline-flex min-h-11 items-center hover:underline" href={M4OS_SIGN_IN_URL}>Enter M4OS</a>
           </span>
         </div>
       </footer>
