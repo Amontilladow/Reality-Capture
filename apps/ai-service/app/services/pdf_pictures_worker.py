@@ -6,6 +6,7 @@ multi-page TIFF is appended to on disk. Runs as its own process so the router's 
 """
 import math
 import sys
+from typing import Any
 from pathlib import Path
 
 import pypdfium2 as pdfium
@@ -39,7 +40,7 @@ def render(src: Path, out_dir: Path, target: str, stem: str) -> None:
     pdf = pdfium.PdfDocument(str(src))
     try:
         count = len(pdf)
-        options = {"dpi": (DPI, DPI)}
+        options: dict[str, Any] = {"dpi": (DPI, DPI)}
         if target == "tiff":
             options["compression"] = "tiff_deflate"
         elif target in ("jpg", "webp"):
