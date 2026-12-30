@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- test doubles stand in for DatabaseService/StorageService/ConfigService */
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { normaliseOwnerProfile, toPublicOwnerProfile, emptyOwnerProfile, ownerProfileImageIds } from '@engineeringos/types';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
@@ -51,6 +51,7 @@ describe('Owner profile: who can reach what', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, PublicOwnerProfileController.prototype.get)).toBe(true);
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, PublicOwnerProfileController.prototype.file)).toBe(true);
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, PublicOwnerProfileController.prototype.image)).toBe(true);
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, PublicOwnerProfileController.prototype.message)).toBe(true);
     expect(Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, PublicOwnerProfileController)).toBeUndefined();
   });
 
@@ -338,5 +339,51 @@ describe('Owner profile: site pictures (project images, second portrait)', () =>
     expect(storage.deleteIfExists).toHaveBeenCalledWith(`owner-profile/image/${B}`);
     expect(storage.deleteIfExists).toHaveBeenCalledWith(`owner-profile/image/${C}`);
     expect(storage.deleteIfExists).not.toHaveBeenCalledWith(`owner-profile/image/${A}`);
+  });
+});
+
+describe('Owner profile: Contact page messages', () => {
+  const dto = { name: 'Visitor One', email: 'visitor@example.com', company: 'Example Co', message: 'Hello, can we talk?', elapsedMs: 5000 };
+  const setup = (to = 'one@example.com, two@example.com', published = true) => {
+    const svc = { publicProfile: published ? jest.fn().mockResolvedValue({ displayName: 'Owner' }) : jest.fn().mockRejectedValue(new NotFoundException()) };
+    const email = { send: jest.fn().mockResolvedValue({ messageId: 'm', accepted: [], rejected: [] }) };
+    const config = { get: jest.fn().mockReturnValue(to) };
+    return { ctrl: new PublicOwnerProfileController(svc as any, email as any, config as any), email };
+  };
+
+  it('emails both inboxes with Reply-To set to the visitor, and escapes what they typed', async () => {
+    const { ctrl, email } = setup();
+    await ctrl.message({ ...dto, message: '<b>hi</b>' } as any);
+    const [to, subject, text, html, replyTo] = email.send.mock.calls[0];
+    expect(to).toBe('one@example.com, two@example.com');
+    expect(subject).toBe('Personal site message from Visitor One (Example Co)');
+    expect(text).toContain('<b>hi</b>');
+    expect(html).toContain('&lt;b&gt;hi&lt;/b&gt;');
+    expect(replyTo).toBe('visitor@example.com');
+  });
+
+  it('drops the trap field and too-fast sends without emailing', async () => {
+    const { ctrl, email } = setup();
+    await ctrl.message({ ...dto, website: 'spam' } as any);
+    await ctrl.message({ ...dto, elapsedMs: 100 } as any);
+    expect(email.send).not.toHaveBeenCalled();
+  });
+
+  it('keeps a header out of the subject', async () => {
+    const { ctrl, email } = setup();
+    await ctrl.message({ ...dto, name: 'A\r\nBcc: x@example.com' } as any);
+    expect(email.send.mock.calls[0][1]).not.toMatch(/[\r\n]/);
+  });
+
+  it('says it is unavailable when no inbox is set, and takes nothing while the site is unpublished', async () => {
+    await expect(setup('').ctrl.message(dto as any)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    const off = setup('one@example.com', false);
+    await expect(off.ctrl.message(dto as any)).rejects.toBeInstanceOf(NotFoundException);
+    expect(off.email.send).not.toHaveBeenCalled();
+  });
+
+  it('is limited to a few messages per visitor', () => {
+    const limits = Reflect.getMetadata('THROTTLER:LIMITdefault', PublicOwnerProfileController.prototype.message);
+    expect(limits).toBe(3);
   });
 });

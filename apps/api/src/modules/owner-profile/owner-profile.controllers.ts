@@ -1,5 +1,6 @@
 import {
-  Body, Controller, Delete, Get, Header, HttpCode, Ip, NotFoundException, Param, ParseEnumPipe, Post, Put, Redirect, UseGuards,
+  Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Ip, Logger, NotFoundException, Param, ParseEnumPipe, Post, Put, Redirect,
+  ServiceUnavailableException, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -9,7 +10,13 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PlatformOwnerGuard, PlatformOwnerOnly } from '../../common/platform-owner/platform-owner.guard';
 import { ok } from '../../common/http/ok-response';
 import { OwnerProfileService, type OwnerProfileFileKind } from './owner-profile.service';
-import { ConfirmOwnerProfileImageDto, ConfirmOwnerProfileUploadDto, OwnerProfileUploadUrlDto, SaveOwnerProfileDto } from './owner-profile.dto';
+import { ConfirmOwnerProfileImageDto, ConfirmOwnerProfileUploadDto, OwnerMessageDto, OwnerProfileUploadUrlDto, SaveOwnerProfileDto } from './owner-profile.dto';
+import { ConfigService } from '@nestjs/config';
+import { EmailService } from '../email/email.service';
+import { escapeHtml, MIN_FILL_MS } from '../contact/contact.controller';
+
+// Strips CR/LF so a submitted value can never add a mail header via the subject.
+const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ');
 
 enum FileKind { photo = 'photo', cv = 'cv' }
 
@@ -95,7 +102,48 @@ export class OwnerProfileAdminController {
 @ApiTags('public-owner-profile')
 @Controller('public/owner-profile')
 export class PublicOwnerProfileController {
-  constructor(private readonly svc: OwnerProfileService) {}
+  private readonly logger = new Logger(PublicOwnerProfileController.name);
+
+  constructor(
+    private readonly svc: OwnerProfileService,
+    private readonly email?: EmailService,
+    private readonly config?: ConfigService,
+  ) {}
+
+  // The Contact page form on moe.m4os.com (owner's ask, 30 Dec 2026). Nothing is stored: the message is emailed to
+  // the inboxes in OWNER_CONTACT_TO, with Reply-To set to the visitor, so answering is a normal reply. Those addresses
+  // stay on the server and are never returned to the page. Same spam controls as the M4OS contact form: a hidden trap
+  // field, a minimum fill time and a tight per-IP limit; a bot gets the same 204 as a person. It works only while the
+  // profile is published, so a switched-off site takes no mail.
+  @Public()
+  @Post('message')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 3, ttl: 600_000 } })
+  @ApiOperation({ summary: 'Send a message to the site owner from the personal site Contact page' })
+  async message(@Body() dto: OwnerMessageDto): Promise<void> {
+    await this.svc.publicProfile(); // 404 while nothing is published
+    if (dto.website || dto.elapsedMs < MIN_FILL_MS) {
+      this.logger.warn(JSON.stringify({ type: 'owner_message_dropped', reason: dto.website ? 'trap' : 'too_fast' }));
+      return;
+    }
+    const to = (this.config?.get<string>('email.ownerContactTo') ?? '').split(',').map((a) => a.trim()).filter(Boolean);
+    const unavailable = 'Your message could not be sent right now. Please try again later, or message me on LinkedIn.';
+    if (!this.email || to.length === 0) throw new ServiceUnavailableException(unavailable);
+    const rows: [string, string][] = [['Name', dto.name], ['Email', dto.email], ['Company', dto.company ?? '']];
+    const shown = rows.filter(([, v]) => v);
+    const subject = oneLine(`Personal site message from ${dto.name}${dto.company ? ` (${dto.company})` : ''}`).slice(0, 200);
+    const text = `${shown.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nMessage:\n${dto.message}\n\nSent from the Contact page on moe.m4os.com. Reply to this email to answer.\n`;
+    const html = `
+      <table cellpadding="4">${shown.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${escapeHtml(v)}</td></tr>`).join('')}</table>
+      <p><b>Message</b></p><p style="white-space:pre-wrap">${escapeHtml(dto.message)}</p>
+      <p style="color:#666">Sent from the Contact page on moe.m4os.com. Reply to this email to answer.</p>`;
+    try {
+      await this.email.send(to.join(', '), subject, text, html, dto.email);
+    } catch (err) {
+      this.logger.error(`Owner message email failed: ${(err as Error).message}`);
+      throw new ServiceUnavailableException(unavailable);
+    }
+  }
 
   @Public()
   @Get()
