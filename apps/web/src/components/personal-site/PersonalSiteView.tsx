@@ -255,7 +255,7 @@ export function PersonalSiteView({
                 <h2 id="leadership" className="text-lg font-semibold text-ink-100">How I work</h2>
                 <dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
                   {data.profile.filter((p) => preview || has(p.text)).map((p) => (
-                    <div key={p.topic}><dt className="text-sm font-semibold text-ink-100 pb-1">{p.topic}</dt><dd className="text-sm leading-relaxed text-ink-300 whitespace-pre-line">{text(p.text, `your own words on ${p.topic.toLowerCase()}`)}</dd></div>
+                    <div key={p.topic}><dt className="text-sm font-semibold text-ink-100 pb-2">{p.topic}</dt><dd className="text-sm leading-relaxed text-ink-300 whitespace-pre-line">{text(p.text, `your own words on ${p.topic.toLowerCase()}`)}</dd></div>
                   ))}
                 </dl>
               </section>
