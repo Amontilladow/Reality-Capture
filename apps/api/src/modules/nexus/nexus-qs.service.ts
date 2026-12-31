@@ -156,7 +156,7 @@ export class NexusQsService {
           elementCount: elements.length,
           exceptions: elements.filter((e) => e.state === 'removed' || e.state === 'no_quantity' || e.state === 'superseded').length,
           pendingAdjustments: elements.filter((e) => e.state === 'under_review').length,
-          unitWarning: unitWarning(i.unit, elements.filter((e) => e.present && e.quantityName !== 'Count').map((e) => e.unit), parsed.factor),
+          unitWarning: unitWarning(i.unit, elements.filter((e) => e.present && e.value !== null && e.quantityName !== 'Count').map((e) => e.unit), parsed.factor),
           rule: rule ? { quantityName: rule.quantityName, ...parsed, note: rule.note } : null,
         };
       });

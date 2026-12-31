@@ -102,6 +102,14 @@ suite('NEXUS against Postgres', () => {
     expect(overview.finishVarianceDays).toBeGreaterThan(0);
   });
 
+  it('measures planned progress at the date of the latest progress update', async () => {
+    const before = await planning.overview(company, project);
+    await planning.addProgress(company, project, planner.id, { activityCode: 'A1000', asOf: '2026-01-13', pct: 100, actualStart: '2026-01-05', actualFinish: '2026-01-12' });
+    const after = await planning.overview(company, project);
+    expect(after.plannedPercent!).toBeGreaterThan(before.plannedPercent!);
+    expect(after.actuals[after.actuals.length - 1].date).toBe('2026-01-13');
+  });
+
   it('imports a BOQ, maps elements once only, and applies a reviewed adjustment without touching the IFC quantity', async () => {
     const boq = await qs.importBoq(company, project, planner.id, put('boq.xlsx', await sampleBoq([['C.1', 'Columns', 'm3', 10, 100], ['C.2', 'Other concrete', 'm3', 1, 50]])));
     expect(boq.items).toBe(2);
@@ -124,6 +132,18 @@ suite('NEXUS against Postgres', () => {
     expect(line).toMatchObject({ contractQty: 10, modelQty: 8, modelValue: 800, costVariance: -200, executedQty: 0, unitWarning: null });
     const [raw] = await admin`SELECT q.value FROM bim_element_quantities q JOIN bim_elements e ON e.id = q.element_id WHERE e.model_id = ${model} AND e.ifc_guid = ${G1}`;
     expect(Number(raw.value)).toBe(4);
+  });
+
+  it('does not report unknown units for a mapped element that has no quantity', async () => {
+    const [model] = await bim.listModels(company, project);
+    const bare = '4'.repeat(22);
+    await admin`INSERT INTO bim_elements (company_id, model_id, project_id, ifc_guid, ifc_type) VALUES (${company}, ${model.id}, ${project}, ${bare}, 'IFCCOLUMN')`;
+    await bim.linkBoq(company, project, planner.id, { modelId: model.id, guids: [bare], itemNo: 'C.1', quantityName: 'NetVolume' });
+    const line = (await qs.costSummary(company, project)).lines[0];
+    expect(line).toMatchObject({ unitWarning: null, exceptions: 1 });
+    const [link] = (await qs.itemElements(company, project, 'C.1')).filter((e) => e.ifcGuid === bare);
+    await bim.unlink(company, project, planner.id, 'boq', link.linkId);
+    await admin`DELETE FROM bim_elements WHERE model_id = ${model.id} AND ifc_guid = ${bare}`;
   });
 
   it('counts only verified executed quantities', async () => {

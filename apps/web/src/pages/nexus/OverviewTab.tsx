@@ -5,7 +5,7 @@ import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useThemeColors } from '../../lib/hooks/use-theme-colors';
 import { chartTooltipStyle } from '../../lib/chart-theme';
-import { fmtDate, money, Note, Section, Table } from './common';
+import { fmtDate, money, moneyShort, Note, Section, Table } from './common';
 
 export default function OverviewTab({ projectId }: { projectId: string }) {
   const c = useThemeColors();
@@ -34,11 +34,11 @@ export default function OverviewTab({ projectId }: { projectId: string }) {
         <StatTile label="Latest revision" value={o.latest ? `R${o.latest.revisionNo}` : '—'} />
       </div>
       {cost.data?.boq && (
-        <div className="stat-grid">
-          <StatTile label={`Contract BOQ (${cost.data.boq.currency})`} value={money(cost.data.totals.contractValue)} />
-          <StatTile label="Model quantities value" value={money(cost.data.totals.modelValue)} />
-          <StatTile label="Verified executed value" value={money(cost.data.totals.executedValue)} />
-          <StatTile label="Model cost variance" value={money(cost.data.totals.costVariance)} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label={`Contract BOQ (${cost.data.boq.currency})`} value={moneyShort(cost.data.totals.contractValue)} />
+          <StatTile label="Model quantities value" value={moneyShort(cost.data.totals.modelValue)} />
+          <StatTile label="Verified executed value" value={moneyShort(cost.data.totals.executedValue)} />
+          <StatTile label="Model cost variance" value={moneyShort(cost.data.totals.costVariance)} />
         </div>
       )}
       <Section title="Programme">

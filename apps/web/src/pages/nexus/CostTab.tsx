@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { StatTile } from '../../components/ui/StatTile';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
-import { fmtNum, money, Note, Section, Table, useInput, useNexusAction } from './common';
+import { fmtNum, money, moneyShort, Note, Section, Table, useInput, useNexusAction } from './common';
 
 export default function CostTab({ projectId }: { projectId: string }) {
   const cost = useQuery({ queryKey: nexusKeys.of(projectId, 'cost'), queryFn: () => nexus.cost(projectId), retry: false });
@@ -22,12 +22,12 @@ export default function CostTab({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="stat-grid">
-        <StatTile label={`Contract (${data.boq.currency})`} value={money(data.totals.contractValue)} />
-        <StatTile label="Model estimate" value={money(data.totals.modelValue)} />
-        <StatTile label="Verified executed" value={money(data.totals.executedValue)} />
-        <StatTile label="Model variance" value={money(data.totals.costVariance)} />
-        <StatTile label="Remaining to execute" value={money(data.totals.remainingValue)} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <StatTile label={`Contract (${data.boq.currency})`} value={moneyShort(data.totals.contractValue)} />
+        <StatTile label="Model estimate" value={moneyShort(data.totals.modelValue)} />
+        <StatTile label="Verified executed" value={moneyShort(data.totals.executedValue)} />
+        <StatTile label="Model variance" value={moneyShort(data.totals.costVariance)} />
+        <StatTile label="Remaining to execute" value={moneyShort(data.totals.remainingValue)} />
       </div>
       <Note>Model quantities are an estimate from the IFC model. They are not certified payment quantities. Model variance covers mapped items only.</Note>
 

@@ -143,6 +143,14 @@ export class NexusPlanningService {
     return rows as unknown as ActivityRow[];
   }
 
+  /** The date actuals are known to: the file's data date, or a later progress update entered against it. */
+  private async statusDate(sql: TransactionSql, projectId: string, revision: NexusScheduleRevision): Promise<string> {
+    const [row] = await sql<{ at: string | null }[]>`
+      SELECT to_char(MAX(as_of), 'YYYY-MM-DD') AS at FROM nexus_progress_updates WHERE project_id = ${projectId}`;
+    const dataDate = revision.dataDate?.slice(0, 10) ?? today();
+    return row.at && row.at > dataDate ? row.at : dataDate;
+  }
+
   private async linkCounts(sql: TransactionSql, projectId: string): Promise<Map<string, number>> {
     const rows = await sql<{ activityCode: string; n: number }[]>`
       SELECT activity_code, COUNT(*)::int AS n FROM nexus_activity_links WHERE project_id = ${projectId} AND removed_at IS NULL GROUP BY activity_code`;
@@ -175,7 +183,7 @@ export class NexusPlanningService {
           earlyStart: a.earlyStart, earlyFinish: a.earlyFinish,
           totalFloatD: total, freeFloatD: days(a.freeFloatH, hpd(a)), importedTotalFloatD: days(a.srcTotalFloatH, hpd(a)),
           isCritical: a.isCritical, isNearCritical: !a.actualFinish && total !== null && total > 0 && total <= NEAR_CRITICAL_DAYS,
-          pct: Number(a.pct), baselineStart: b?.plannedStart ?? null, baselineFinish: b?.plannedFinish ?? null,
+          pct: Number(a.pct), baselineStart: b?.plannedStart ?? b?.earlyStart ?? null, baselineFinish: b?.plannedFinish ?? b?.earlyFinish ?? null,
           linkedElements: links.get(a.code) ?? 0,
         };
       });
@@ -238,7 +246,7 @@ export class NexusPlanningService {
     const costed = real.some((a) => Number(a.cost) > 0);
     return real.map((a) => ({
       code: a.code, weight: costed ? Number(a.cost) : Number(a.originalDurationH), pct: Number(a.pct),
-      plannedStart: a.plannedStart, plannedFinish: a.plannedFinish,
+      plannedStart: a.plannedStart ?? a.earlyStart, plannedFinish: a.plannedFinish ?? a.earlyFinish,
     }));
   }
 
@@ -262,9 +270,9 @@ export class NexusPlanningService {
       const baseRows = baseline ? await this.activities(sql, projectId, baseline.id) : [];
       // Without an approved baseline, planned figures come from the latest revision's own planned dates.
       const planned = this.progressList(baseRows.length ? baseRows : rows);
-      const asOf = latest.dataDate?.slice(0, 10) ?? today();
+      const asOf = await this.statusDate(sql, projectId, latest);
       const links = await this.linkCounts(sql, projectId);
-      const baseFinish = new Map((baseRows.length ? baseRows : rows).map((a) => [a.code, a.plannedFinish]));
+      const baseFinish = new Map((baseRows.length ? baseRows : rows).map((a) => [a.code, a.plannedFinish ?? a.earlyFinish]));
 
       out.plannedPercent = plannedPercent(planned, asOf);
       out.actualPercent = actualPercent(this.progressList(rows));
@@ -274,7 +282,7 @@ export class NexusPlanningService {
       out.delayed = rows
         .filter((a) => !a.actualFinish && a.type !== 'loe' && a.type !== 'wbs_summary')
         .map((a) => {
-          const due = baseFinish.get(a.code) ?? a.plannedFinish;
+          const due = baseFinish.get(a.code) ?? a.plannedFinish ?? a.earlyFinish;
           return { code: a.code, name: a.name, daysLate: due ? dayDiff(due, a.earlyFinish && a.earlyFinish > asOf ? a.earlyFinish : asOf) : 0, linkedElements: links.get(a.code) ?? 0 };
         })
         .filter((a) => a.daysLate > 0)
@@ -286,7 +294,7 @@ export class NexusPlanningService {
       // One actual point per imported revision, at its status date.
       for (const r of [...revisions].reverse()) {
         if (!r.dataDate) continue;
-        out.actuals.push({ date: r.dataDate.slice(0, 10), revisionNo: r.revisionNo, actual: actualPercent(this.progressList(r.id === latest.id ? rows : await this.activities(sql, projectId, r.id))) });
+        out.actuals.push({ date: r.id === latest.id ? asOf : r.dataDate.slice(0, 10), revisionNo: r.revisionNo, actual: actualPercent(this.progressList(r.id === latest.id ? rows : await this.activities(sql, projectId, r.id))) });
       }
       return out;
     });
@@ -303,7 +311,7 @@ export class NexusPlanningService {
       const guids = new Map(links.map((l) => [l.activityCode, l.guids]));
       const rows = await this.activities(sql, projectId, latest.id);
       return {
-        dataDate: latest.dataDate,
+        dataDate: await this.statusDate(sql, projectId, latest),
         activities: rows.filter((a) => guids.has(a.code)).map((a) => ({
           code: a.code, name: a.name,
           plannedStart: a.plannedStart ?? a.earlyStart, plannedFinish: a.plannedFinish ?? a.earlyFinish,

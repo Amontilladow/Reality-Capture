@@ -120,9 +120,9 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
                 <tr key={a.extId}>
                   <td className={a.isCritical ? 'font-semibold text-danger' : 'font-semibold'}>{a.code}</td>
                   <td>{a.name}</td><td>{fmtNum(a.originalDurationD, 1)}</td><td>{fmtNum(a.remainingDurationD, 1)}</td>
-                  <td>{fmtDate(a.actualStart ?? a.earlyStart)}{a.actualStart ? ' A' : ''}</td>
-                  <td>{fmtDate(a.actualFinish ?? a.earlyFinish)}{a.actualFinish ? ' A' : ''}</td>
-                  <td>{fmtDate(a.baselineFinish)}</td>
+                  <td className="whitespace-nowrap">{fmtDate(a.actualStart ?? a.earlyStart)}{a.actualStart ? ' A' : ''}</td>
+                  <td className="whitespace-nowrap">{fmtDate(a.actualFinish ?? a.earlyFinish)}{a.actualFinish ? ' A' : ''}</td>
+                  <td className="whitespace-nowrap">{fmtDate(a.baselineFinish)}</td>
                   <td>{fmtNum(a.totalFloatD, 1)}</td><td>{fmtNum(a.freeFloatD, 1)}</td><td>{fmtNum(a.importedTotalFloatD, 1)}</td>
                   <td>{a.pct}</td><td>{a.linkedElements || '—'}</td>
                 </tr>

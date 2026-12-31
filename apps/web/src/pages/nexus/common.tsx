@@ -68,6 +68,9 @@ export const fmtDate = (d: string | null | undefined) => (d ? d.slice(0, 10) : '
 export const fmtNum = (n: number | null | undefined, digits = 2) => (n === null || n === undefined ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: digits }));
 export const money = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
+/** Headline figures: whole units, so a large value fits its tile. */
+export const moneyShort = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 0 }));
+
 export const useInput = (initial = '') => {
   const [value, set] = useState(initial);
   return { value, set, bind: { value, onChange: (e: { target: { value: string } }) => set(e.target.value) } };
