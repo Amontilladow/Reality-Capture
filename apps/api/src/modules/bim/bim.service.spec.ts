@@ -138,6 +138,17 @@ describe('BimService.createPinForElement', () => {
   });
 });
 
+describe('BimService.createPinForElement ownership', () => {
+  it('saves nothing when the element is not in the project', async () => {
+    const withTenant = jest.fn().mockResolvedValue([]);
+    const issues = { create: jest.fn() };
+    const svc = new BimService({ withTenant } as unknown as DatabaseService, {} as StorageService, issues as unknown as IssuesService, {} as Queue);
+    await expect(svc.createPinForElement('company-1', 'project-1', 'element-elsewhere', 'user-1', 'Pin')).rejects.toThrow(NotFoundException);
+    expect(withTenant).toHaveBeenCalledTimes(1); // the check only, no insert
+    expect(issues.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('BimService.getModelUploadUrl', () => {
   const companyId = 'company-1';
   const projectId = 'project-1';

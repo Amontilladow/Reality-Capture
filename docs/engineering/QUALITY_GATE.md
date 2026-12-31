@@ -33,8 +33,8 @@ Other workflows (Android, Windows agents, GIS preparation, converter builds, Lig
 | Phase | Content | Status |
 |---|---|---|
 | 1 | Audit | Done |
-| 2 | Gate, coverage floors, full system tests, documentation | This document |
-| 3 | Deeper coverage: access control, Documents Hub, IFC lifecycle, tasks and issues | Planned |
+| 2 | Gate, coverage floors, full system tests, documentation | Done |
+| 3 | Critical workflows: access control, Documents Hub, IFC lifecycle, NEXUS, tasks and issues | Done at API level. The screens follow in phase 4 |
 | 4 | Browser tests with Playwright | Planned |
 | 5 | Blocking security checks, pinned actions in every workflow | Planned |
 | 6 | Quality Gate required on `main`; deployment waits for it | Planned, needs the owner's approval |

@@ -25,10 +25,10 @@ function toMessage(message: unknown): unknown {
   return Array.isArray(message) ? message.join('; ') : message;
 }
 
-/** Maps Postgres 23503 (foreign key) and 23514 (check) refusals to a 409 in plain words, never the raw Postgres text; null for anything else. */
+/** Maps Postgres 23503 (foreign key) and 23514 (check) refusals to a 409 and a malformed id to a 400, in plain words, never the raw Postgres text; null for anything else. */
 export function dbConflict(exception: unknown): HttpException | null {
   if (!exception || typeof exception !== 'object') return null;
-  const e = exception as { name?: string; code?: unknown; table_name?: unknown; detail?: unknown };
+  const e = exception as { name?: string; message?: string; code?: unknown; table_name?: unknown; detail?: unknown };
   if (e.name !== 'PostgresError') return null;
   const fromDetail = typeof e.detail === 'string' ? /referenced from table "([^"]+)"/.exec(e.detail)?.[1] : undefined;
   const table = (fromDetail ?? (typeof e.table_name === 'string' ? e.table_name : '')).replace(/_/g, ' ').trim();
@@ -43,6 +43,10 @@ export function dbConflict(exception: unknown): HttpException | null {
       code: 'CONFLICT',
       message: `This change was refused because it would leave ${table ? `a ${table.replace(/s$/, '')} record` : 'a record'} incomplete. Nothing was changed.`,
     }, HttpStatus.CONFLICT);
+  }
+  // Only an id: any other unreadable value (22P02) is our own mistake and stays a 500.
+  if (e.code === '22P02' && e.message?.includes('syntax for type uuid')) {
+    return new HttpException({ code: 'BAD_REQUEST', message: 'This request contains an id that is not valid. Check the link and try again.' }, HttpStatus.BAD_REQUEST);
   }
   return null;
 }
@@ -93,9 +97,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const { status, body } = toErrorResponse(exception, reqId);
 
     // Don't log 4xx as errors: they're expected client mistakes. A database
-    // refusal turned into a 409 above is still logged, so it can be traced.
-    if (status === 409 && !(exception instanceof HttpException)) {
-      this.logger.warn(`[${req.method}] ${req.url} -> 409 ${exception instanceof Error ? exception.message : String(exception)}`);
+    // refusal turned into a 4xx above is still logged, so it can be traced.
+    if (status < 500 && !(exception instanceof HttpException)) {
+      this.logger.warn(`[${req.method}] ${req.url} -> ${status} ${exception instanceof Error ? exception.message : String(exception)}`);
     }
     if (status >= 500) {
       this.logger.error(`[${req.method}] ${req.url} -> ${status}`, exception instanceof Error ? exception.stack : String(exception));

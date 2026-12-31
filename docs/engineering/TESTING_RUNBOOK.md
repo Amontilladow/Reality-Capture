@@ -69,6 +69,16 @@ it('lets a member read the project', async () => {
 });
 ```
 
+| Suite | Covers |
+|---|---|
+| `auth`, `roles`, `project-access` | Sign-in, tokens, what each role may do, access changes during an open session |
+| `routes` | Every documented API route: needs a sign-in, refuses non-members, shows no records of another project or company, answers a bad id without a server error |
+| `documents-hub`, `ifc-import`, `nexus`, `issues-tasks` | One workflow each, from start to end |
+
+`seed.sql` lists the people and projects. Pick the person whose role fits the case rather than adding one.
+
+**When `routes` fails on a route you added:** a route open without a sign-in must be put on its `PUBLIC` list, with the reason in the pull request. For every other failure, fix the route, not the test.
+
 Each `signIn()` and `client()` acts as a separate computer, so tests do not use up each other's sign-in allowance. The limits themselves stay on.
 
 ## 5. AI service tests

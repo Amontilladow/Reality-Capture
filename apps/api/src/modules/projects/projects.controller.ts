@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Put, Patch, Delete, Body, Param, HttpCode, HttpStatus,
+  Controller, Get, Post, Put, Patch, Delete, Body, Param, ParseEnumPipe, HttpCode, HttpStatus,
 } from '@nestjs/common';
 import { RequestToJoinDto, JoinRequestDecisionDto } from './dto/join-request.dto';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -20,7 +20,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RequireExactRoles } from '../../common/decorators/require-exact-roles.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
-import type { AuthenticatedUser, PaginationQuery, ProjectPermission } from '@engineeringos/types';
+import { PROJECT_PERMISSIONS, type AuthenticatedUser, type PaginationQuery, type ProjectPermission } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
@@ -287,7 +287,7 @@ export class ProjectsController {
     @CurrentUser() u: AuthenticatedUser,
     @Param('id') id: string,
     @Param('userId') userId: string,
-    @Param('permission') permission: ProjectPermission,
+    @Param('permission', new ParseEnumPipe(PROJECT_PERMISSIONS)) permission: ProjectPermission,
   ) {
     return ok(await this.projects.revokePermission(u.companyId, id, userId, permission));
   }

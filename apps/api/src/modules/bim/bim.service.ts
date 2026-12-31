@@ -607,6 +607,8 @@ export class BimService {
   // then it's still valid, since locations_has_a_place_check now accepts
   // element_id on its own as a place.
   async createPinForElement(companyId: string, projectId: string, elementId: string, userId: string, name: string, assignedTo?: string) {
+    // Before the pin is saved: the issue below also checks this, but by then the pin would stay behind.
+    await this.assertElementInProject(companyId, projectId, elementId);
     const [loc] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO locations (company_id, name, element_id)
       VALUES (${companyId}, ${name}, ${elementId})
