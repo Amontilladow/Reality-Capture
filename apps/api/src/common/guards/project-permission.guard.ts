@@ -1,8 +1,8 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ProjectAuthorizationService } from '../authorization/project-authorization.service';
-import { PROJECT_PERMISSION_KEY } from '../decorators/require-project-permission.decorator';
-import type { ProjectPermission } from '@engineeringos/types';
+import { PROJECT_PERMISSION_KEY, PROJECT_PERMISSION_ROLES_KEY } from '../decorators/require-project-permission.decorator';
+import type { CompanyRole, ProjectPermission } from '@engineeringos/types';
 
 @Injectable()
 export class ProjectPermissionGuard implements CanActivate {
@@ -23,6 +23,9 @@ export class ProjectPermissionGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
     if (!user) return false;
+
+    const roles = this.reflector.getAllAndOverride<CompanyRole[]>(PROJECT_PERMISSION_ROLES_KEY, [context.getHandler(), context.getClass()]);
+    if (roles?.includes(user.companyRole)) return true;
 
     // Every controller this guard is applied to is nested under
     // projects/:projectId/... except projects.controller.ts's own member

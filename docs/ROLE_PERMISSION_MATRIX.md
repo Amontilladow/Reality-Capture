@@ -198,9 +198,10 @@ These replace any older statement above that disagrees with them.
 
 | Who | Rule |
 |---|---|
-| Project Manager, Project Director | Cannot create RFIs or add site captures, even as Project Lead. Cannot raise WIRs (may still raise MIRs). Evidence photos on issues and QA/QC records are unaffected |
-| Construction Manager | Raises WIRs and MIRs. Adds no site captures |
-| Project Engineers | Raise WIRs; add site captures |
+| Project Manager, Project Director | Cannot create RFIs or add site captures, even as Project Lead. Cannot raise WIRs or MIRs. Evidence photos on issues and QA/QC records are unaffected |
+| Construction Manager | Raises WIRs and MIRs, answers NCRs and SORs (does not confirm them). Adds no site captures |
+| Project Engineers | Raise WIRs and MIRs; add site captures |
+| Quantity Surveyors, Senior QS, Commercial Manager | Enter and edit NEXUS quantities on their projects (BOQ, rules, mapping, adjustments, executed). Approve and verify nothing |
 | Site engineers (project role) | Add site captures |
 | Engineering Manager | Downloads drawing PDFs; raises NCRs (not SORs) |
 | Chairman, GM, Operations Managers | Export the risk report; still change nothing in the risk register |

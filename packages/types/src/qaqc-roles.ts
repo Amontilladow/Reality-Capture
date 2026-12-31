@@ -37,12 +37,16 @@ export const SUPERVISION_INSPECTION_ROLES: readonly CompanyRole[] = [
 
 export const QAQC_ADMIN_ROLES: readonly CompanyRole[] = ['company_admin', 'super_admin'];
 
+// Who requests an inspection (WIR) or a material approval (MIR): not the Project Manager or Project Director (owner,
+// 31 Dec 2026).
+const QAQC_REQUEST_ROLES: readonly CompanyRole[] =
+  ['construction_manager', 'project_engineer', 'senior_project_engineer', 'technical_director', 'engineering_manager'];
+
 export const QAQC_ISSUE_ROLES: Record<QaqcRecordType, readonly CompanyRole[]> = {
   ncr: [...QAQC_TEAM_ROLES, 'engineering_manager'],
   sor: QAQC_TEAM_ROLES,
-  // Not the Project Manager or Project Director (owner, 31 Dec 2026).
-  wir: ['construction_manager', 'project_engineer', 'senior_project_engineer', 'technical_director', 'engineering_manager'],
-  mir: QAQC_CONSTRUCTION_ROLES,
+  wir: QAQC_REQUEST_ROLES,
+  mir: QAQC_REQUEST_ROLES,
 };
 
 // Subcontractor staff close (respond to) NCR/SORs addressed to their own

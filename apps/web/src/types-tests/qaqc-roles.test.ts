@@ -45,9 +45,9 @@ describe('qaqcRoleAllowed', () => {
   it('WIR/MIR: construction requests; QA/QC and supervision inspectors respond and confirm', () => {
     for (const kind of ['wir', 'mir'] as const) {
       expect(qaqcRoleAllowed('construction_manager', QAQC_ISSUE_ROLES, kind)).toBe(true);
-      expect(qaqcRoleAllowed('project_manager', QAQC_ISSUE_ROLES, kind)).toBe(kind === 'mir');
-      expect(qaqcRoleAllowed('project_director', QAQC_ISSUE_ROLES, kind)).toBe(kind === 'mir');
-      expect(qaqcRoleAllowed('project_engineer', QAQC_ISSUE_ROLES, kind)).toBe(kind === 'wir');
+      expect(qaqcRoleAllowed('project_manager', QAQC_ISSUE_ROLES, kind)).toBe(false);
+      expect(qaqcRoleAllowed('project_director', QAQC_ISSUE_ROLES, kind)).toBe(false);
+      expect(qaqcRoleAllowed('project_engineer', QAQC_ISSUE_ROLES, kind)).toBe(true);
       expect(qaqcRoleAllowed('qaqc_engineer', QAQC_ISSUE_ROLES, kind)).toBe(false);
       expect(qaqcRoleAllowed('civil_site_inspector', QAQC_RESPOND_ROLES, kind)).toBe(true);
       expect(qaqcRoleAllowed('civil_site_inspector', QAQC_CONFIRM_ROLES_BY_KIND, kind)).toBe(true);

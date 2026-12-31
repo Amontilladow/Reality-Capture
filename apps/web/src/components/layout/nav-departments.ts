@@ -1,16 +1,14 @@
 // The project sidebar by department (owner, 31 Dec 2026): each sees its own work first. Order and clutter only; hiding a
 // row removes no access, and the API decides what anyone may do.
-import { SECTION_7_VIEW_ONLY_COMPANY_ROLES, getOrgCategory, type CompanyRole } from '@engineeringos/types';
+import { QUANTITY_EDITOR_ROLES, SECTION_7_VIEW_ONLY_COMPANY_ROLES, getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { OPEN_TOOLBOX_ITEMS, type NavGroup, type NavItem } from './nav-visibility';
 
 export type Department = 'engineering' | 'construction' | 'management' | 'qaqc' | 'qs';
 
-const QS_ROLES: readonly CompanyRole[] = ['quantity_surveyor', 'senior_quantity_surveyor', 'commercial_manager'];
-
 /** undefined for everyone else (administrators, client, consultants): they keep the standard sidebar. */
 export function departmentOf(role: CompanyRole | undefined): Department | undefined {
   if (!role) return undefined;
-  if (QS_ROLES.includes(role)) return 'qs';
+  if (QUANTITY_EDITOR_ROLES.includes(role)) return 'qs';
   if (SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(role)) return 'management';
   switch (getOrgCategory(role)) {
     case 'engineering_team':

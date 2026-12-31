@@ -68,9 +68,10 @@ const PERSONAL_PATH_PATTERN = apiPath(String.raw`\/me(\/|$)`);
 // Adding a capture: the upload link, its registration, and the mobile offline queue.
 const CAPTURE_ADD_PATH_PATTERN = apiPath(String.raw`(\/projects\/[^/]+\/captures(\/upload-url)?|\/captures\/sync)\/?$`);
 
-// Raising a QA/QC record and attaching to it (owner, 31 Dec 2026: the construction team raises WIRs). Which record
-// types a title may raise is decided by QAQC_ISSUE_ROLES; responding, confirming and deleting stay refused here.
-const QAQC_RAISE_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/qaqc(\/[^/]+\/(attachments(\/upload-url)?|captures))?\/?$`);
+// Raising a QA/QC record, attaching to it and answering it (owner, 31 Dec 2026: the construction team raises WIRs and
+// MIRs and answers NCRs). Which record types a title may raise or answer is decided by qaqc-roles.ts; confirming and
+// deleting stay refused here.
+const QAQC_WRITE_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/qaqc(\/[^/]+\/(attachments(\/upload-url)?|captures|respond))?\/?$`);
 
 /** The writes a restricted user keeps. Shared with ProjectCapabilitiesService, so screens and guard agree. */
 export function restrictedRoleMayWrite(companyRole: CompanyRole, method: string, path: string): boolean {
@@ -80,7 +81,7 @@ export function restrictedRoleMayWrite(companyRole: CompanyRole, method: string,
   // Site engineers and project engineers add site captures (owner, 31 Dec 2026); ROLES_REFUSED keeps the
   // Construction Manager out.
   if (method === 'POST' && CAPTURE_ADD_PATH_PATTERN.test(path)) return true;
-  if (isCompanyRoleRestricted && method === 'POST' && QAQC_RAISE_PATH_PATTERN.test(path)) return true;
+  if (isCompanyRoleRestricted && method === 'POST' && QAQC_WRITE_PATH_PATTERN.test(path)) return true;
   if (isCompanyRoleRestricted && method === 'PATCH' && DRAWING_DETAILS_EDIT_PATH_PATTERN.test(path)) return true;
   return isCompanyRoleRestricted && method === 'POST' && DRAWING_BULK_DOWNLOAD_PATH_PATTERN.test(path);
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  PROJECT_CAPABILITIES, isRoleRefused, type AuthenticatedUser, type OrgAction, type OrgModule, type ProjectCapabilities,
+  PROJECT_CAPABILITIES, QUANTITY_EDITOR_ROLES, isRoleRefused, type AuthenticatedUser, type CompanyRole, type OrgAction, type OrgModule, type ProjectCapabilities,
   type ProjectCapability, type ProjectPermission,
 } from '@engineeringos/types';
 import { apiUrl } from '../../config/api-prefix';
@@ -19,6 +19,8 @@ interface Rule {
   category?: [OrgModule, OrgAction];
   /** Mirrors the route's permissions (its own, or the category action's fallbacks): any one is enough. */
   permissions?: ProjectPermission[];
+  /** Mirrors the route's @AlsoAllowCompanyRoles. */
+  roles?: readonly CompanyRole[];
 }
 
 const records: ProjectPermission[] = ['manage_project_records'];
@@ -60,6 +62,7 @@ export const CAPABILITY_RULES: Record<ProjectCapability, Rule> = {
   riskExport: { method: 'POST', path: 'risk/pdf' },
   reportsShare: { method: 'POST', path: 'progress-reports/shares', permissions: records },
   nexusManage: { method: 'POST', path: 'nexus/schedules', permissions: records },
+  nexusQuantities: { method: 'POST', path: 'nexus/boq', permissions: records, roles: QUANTITY_EDITOR_ROLES },
 };
 
 /** All a subcontractor may be offered; SubcontractorRfiAccessGuard refuses the rest whatever the rules above say. */
@@ -81,11 +84,11 @@ export class ProjectCapabilitiesService {
     const asked = new Map<string, Promise<boolean>>();
     const once = (key: string, ask: () => Promise<boolean>) => asked.get(key) ?? asked.set(key, ask()).get(key)!;
 
-    const allowed = async ({ method, path, category, permissions }: Rule): Promise<boolean> => {
+    const allowed = async ({ method, path, category, permissions, roles }: Rule): Promise<boolean> => {
       const url = apiUrl(`/projects/${projectId}/${path}`);
       if (restricted && !restrictedRoleMayWrite(user.companyRole, method, url)) return false;
       if (sectionSevenBlocksWrite(user.companyRole, url)) return false;
-      if (!category && !permissions) return true;
+      if ((!category && !permissions) || roles?.includes(user.companyRole)) return true;
       if (category && await once(category.join(':'), () => this.orgPerm.canPerformAction(user, projectId, ...category))) return true;
       for (const p of permissions ?? []) {
         if (await once(p, () => this.projectAuth.hasProjectPermission(user, projectId, p))) return true;

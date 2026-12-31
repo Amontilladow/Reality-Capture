@@ -196,13 +196,13 @@ describe('site captures and WIRs for restricted people', () => {
     }
   });
 
-  it('lets the construction team raise a QA/QC record and attach to it, not respond, confirm or delete', () => {
-    for (const path of ['qaqc', 'qaqc/q1/attachments', 'qaqc/q1/attachments/upload-url', 'qaqc/q1/captures']) {
+  it('lets the construction team raise, attach to and answer a QA/QC record, not confirm or delete', () => {
+    for (const path of ['qaqc', 'qaqc/q1/attachments', 'qaqc/q1/attachments/upload-url', 'qaqc/q1/captures', 'qaqc/q1/respond']) {
       expect(restrictedRoleMayWrite('construction_manager', 'POST', url(`/projects/p1/${path}`))).toBe(true);
       // A site engineer by project role is not part of this.
       expect(restrictedRoleMayWrite('civil_engineer', 'POST', url(`/projects/p1/${path}`))).toBe(false);
     }
-    for (const path of ['qaqc/q1/respond', 'qaqc/q1/confirm', 'qaqc/bulk-delete']) {
+    for (const path of ['qaqc/q1/confirm', 'qaqc/bulk-delete']) {
       expect(restrictedRoleMayWrite('construction_manager', 'POST', url(`/projects/p1/${path}`))).toBe(false);
     }
   });

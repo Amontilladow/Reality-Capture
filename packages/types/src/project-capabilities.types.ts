@@ -15,7 +15,7 @@ export const PROJECT_CAPABILITIES = [
   'capturesCreate', 'capturesManage', 'alignReality',
   'floorPlansCreate', 'floorPlansEdit', 'floorPlansDelete',
   'riskManage', 'riskExport',
-  'reportsShare', 'nexusManage',
+  'reportsShare', 'nexusManage', 'nexusQuantities',
 ] as const;
 
 export type ProjectCapability = typeof PROJECT_CAPABILITIES[number];
@@ -33,3 +33,10 @@ export const ROLES_REFUSED: Partial<Record<ProjectCapability, readonly CompanyRo
 
 export const isRoleRefused = (role: CompanyRole, capability: ProjectCapability): boolean =>
   ROLES_REFUSED[capability]?.includes(role) ?? false;
+
+/**
+ * Quantity surveying titles that enter and edit NEXUS quantities on projects they belong to, without a grant (owner,
+ * 31 Dec 2026): BOQ import, measurement rules, BOQ mapping, adjustments and executed quantities. Approving and
+ * verifying stay with whoever manages project records.
+ */
+export const QUANTITY_EDITOR_ROLES: readonly CompanyRole[] = ['quantity_surveyor', 'senior_quantity_surveyor', 'commercial_manager'];

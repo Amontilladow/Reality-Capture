@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { StatTile } from '../../components/ui/StatTile';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
-import { fmtNum, money, moneyShort, Note, Section, Table, useInput, useNexusAction, useCanManageNexus } from './common';
+import { fmtNum, money, moneyShort, Note, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
 
 export default function CostTab({ projectId }: { projectId: string }) {
   const canManage = useCanManageNexus(projectId);
+  const canEdit = useCanEditQuantities(projectId);
   const cost = useQuery({ queryKey: nexusKeys.of(projectId, 'cost'), queryFn: () => nexus.cost(projectId), retry: false });
   const executed = useQuery({ queryKey: nexusKeys.of(projectId, 'executed'), queryFn: () => nexus.executed(projectId), retry: false });
   const itemNo = useInput();
@@ -56,7 +57,7 @@ export default function CostTab({ projectId }: { projectId: string }) {
         </Section>
         <div className="lg:col-span-2 min-w-0">
           <Section title="Executed quantities">
-            {canManage && (
+            {canEdit && (
               <form className="flex flex-wrap items-end gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); add.mutate(undefined); }}>
                 <label className="text-xs">BOQ item<input required list="nexus-items" className="field-input w-32" {...itemNo.bind} /></label>
                 <datalist id="nexus-items">{data.lines.map((l) => <option key={l.itemNo} value={l.itemNo}>{l.description}</option>)}</datalist>

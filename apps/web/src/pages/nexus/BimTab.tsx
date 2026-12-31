@@ -8,10 +8,11 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { addDays, elementStates, simulationRange, STATE_COLORS, STATE_LABELS, type ElementState, type SimulationMode } from './simulation';
 import { stageColoring } from './stages';
 import StageMarker from './StageMarker';
-import { DISCIPLINE_LABELS, fmtDate, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus } from './common';
+import { DISCIPLINE_LABELS, fmtDate, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
 
 export default function BimTab({ projectId }: { projectId: string }) {
   const canManage = useCanManageNexus(projectId);
+  const canEdit = useCanEditQuantities(projectId);
   const models = useQuery({ queryKey: nexusKeys.of(projectId, 'models'), queryFn: () => nexus.models(projectId) });
   const [chosen, setChosen] = useState('');
   const model = models.data?.find((m) => m.id === chosen) ?? models.data?.find((m) => m.isCurrent) ?? models.data?.[0];
@@ -233,7 +234,7 @@ export default function BimTab({ projectId }: { projectId: string }) {
                 ))}
                 {element.data.boqLinks.map((l) => (
                   <p key={l.linkId} className="flex justify-between gap-2"><span>BOQ {l.itemNo} ({l.quantityName})</span>
-                    {canManage && <button type="button" className="underline text-ink-500" onClick={() => unlink.mutate({ kind: 'boq', id: l.linkId })}>Remove</button>}</p>
+                    {canEdit && <button type="button" className="underline text-ink-500" onClick={() => unlink.mutate({ kind: 'boq', id: l.linkId })}>Remove</button>}</p>
                 ))}
                 <button type="button" className="btn btn-secondary" onClick={() => toggle(element.data!.ifcGuid)}>{selected.includes(element.data.ifcGuid) ? 'Remove from selection' : 'Add to selection'}</button>
               </div>
@@ -246,7 +247,7 @@ export default function BimTab({ projectId }: { projectId: string }) {
               <button type="submit" className="btn btn-secondary" disabled={!selected.length || linkActivity.isPending}>Link activity</button>
               {linkedTo(activityCode.value.trim()).length > 0 && <button type="button" className="underline text-sm" onClick={() => { setView('select'); setSelected(linkedTo(activityCode.value.trim())); }}>Show its elements</button>}
             </form>
-            <form hidden={!canManage} className={canManage ? "flex flex-wrap items-end gap-2 mt-4" : undefined} onSubmit={(e) => { e.preventDefault(); linkBoq.mutate(undefined); }}>
+            <form hidden={!canEdit} className={canEdit ? "flex flex-wrap items-end gap-2 mt-4" : undefined} onSubmit={(e) => { e.preventDefault(); linkBoq.mutate(undefined); }}>
               <label className="text-xs">BOQ item<input required className="field-input w-32" {...itemNo.bind} /></label>
               <label className="text-xs">Quantity property<input required list="nexus-quantities" className="field-input w-48" {...quantityName.bind} /></label>
               <datalist id="nexus-quantities">{[...new Set(['Count', ...(elements.data?.elements.flatMap((e) => e.quantities.map((q) => q.name)) ?? [])])].map((n) => <option key={n} value={n} />)}</datalist>

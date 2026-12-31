@@ -6,12 +6,12 @@ import StageShares from './StageShares';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
-import { FileButton, fmtDate, fmtNum, money, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus } from './common';
+import { FileButton, fmtDate, fmtNum, money, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
 
 const PAGE = 100;
 
 function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine }) {
-  const canManage = useCanManageNexus(projectId);
+  const canEdit = useCanEditQuantities(projectId);
   const elements = useQuery({ queryKey: nexusKeys.of(projectId, 'item', line.itemNo), queryFn: () => nexus.itemElements(projectId, line.itemNo) });
   const name = useInput(line.rule?.quantityName ?? '');
   // Until a rule is saved, the item measures whatever its elements were mapped with.
@@ -33,7 +33,7 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
     () => { setAdjusting(''); return 'Adjustment submitted for approval.'; });
   return (
     <Section title={`Item ${line.itemNo}: ${line.description}`}>
-      {canManage && (
+      {canEdit && (
         <form className="flex flex-wrap items-end gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); rule.mutate(undefined); }}>
           <label className="text-xs">Quantity property<input className="field-input w-48" {...name.bind} value={name.value || property} /></label>
           <label className="text-xs">Factor<input required type="number" step="any" min="0.000000001" className="field-input w-32" {...factor.bind} /></label>
@@ -61,7 +61,7 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
                   <input required minLength={3} aria-label="Reason" placeholder="Reason" className="field-input w-48" {...reason.bind} />
                   <button type="submit" className="btn btn-secondary" disabled={adjust.isPending}>Submit</button>
                 </form>
-              ) : canManage && e.value !== null && <button type="button" className="underline" onClick={() => { setAdjusting(e.linkId); value.set(String(e.measured)); reason.set(''); }}>Adjust</button>}</td>
+              ) : canEdit && e.value !== null && <button type="button" className="underline" onClick={() => { setAdjusting(e.linkId); value.set(String(e.measured)); reason.set(''); }}>Adjust</button>}</td>
             </tr>
           ))}
         </Table>
@@ -72,6 +72,7 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
 
 export default function QsTab({ projectId }: { projectId: string }) {
   const canManage = useCanManageNexus(projectId);
+  const canEdit = useCanEditQuantities(projectId);
   const revisions = useQuery({ queryKey: nexusKeys.of(projectId, 'boq'), queryFn: () => nexus.boqRevisions(projectId), retry: false });
   const cost = useQuery({ queryKey: nexusKeys.of(projectId, 'cost'), queryFn: () => nexus.cost(projectId), retry: false });
   const adjustments = useQuery({ queryKey: nexusKeys.of(projectId, 'adjustments'), queryFn: () => nexus.adjustments(projectId), retry: false });
@@ -93,10 +94,10 @@ export default function QsTab({ projectId }: { projectId: string }) {
     <div className="space-y-4">
       <Section title="BOQ revisions" actions={(
         <>
-          {canManage && (
+          {canEdit && (
             <input aria-label="Currency" maxLength={3} className="field-input w-16" {...currency.bind} />
           )}
-          {canManage && (
+          {canEdit && (
             <FileButton label="Import BOQ (.xlsx)" accept=".xlsx" busy={importBoq.isPending} onFile={(f) => importBoq.mutate(f)} />
           )}
         </>

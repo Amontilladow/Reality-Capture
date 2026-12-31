@@ -38,6 +38,8 @@ describe('what each role may do', () => {
     expect(await post(lead, '/qaqc', wir)).toBe(403);
     expect(await post(builder, '/qaqc', wir)).toBe(201);
     expect(await post(builder, '/qaqc', { ...wir, recordType: 'ncr' })).toBe(403);
+    expect(await post(builder, '/qaqc', { ...wir, recordType: 'mir' })).toBe(201);
+    expect(await post(lead, '/qaqc', { ...wir, recordType: 'mir' })).toBe(403);
     // A site engineer may add a capture; the Construction Manager may not add a site one.
     expect(await post(await signIn('member@a.test'), '/captures/upload-url', capture)).toBe(201);
     const registered = { storageKey: 'x', originalSizeBytes: 10, originalMimeType: 'image/jpeg', captureType: 'photo_standard', capturedAt: '2030-01-01T00:00:00Z' };
