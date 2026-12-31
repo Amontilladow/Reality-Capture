@@ -28,6 +28,8 @@ export class OpenAICompatibleProvider implements AIProvider {
     private readonly model: string,
     private readonly providerLabel: string,
     baseURL?: string,
+    // Vendor-specific request fields for generateResponse() (e.g. switching a reasoning model's thinking off).
+    private readonly extraBody: Record<string, unknown> = {},
   ) {
     // Ollama commonly needs no API key at all (local, unauthenticated);
     // the SDK requires a non-empty string, so this is a harmless placeholder
@@ -42,6 +44,7 @@ export class OpenAICompatibleProvider implements AIProvider {
 
   async generateResponse({ systemPrompt, messages, maxTokens = 1024, signal }: GenerateResponseInput): Promise<GenerateResponseResult> {
     const response = await this.client.chat.completions.create({
+      ...this.extraBody,
       model: this.model,
       max_tokens: maxTokens,
       messages: [
@@ -49,10 +52,12 @@ export class OpenAICompatibleProvider implements AIProvider {
         ...messages.map((m) => ({ role: m.role, content: m.content })),
       ],
     }, { signal });
+    const usage = response.usage as (typeof response.usage & { neurons?: number }) | undefined;
     return {
       text: response.choices[0]?.message?.content ?? '',
-      inputTokens: response.usage?.prompt_tokens,
-      outputTokens: response.usage?.completion_tokens,
+      inputTokens: usage?.prompt_tokens,
+      outputTokens: usage?.completion_tokens,
+      ...(typeof usage?.neurons === 'number' ? { neurons: usage.neurons } : {}),
     };
   }
 

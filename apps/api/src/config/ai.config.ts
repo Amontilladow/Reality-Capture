@@ -274,6 +274,11 @@ function parseLimitOverride(envVar: string | undefined, fallback: AiRoleLimit): 
   };
 }
 
+function intFromEnv(value: string | undefined, fallback: number): number {
+  const parsed = parseInt(value ?? '', 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
 export default registerAs('ai', () => ({
   // AI_PROVIDER unset or 'auto': pick gemini if GEMINI_API_KEY is present,
   // else anthropic if ANTHROPIC_API_KEY is present, else fail closed at
@@ -330,6 +335,23 @@ export default registerAs('ai', () => ({
     baseUrl: process.env.CUSTOM_OPENAI_BASE_URL ?? '',
     apiKey: process.env.CUSTOM_OPENAI_API_KEY ?? '',
     model: process.env.CUSTOM_OPENAI_MODEL ?? 'gpt-4o',
+  },
+
+  // Cloudflare Workers AI for Mujax, the in-app guide (modules/mujax). Free allowance: 10,000 Neurons a
+  // day per Cloudflare account, reset at 00:00 UTC. dailyNeurons is M4OS's own stop, kept below that so a
+  // Cloudflare account on the Workers Paid plan is not billed for overage by Mujax.
+  cloudflare: {
+    accountId: (process.env.CLOUDFLARE_ACCOUNT_ID ?? '').trim(),
+    apiToken: (process.env.CLOUDFLARE_API_TOKEN ?? '').trim(),
+    model: process.env.CLOUDFLARE_AI_MODEL || '@cf/google/gemma-4-26b-a4b-it',
+    dailyNeurons: intFromEnv(process.env.CLOUDFLARE_AI_DAILY_NEURONS, 9000),
+  },
+  mujax: {
+    // auto: Cloudflare, then the platform provider above. cloudflare / platform: only that one.
+    // off: built-in answers only.
+    provider: process.env.MUJAX_AI_PROVIDER || 'auto',
+    // Cloudflare questions one person may ask per day, so nobody uses up everyone's allowance.
+    dailyPerUser: intFromEnv(process.env.MUJAX_AI_DAILY_PER_USER, 50),
   },
 
   // Per-role daily + per-minute request limits ("INITIAL TESTING LIMITS" in

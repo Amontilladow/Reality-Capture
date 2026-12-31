@@ -25,6 +25,7 @@ import { TransmittalsModule } from './modules/transmittals/transmittals.module';
 import { QaInspectionsModule } from './modules/qa-inspections/qa-inspections.module';
 import { SnaggingModule } from './modules/snagging/snagging.module';
 import { AiClientModule } from './modules/ai-platform/ai-service-client/ai-client.module';
+import { MujaxModule } from './modules/mujax/mujax.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AiConnectionsModule } from './modules/ai-connections/ai-connections.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -150,6 +151,7 @@ import gmailConfig from './config/google-gmail.config';
     SnaggingModule,
     AiClientModule,
     AiModule,
+    MujaxModule,
     AiConnectionsModule,
     ReportsModule,
     ProgressReportsModule,

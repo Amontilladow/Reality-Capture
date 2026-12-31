@@ -50,6 +50,22 @@ function scoreEntry(query, entry, synonyms = {}) {
   return score;
 }
 
+// Words that change what is being asked, so matching the topic alone is not an answer
+// ("why can't I create an RFI" is not "how to create an RFI").
+const TWIST = /\b(why|cannot|can t|won t|don t|doesn t|didn t|isn t|unable|not|instead|without|difference|vs|versus)\b/;
+
+// True when the entry covers everything the question asks about. A match on one word of a longer question
+// ("why can't my subcontractor see the RFI" against the RFI definition) is not covered.
+function covers(query, entry, synonyms) {
+  const q = clean(query);
+  const terms = [entry.name, entry.term, entry.question, entry.title, ...list(entry.variants), ...list(entry.keywords)];
+  if (terms.some((t) => clean(t) === q)) return true;
+  if (TWIST.test(q)) return false;
+  const known = new Set(terms.flatMap(contentWords));
+  const near = (w) => list(synonyms[w]).some((s) => known.has(clean(s))) || [...known].some((k) => list(synonyms[k]).map(clean).includes(w));
+  return contentWords(q).every((w) => known.has(w) || near(w));
+}
+
 export function createMascot(knowledge, options = {}) {
   const k = knowledge || {};
   const meta = k.meta || {};
@@ -128,30 +144,32 @@ export function createMascot(knowledge, options = {}) {
     ].filter((x) => x.top && x.top.score >= threshold)
       // Equal scores: a defined term beats a how-to, a how-to beats a page ("what is RFI" explains it, not opens the RFI page).
       .sort((a, b) => b.top.score - a.top.score || PRIORITY[a.kind] - PRIORITY[b.kind])[0];
+    // needsAi: this is the best built-in answer, but AI (when it is available) should answer instead.
+    const unsure = best && !covers(q, best.top.item, synonyms) ? { needsAi: true } : {};
     if (best?.kind === 'flow') {
       const f = best.top.item;
-      return result('flow', f.summary || f.title, { id: f.id, title: f.title, steps: f.steps || [], watchOut: f.watch_out || [], link: articleLink(f.help_article), helpLink: meta.help_page, page: f.page });
+      return result('flow', f.summary || f.title, { id: f.id, title: f.title, steps: f.steps || [], watchOut: f.watch_out || [], link: articleLink(f.help_article), helpLink: meta.help_page, page: f.page, ...unsure });
     }
     if (best?.kind === 'faq') {
       const f = best.top.item;
-      return result('faq', (lang === 'ar' && f.answer_ar) || f.answer, { id: f.id, title: f.question, link: articleLink(f.help_article), helpLink: meta.help_page, page: f.page });
+      return result('faq', (lang === 'ar' && f.answer_ar) || f.answer, { id: f.id, title: f.question, link: articleLink(f.help_article), helpLink: meta.help_page, page: f.page, ...unsure });
     }
     if (best?.kind === 'glossary') {
       const g = best.top.item;
-      return result('glossary', g.definition, { id: g.id, title: g.term });
+      return result('glossary', g.definition, { id: g.id, title: g.term, ...unsure });
     }
     if (best?.kind === 'page') {
       const p = best.top.item;
-      if (p.needs_project && !ctx.projectId) return result('suggest', copy('need_project', lang, { page: p.name }), { suggestions: [{ id: p.id, label: p.name }], helpLink: meta.help_page });
-      return result('page', p.purpose || p.name, { id: p.id, title: p.name, link: pathFor(p, ctx), page: p.id });
+      if (p.needs_project && !ctx.projectId) return result('suggest', copy('need_project', lang, { page: p.name }), { suggestions: [{ id: p.id, label: p.name }], helpLink: meta.help_page, ...unsure });
+      return result('page', p.purpose || p.name, { id: p.id, title: p.name, link: pathFor(p, ctx), page: p.id, ...unsure });
     }
     const suggestions = [...flows.slice(0, 2), ...faqs.slice(0, 2), ...pages.slice(0, 2)]
       .filter((x) => x.score >= suggestionThreshold)
       .slice(0, 4)
       .map((x) => ({ id: x.item.id, label: x.item.title || x.item.question || x.item.name || x.item.term }));
-    if (suggestions.length) return result('suggest', copy('did_you_mean', lang), { suggestions, helpLink: meta.help_page });
+    if (suggestions.length) return result('suggest', copy('did_you_mean', lang), { suggestions, helpLink: meta.help_page, needsAi: true });
     options.onUnanswered?.(q);
-    return result('fallback', copy('fallback', lang), { helpLink: meta.help_page });
+    return result('fallback', copy('fallback', lang), { helpLink: meta.help_page, needsAi: true });
   }
 
   function this_greeting(lang) {
@@ -177,6 +195,20 @@ export function createMascot(knowledge, options = {}) {
       const tips = list(k.persona?.tips).filter((x) => !pageId || x.page === pageId);
       const t = tips[Math.floor(Math.random() * tips.length)];
       return t ? { id: t.id, text: t[ctx.lang || 'en'], page: t.page } : null;
+    },
+    // Ids of the entries that best fit the question, for the AI to answer from.
+    retrieve(query, n = 6) {
+      return scoreAll(query, [...list(k.faq), ...list(k.flows), ...list(k.glossary)])
+        .filter((x) => x.score > 0).slice(0, n).map((x) => x.item.id);
+    },
+    // An AI answer in the panel's own shape: with buttons for the pages it names.
+    aiResult(text, ctx = {}) {
+      const said = ` ${clean(text)} `;
+      const suggestions = list(k.pages)
+        .filter((p) => !(p.admin_only && !ctx.isAdmin) && said.includes(` ${clean(p.name)} `) && open(p.id, ctx) && !(p.needs_project && !ctx.projectId))
+        .sort((a, b) => said.indexOf(` ${clean(a.name)} `) - said.indexOf(` ${clean(b.name)} `))
+        .slice(0, 2).map((p) => ({ id: p.id, label: p.name }));
+      return result('ai', text, { suggestions, helpLink: meta.help_page, watchOut: ['Written by AI from the M4OS guides. Check the Help Centre if it matters.'] });
     },
     search(query, _context, n = 5) {
       const tag = (kind, entries) => scoreAll(query, entries).map((x) => ({ ...x, kind }));

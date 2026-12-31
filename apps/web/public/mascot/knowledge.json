@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "generated_at": "2026-12-15T04:46:09.010Z",
+  "version": "1.1.0",
+  "generated_at": "2026-12-31T03:56:23.000Z",
   "generated_from": {
     "help_centre_articles": 156,
     "repo_help_dir": "apps/web/src/content/help"
@@ -143,7 +143,7 @@
     },
     "fallback": {
       "en": [
-        "I'm not sure about that one yet. Try asking with a page name, like \"RFIs\" or \"Site drawings\", or open the Help Centre."
+        "I'm not sure about that one yet. Try asking with a page name, like \"RFIs\" or \"Projects Documents Hub\", or open the Help Centre."
       ]
     },
     "did_you_mean": {
@@ -162,7 +162,7 @@
     "tips": [
       {
         "id": "tip-codes",
-        "en": "Only Code A and Code B drawings are valid for site use. Code C means revise and resubmit.",
+        "en": "Build only from drawings marked Released for Construction by M4 Engineering. Code A or Code B from the consultant is not enough on its own.",
         "page": "site-drawings"
       },
       {
@@ -192,8 +192,28 @@
       },
       {
         "id": "tip-buildlens",
-        "en": "BuildLens timeline lets you compare captures of the same spot over time.",
+        "en": "The Timeline lets you compare captures of the same spot over time.",
         "page": "buildlens"
+      },
+      {
+        "id": "tip-leave",
+        "en": "You can apply for leave or ask IT for equipment under Requests.",
+        "page": "requests"
+      },
+      {
+        "id": "tip-upload-rfi",
+        "en": "Have an RFI from Aconex or email? Use Upload RFI and M4OS fills the form from the file.",
+        "page": "rfis"
+      },
+      {
+        "id": "tip-peditor",
+        "en": "Peditor in the Toolbox can sign, stamp, join and compress PDFs.",
+        "page": "peditor"
+      },
+      {
+        "id": "tip-install",
+        "en": "You can install M4OS on your phone or computer from the Projects page.",
+        "page": "projects"
       }
     ],
     "smalltalk": [
@@ -204,7 +224,7 @@
           "your name",
           "what are you"
         ],
-        "en": "I'm {mascot}, the M4OS guide. I answer from the M4OS Help Centre and your own task counts, so I'm quick but not a full AI."
+        "en": "I'm {mascot}, the M4OS guide. I answer from the M4OS Help Centre and your own task counts, and I can use AI for trickier questions."
       },
       {
         "id": "st-what-m4os",
@@ -276,7 +296,7 @@
           "a demo",
           "subscription price"
         ],
-        "en": "For pricing or a demo, email info@m4os.com or use the contact form on m4os.com. The team replies within one working day."
+        "en": "To see M4OS live, request a demo at m4os.com/demo. For pricing, email info@m4os.com. The team will contact you."
       },
       {
         "id": "st-offtopic",
@@ -367,11 +387,13 @@
       "name": "Messages",
       "path": "/projects/messages",
       "group": "Company",
-      "purpose": "Internal messages between M4OS users.",
+      "purpose": "Internal messages between M4OS users. It opens from Inbox in the sidebar; the switch at the top of the page moves between team messages and email.",
       "keywords": [
         "messages",
         "inbox",
-        "chat"
+        "chat",
+        "team messages",
+        "compose message"
       ]
     },
     {
@@ -379,7 +401,7 @@
       "name": "Mail",
       "path": "/mail",
       "group": "Company",
-      "purpose": "Read and send email from your connected Outlook or Gmail mailbox inside M4OS. The Mail Centre is in pilot.",
+      "purpose": "Your own mailbox inside M4OS: Microsoft 365, Gmail, Outlook.com or another IMAP account. Open Inbox in the sidebar and switch to email.",
       "keywords": [
         "mail",
         "email inbox",
@@ -408,13 +430,15 @@
       "path": "/projects/my-tasks",
       "path_in_project": "/projects/:projectId/my-tasks",
       "group": "My workspace",
-      "purpose": "Your own open work: assigned items, items waiting for your review or response, and personal tasks.",
+      "purpose": "Your open work: assigned items, items waiting for your review or response, your own tasks and reminders, and tasks you gave to others.",
       "keywords": [
         "my tasks",
         "tasks",
         "assigned to me",
         "to do",
-        "todo"
+        "todo",
+        "delegated tasks",
+        "reminders"
       ]
     },
     {
@@ -423,9 +447,15 @@
       "path": "/projects/requests",
       "path_in_project": "/projects/:projectId/requests",
       "group": "My workspace",
-      "purpose": "Requests you sent or received.",
+      "purpose": "Company requests: apply for leave, ask IT for equipment or software, follow your requests and approve requests waiting for you.",
       "keywords": [
-        "requests"
+        "requests",
+        "leave",
+        "leave request",
+        "it request",
+        "annual leave",
+        "approvals",
+        "my requests"
       ]
     },
     {
@@ -434,7 +464,7 @@
       "path": "/projects/my-calendar",
       "path_in_project": "/projects/:projectId/my-calendar",
       "group": "My workspace",
-      "purpose": "Your due dates and connected Google or Outlook meetings in one calendar.",
+      "purpose": "Your deadlines, inspections, reminders and connected meetings in one calendar. The sidebar calls it Calendar.",
       "keywords": [
         "calendar",
         "my calendar",
@@ -463,7 +493,7 @@
       "path": "/projects/library",
       "path_in_project": "/projects/:projectId/library",
       "group": "Company",
-      "purpose": "Shared engineering reference files.",
+      "purpose": "Books, standards, manuals and references shared by the project team, with tags, versions and QR sharing.",
       "keywords": [
         "library",
         "engineering library",
@@ -522,11 +552,26 @@
       ]
     },
     {
+      "id": "reclaim",
+      "name": "Recover deleted files",
+      "path": "/projects/reclaim",
+      "group": "Toolbox",
+      "purpose": "Download Reclaim, a free third-party desktop app that searches a drive for deleted files.",
+      "keywords": [
+        "recover files",
+        "recover deleted files",
+        "reclaim",
+        "deleted file",
+        "undelete",
+        "lost file"
+      ]
+    },
+    {
       "id": "share",
       "name": "Share files",
       "path": "/projects/share",
       "group": "Toolbox",
-      "purpose": "Send files to people by link.",
+      "purpose": "Send files by encrypted link or QR code. A link can keep working for 15 days, up to 3 GB each.",
       "keywords": [
         "share files",
         "send file",
@@ -535,11 +580,11 @@
     },
     {
       "id": "site-drawings",
-      "name": "Site drawings",
+      "name": "Projects Documents Hub",
       "path": "/projects/:projectId/site-drawings",
       "group": "Project",
       "needs_project": true,
-      "purpose": "The Site Drawing Hub: the drawing register with review codes, revisions, package import and the review queue.",
+      "purpose": "Site drawings with revisions, consultant codes and M4 Engineering release, plus materials, calculations and method statements.",
       "keywords": [
         "site drawings",
         "drawing hub",
@@ -548,7 +593,15 @@
         "drawings",
         "shop drawings",
         "revision",
-        "import package"
+        "import package",
+        "documents hub",
+        "projects documents hub",
+        "materials",
+        "material submittal",
+        "calculations",
+        "method statement",
+        "method statements",
+        "engineering review"
       ]
     },
     {
@@ -606,12 +659,14 @@
       "path": "/projects/:projectId/rfis",
       "group": "Project",
       "needs_project": true,
-      "purpose": "Requests for information, raised against a drawing and answered by the right party.",
+      "purpose": "Requests for information in two registers (main contractor and subcontractor): raise, upload, answer and close them, and write cost or time notice letters.",
       "keywords": [
         "rfi",
         "rfis",
         "request for information",
-        "query"
+        "query",
+        "upload rfi",
+        "notice letter"
       ]
     },
     {
@@ -627,6 +682,24 @@
         "snags",
         "defects",
         "punch list"
+      ]
+    },
+    {
+      "id": "huddle",
+      "name": "Huddle",
+      "path": "/projects/:projectId/meetings",
+      "group": "Company",
+      "needs_project": true,
+      "purpose": "Video meetings for the project: a standing project room, scheduled meetings, join by code and guest links for people without an account.",
+      "keywords": [
+        "huddle",
+        "meeting",
+        "meetings",
+        "video call",
+        "video meeting",
+        "project room",
+        "guest link",
+        "join meeting"
       ]
     },
     {
@@ -705,11 +778,12 @@
       "path": "/projects/:projectId/reports",
       "group": "Reporting & insights",
       "needs_project": true,
-      "purpose": "Live counts and charts across issues, RFIs, snags and more.",
+      "purpose": "Project KPIs and charts with PDF and Excel exports. It is the Analytics tab of Reports.",
       "keywords": [
         "reports",
         "statistics",
-        "charts"
+        "charts",
+        "analytics"
       ]
     },
     {
@@ -732,7 +806,7 @@
       "path": "/projects/:projectId/bim",
       "group": "Reality capture",
       "needs_project": true,
-      "purpose": "Upload IFC models, view them in 3D and link issues and pins to elements (Beta).",
+      "purpose": "Upload IFC models, view them in 3D, download the IFC file and link issues and pins to elements.",
       "keywords": [
         "bim",
         "bim models",
@@ -742,12 +816,27 @@
       ]
     },
     {
+      "id": "reality",
+      "name": "BIM + Reality",
+      "path": "/projects/:projectId/reality",
+      "group": "Reality capture",
+      "needs_project": true,
+      "purpose": "The BIM model and the site photos side by side at the same camera location. For the engineering team and document control.",
+      "keywords": [
+        "bim + reality",
+        "bim and reality",
+        "compare with site",
+        "compare model with site",
+        "model and site side by side"
+      ]
+    },
+    {
       "id": "captures",
-      "name": "BuildLens captures",
+      "name": "Captures",
       "path": "/projects/:projectId/captures",
       "group": "Reality capture",
       "needs_project": true,
-      "purpose": "360° photos, photos and video registered to building, level and room.",
+      "purpose": "360° photos, photos and video of the site, as a library and pinned on floor plans.",
       "keywords": [
         "captures",
         "360",
@@ -755,21 +844,26 @@
         "video",
         "reality capture",
         "site photos",
-        "upload photo"
+        "upload photo",
+        "camera map",
+        "capture library",
+        "buildlens captures",
+        "site capture"
       ]
     },
     {
       "id": "buildlens",
-      "name": "BuildLens timeline",
+      "name": "Timeline",
       "path": "/projects/:projectId/buildlens",
       "group": "Reality capture",
       "needs_project": true,
-      "purpose": "Compare captures of the same location over time.",
+      "purpose": "See how one camera location changes over time and compare two captures.",
       "keywords": [
         "buildlens",
         "timeline",
         "compare photos",
-        "before after"
+        "before after",
+        "buildlens timeline"
       ]
     },
     {
@@ -824,6 +918,21 @@
         "autocue",
         "meeting script",
         "presentation script"
+      ]
+    },
+    {
+      "id": "remote-desktop",
+      "name": "Remote desktop",
+      "path": "/projects/:projectId/remote-desktop",
+      "group": "Toolbox",
+      "needs_project": true,
+      "purpose": "Open your own office or site PC from a browser through TailRemote, a separate app you install on that PC.",
+      "keywords": [
+        "remote desktop",
+        "remote pc",
+        "tailremote",
+        "control my pc",
+        "access my office pc"
       ]
     },
     {
@@ -900,12 +1009,30 @@
       "path": "/projects/developer",
       "group": "Settings",
       "admin_only": true,
-      "purpose": "Company administration (super admin only).",
+      "purpose": "Sign-up link, API keys and webhooks for your company (super admin only).",
       "keywords": [
         "company settings",
         "developer",
         "admin settings",
-        "signup code"
+        "signup code",
+        "api key",
+        "api keys",
+        "webhooks"
+      ]
+    },
+    {
+      "id": "workforce",
+      "name": "Workforce",
+      "path": "/projects/workforce",
+      "group": "Company",
+      "admin_only": true,
+      "purpose": "Tracked activity, screenshots, capture PCs, shifts and absences (super admin only).",
+      "keywords": [
+        "workforce",
+        "activity",
+        "screenshots",
+        "capture pcs",
+        "employee monitoring"
       ]
     },
     {
@@ -914,7 +1041,7 @@
       "path": "/projects/sharepoint-integration",
       "group": "Settings",
       "admin_only": true,
-      "purpose": "Connect SharePoint so the Site Drawing Hub can sync drawings (super admin only).",
+      "purpose": "Connect SharePoint so the Projects Documents Hub can sync site drawings (super admin only).",
       "keywords": [
         "sharepoint",
         "sharepoint integration",
@@ -959,6 +1086,34 @@
       "keywords": [
         "forgot password",
         "reset password"
+      ]
+    },
+    {
+      "id": "status",
+      "name": "System status",
+      "path": "/status",
+      "group": "Public",
+      "purpose": "Whether M4OS is working right now, with 90 days of uptime and past incidents.",
+      "keywords": [
+        "status",
+        "system status",
+        "status page",
+        "is m4os down",
+        "outage",
+        "uptime"
+      ]
+    },
+    {
+      "id": "developers",
+      "name": "Developer docs",
+      "path": "/developers",
+      "group": "Public",
+      "purpose": "How to read company data through the read-only Public API, webhooks and MCP.",
+      "keywords": [
+        "developer docs",
+        "api docs",
+        "public api",
+        "mcp"
       ]
     }
   ],
@@ -1096,7 +1251,7 @@
     {
       "id": "glossary-buildlens",
       "term": "BuildLens",
-      "definition": "A photo-timeline feature for comparing captures of the same location over time.",
+      "definition": "The photo timeline of Reality Capture, for comparing captures of the same location over time.",
       "keywords": [
         "buildlens",
         "timeline"
@@ -1117,7 +1272,7 @@
     {
       "id": "glossary-code-a",
       "term": "Code A",
-      "definition": "Approved. The drawing is valid for site use.",
+      "definition": "The consultant approved the drawing. It still needs the M4 Engineering release before it is used for construction.",
       "keywords": [
         "code a",
         "approved"
@@ -1127,7 +1282,7 @@
     {
       "id": "glossary-code-b",
       "term": "Code B",
-      "definition": "Approved with comments. Valid for site use; the comments still need to be picked up.",
+      "definition": "The consultant approved the drawing with comments. The comments must be dealt with, and it still needs the M4 Engineering release before it is used for construction.",
       "keywords": [
         "code b",
         "approved with comments"
@@ -1241,6 +1396,36 @@
         "flagged import"
       ],
       "source": "manual"
+    },
+    {
+      "id": "glossary-engineering-release",
+      "term": "M4 Engineering release",
+      "definition": "M4 Engineering's own approval that a site drawing can be used for construction, given after its review. It is separate from the consultant's code, and only released drawings can be downloaded by the construction team.",
+      "keywords": [
+        "engineering release",
+        "m4 engineering release",
+        "released for construction",
+        "edar"
+      ],
+      "source": "manual"
+    },
+    {
+      "id": "glossary-notice-letter",
+      "term": "Notice letter",
+      "definition": "A formal letter telling the recipient that one or more RFIs have a cost or time impact.",
+      "keywords": [
+        "notice letter"
+      ],
+      "source": "manual"
+    },
+    {
+      "id": "glossary-method-statement",
+      "term": "Method statement",
+      "definition": "A document explaining how a piece of work will be carried out. It is kept in the Projects Documents Hub.",
+      "keywords": [
+        "method statement"
+      ],
+      "source": "manual"
     }
   ],
   "faq": [
@@ -1264,7 +1449,7 @@
         "pending verification",
         "reopen issue"
       ],
-      "answer": "An issue closes in two steps: the person it is assigned to submits the corrective action, then the person who raised it verifies it and marks it resolved, or reopens it with a reason. Once verified and closed, it cannot be reopened.",
+      "answer": "An issue closes in two steps: the person it is assigned to submits the corrective action, then the person who raised it verifies it and marks it resolved, or reopens it with a reason. Once verified and closed, it cannot be reopened. Engineering roles can also close one administratively when it has an evidence photo.",
       "page": "issues",
       "source": "manual"
     },
@@ -1281,7 +1466,7 @@
         "reality capture",
         "reality capture module"
       ],
-      "answer": "Reality Capture by M4OS is the site-capture module of the M4OS platform. It registers 360° photos, standard photos and video against a building, level and location, so you can compare a spot over time in BuildLens.",
+      "answer": "Reality Capture by M4OS is the site-capture module of the M4OS platform. It registers 360° photos, standard photos and video against a building, level and location, so you can compare a spot over time on the Timeline. The engineering team and document control can also see the BIM model beside the site photos.",
       "page": "captures",
       "source": "manual"
     },
@@ -1340,7 +1525,7 @@
         "code b",
         "construction"
       ],
-      "answer": "Only the current revision with Code A (Approved) or Code B (Approved with comments). Code C, Code UR, Code D and anything Superseded are not valid for site use.",
+      "answer": "Only the current revision marked Released for Construction by M4 Engineering, with the green M4 ENGINEERING RELEASED stamp. A consultant's Code A or Code B alone is not enough. Anything pending review, Code C, Code UR, Code D or Superseded must not be used on site.",
       "page": "site-drawings",
       "source": "manual"
     },
@@ -1448,11 +1633,14 @@
     {
       "id": "faq-engineering-tools-access",
       "category": "engineering-tools",
-      "question": "Who can use the engineering tools?",
+      "question": "Who can use the Toolbox?",
       "variants": [
         "can i use gis preparation",
         "who can use scan and share",
-        "are engineering tools for everyone"
+        "are engineering tools for everyone",
+        "who can use the toolbox",
+        "what is in the toolbox",
+        "is the toolbox open to everyone"
       ],
       "keywords": [
         "engineering tools",
@@ -1464,7 +1652,7 @@
         "use the gis tools",
         "who can use the toolbox"
       ],
-      "answer": "The Toolbox tools (GIS preparation, Scan & Share and Script reader) are open to every project user. Open a project and find them under Toolbox.",
+      "answer": "Everyone. The Toolbox has GIS preparation, Scan & Share, Script reader, Remote desktop, Peditor, Magical converter, Recover files and Share files. The first four appear once you open a project.",
       "page": "gis-prep",
       "source": "manual"
     },
@@ -2091,7 +2279,7 @@
       "variants": [
         "what is rfi"
       ],
-      "answer": "An RFI (Request for Information) is a formal question raised against a project. An RFI raised from the New RFI form starts as Open straight away (there is no separate draft step). It is then responded to (Answered), optionally sent for review (PMC/client sign-off), and closed, or voided if it is no longer needed. It can be sent back for clarification at various points, and a closed RFI can be reopened."
+      "answer": "An RFI (Request for Information) is a formal question raised against a project. An RFI raised from the New RFI form starts as Open straight away (there is no separate draft step). It is then responded to (Answered), optionally sent for review (PMC/client sign-off), and closed, or voided if it is no longer needed. It can be sent back for clarification at various points before it is closed. Closing is final: a closed RFI can never be reopened or voided."
     },
     {
       "id": "writing-a-clear-rfi-description",
@@ -2550,6 +2738,222 @@
       "question": "Account security best practices",
       "variants": [],
       "answer": "Use a password you don't reuse elsewhere, and report a suspected compromised account to your company admin immediately -- they can deactivate the account and generate a reset link."
+    },
+    {
+      "id": "faq-cant-download-drawing",
+      "category": "site-drawing-hub",
+      "category_label": "Site Drawing Hub",
+      "question": "Why can't I download this drawing?",
+      "variants": [
+        "i cant download a drawing",
+        "download button is missing",
+        "drawing not released yet",
+        "what does the amber stamp mean"
+      ],
+      "answer": "Most likely M4 Engineering has not released it yet. Until then you can view it with an amber PENDING REVIEW stamp but not download it. Superseded revisions can never be downloaded. If you need it on site, ask the Technical Manager to release it.",
+      "keywords": [
+        "download",
+        "amber stamp",
+        "pending review"
+      ],
+      "page": "site-drawings",
+      "source": "manual"
+    },
+    {
+      "id": "faq-who-releases-drawings",
+      "category": "site-drawing-hub",
+      "category_label": "Site Drawing Hub",
+      "question": "Who can release a drawing for construction?",
+      "variants": [
+        "who releases drawings",
+        "who reviews drawings",
+        "who is the engineering reviewer"
+      ],
+      "answer": "The Engineering Manager, Technical Manager, Technical Coordinator, architects, electrical and mechanical engineers, and the super admin. The reviewer recorded is whoever actually did it.",
+      "keywords": [
+        "release",
+        "reviewer"
+      ],
+      "page": "site-drawings",
+      "source": "manual"
+    },
+    {
+      "id": "faq-reopen-rfi",
+      "category": "rfi",
+      "category_label": "RFI",
+      "question": "Can a closed RFI be reopened?",
+      "variants": [
+        "how do i reopen an rfi",
+        "reopen a closed rfi",
+        "undo closing an rfi"
+      ],
+      "answer": "No. Closing an RFI is final. Its details can still be corrected, but if you need more, raise a new RFI.",
+      "keywords": [
+        "reopen rfi",
+        "closed rfi"
+      ],
+      "page": "rfis",
+      "source": "manual"
+    },
+    {
+      "id": "faq-who-approves-leave",
+      "category": "my-workspace",
+      "category_label": "My Workspace",
+      "question": "Who approves my leave request?",
+      "variants": [
+        "who approves leave",
+        "leave approval steps",
+        "where is my leave request"
+      ],
+      "answer": "Your direct manager, then the project's Projects Director if one is set, the Operations Director, HR & Administration and the General Manager. Open the request under My requests to see where it is. Your company can change these steps.",
+      "keywords": [
+        "leave approval"
+      ],
+      "page": "requests",
+      "source": "manual"
+    },
+    {
+      "id": "faq-who-approves-it",
+      "category": "my-workspace",
+      "category_label": "My Workspace",
+      "question": "Who approves an IT request?",
+      "variants": [
+        "it request approval",
+        "who approves my laptop request"
+      ],
+      "answer": "The Engineering Manager, then the Operations Manager. Open the request under My requests to see where it is. Your company can change these steps.",
+      "keywords": [
+        "it approval"
+      ],
+      "page": "requests",
+      "source": "manual"
+    },
+    {
+      "id": "faq-workforce-access",
+      "category": "my-workspace",
+      "category_label": "My Workspace",
+      "question": "Why can I not see Workforce?",
+      "variants": [
+        "why cant i see workforce",
+        "workforce is missing",
+        "workforce is not in my menu"
+      ],
+      "answer": "Workforce is for the company super admin only. To ask for leave, use Requests under My workspace.",
+      "source": "manual"
+    },
+    {
+      "id": "faq-is-m4os-down",
+      "category": "troubleshooting",
+      "category_label": "Troubleshooting",
+      "question": "Is M4OS down?",
+      "variants": [
+        "is m4os down",
+        "is the system down",
+        "m4os is not working",
+        "check system status"
+      ],
+      "answer": "The public status page shows whether each part of M4OS is working now, open incidents and the last 90 days. If your problem is not listed there, use Contact & support.",
+      "keywords": [
+        "down",
+        "outage",
+        "status"
+      ],
+      "page": "status",
+      "source": "manual"
+    },
+    {
+      "id": "faq-who-sees-bim-reality",
+      "category": "reality-capture",
+      "category_label": "Reality Capture & BIM",
+      "question": "Why can I not see BIM + Reality?",
+      "variants": [
+        "bim and reality tab is missing",
+        "who can use bim + reality",
+        "site capture instead of reality capture"
+      ],
+      "answer": "BIM + Reality and the capture library are open to the engineering team and document control. Everyone else on the project sees Site capture, with models, captures and the timeline.",
+      "keywords": [
+        "site capture"
+      ],
+      "page": "captures",
+      "source": "manual"
+    },
+    {
+      "id": "faq-assign-task",
+      "category": "my-workspace",
+      "category_label": "My Workspace",
+      "question": "How do I give a task to someone?",
+      "variants": [
+        "assign a task to someone",
+        "delegate a task",
+        "give a task to my engineer",
+        "give a task to someone",
+        "give a task to a colleague"
+      ],
+      "answer": "On My tasks select New task, pick the project and choose who it is for. They answer with In progress, Blocked or Done, and you follow it under Delegated.",
+      "keywords": [
+        "delegate",
+        "assign task"
+      ],
+      "page": "my-tasks",
+      "source": "manual"
+    },
+    {
+      "id": "faq-peditor-limits",
+      "category": "engineering-tools",
+      "category_label": "Engineering Tools (GIS)",
+      "question": "Are my files kept after converting or editing?",
+      "variants": [
+        "are files deleted after converting",
+        "is peditor safe",
+        "does m4os keep my pdf"
+      ],
+      "answer": "No. The Magical converter and Peditor delete your file from the server as soon as each step is done. The converter takes files up to 20 MB and Peditor up to 25 MB.",
+      "keywords": [
+        "privacy",
+        "file size"
+      ],
+      "page": "peditor",
+      "source": "manual"
+    },
+    {
+      "id": "faq-api",
+      "category": "user-management",
+      "category_label": "User Management & Security",
+      "question": "Does M4OS have an API?",
+      "variants": [
+        "m4os api",
+        "how do i get an api key",
+        "connect another system to m4os",
+        "m4os webhooks"
+      ],
+      "answer": "Yes, a read-only Public API with webhooks and MCP. A super admin creates a key in Company settings and chooses the projects it can read. The developer docs explain how to use it.",
+      "keywords": [
+        "api",
+        "api key",
+        "webhook",
+        "mcp"
+      ],
+      "page": "developers",
+      "source": "manual"
+    },
+    {
+      "id": "faq-app-stores",
+      "category": "getting-started",
+      "category_label": "Getting Started",
+      "question": "Is M4OS on Google Play or the App Store?",
+      "variants": [
+        "is m4os on google play",
+        "is m4os on the app store",
+        "ios app"
+      ],
+      "answer": "No. Use \"Install M4OS app\" on the Projects page: it offers an Android app from m4os.com, and on iPhone and computers it installs from the browser.",
+      "keywords": [
+        "google play",
+        "app store"
+      ],
+      "page": "projects",
+      "source": "manual"
     }
   ],
   "flows": [
@@ -2629,7 +3033,7 @@
       "what_it_does": "M4OS is where your company runs its construction and engineering projects: reality captures, floor plans, issues, snagging, RFIs, submittals, transmittals, QA inspections, documents, progress reports, and risk tracking all live in one place, organized by project.",
       "who_can_use": "Every signed-in user.",
       "steps": [
-        "Use the left sidebar to move between company-wide areas (Projects, Messages, Workforce, My workspace, and at the bottom Help & training and Settings, which holds AI provider and Email integration) and, once you open a project, that project's own modules, grouped as Overview, Project, Reporting & insights, Reality capture, Toolbox, AI assistant and My workspace.",
+        "Use the left sidebar to move between company-wide areas (Projects, Inbox, Library, My workspace and Toolbox, with Help & training and Settings at the bottom) and, once you open a project, that project's own modules: Overview, Projects Documents Hub, Issues, Quality, Reality Capture, Reports, Library, Team & messages, My workspace, Toolbox and AI assistant.",
         "Browse this Help Centre by category on the left, or use the search box at the top to jump straight to an article.",
         "If you are new, read \"Logging In\", \"Understanding Your Account\", and \"Navigating the Platform\" next."
       ]
@@ -2803,7 +3207,7 @@
         "how do i navigate the platform"
       ],
       "summary": "How the left sidebar and top header work, on desktop and mobile.",
-      "what_it_does": "The left sidebar is the main way to move around: company-wide sections when you're not inside a project, and that project's own modules once you are. Inside a project the sidebar is: Overview; Drawings (site drawings); Issues (with Issues and Floor plans as tabs); Quality (Snagging, QA/QC, RFIs); Site capture (Models, Captures and Timeline as tabs); Reports (Progress, Analytics and Risk as tabs); Library; Team & messages (Inbox, Workforce, Huddle); My workspace (My tasks, Requests, Calendar, Saved items); Toolbox (GIS preparation, Scan & Share, Script reader, Remote desktop, Share files); and AI assistant. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.",
+      "what_it_does": "The left sidebar is the main way to move around: company-wide sections when you're not inside a project, and that project's own modules once you are. Inside a project the sidebar is: Overview; Projects Documents Hub; Issues (with Issues and Floor plans as tabs); Quality (Snagging, QA/QC, RFIs); Reality Capture, shown as Site capture on some accounts (models, captures and timeline as tabs); Reports (Progress, Analytics and Risk as tabs); Library; Team & messages (Inbox, Huddle); My workspace (My tasks, Requests, Calendar, Saved items); Toolbox (GIS preparation, Scan & Share, Script reader, Remote desktop, Peditor, Magical converter, Recover files, Share files); and AI assistant. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.",
       "who_can_use": "Every signed-in user — which modules actually appear in a project depends on your access.",
       "steps": [
         "On desktop, the sidebar is always visible on the left.",
@@ -3056,18 +3460,19 @@
         "what is site drawing hub"
       ],
       "summary": "The project drawing register: find the latest valid drawing, see its status, and open it.",
-      "what_it_does": "The Site Drawing Hub is the project's drawing register. Each drawing has a drawing number, a title, a current revision and a document-control status. The Hub tells you which drawings are safe to build from and which are still under review, rejected or superseded.",
+      "what_it_does": "The Site Drawing Hub is the Site Drawings part of the Projects Documents Hub: the project's drawing register. Each drawing has a drawing number, a title, a current revision, the consultant's status (Code A, B, C, UR or D) and a separate M4 Engineering release status. The construction team may only use drawings that are released for construction. The Hub also has a tab for each other document type: materials, calculations and method statements.",
       "who_can_use": "Every project member can search, filter, open and export the register. Registering, importing and changing status are open to project members; deleting drawings requires the \"manage project records\" permission.",
       "steps": [
-        "Open the project, expand \"Project\" in the left sidebar and select \"Site drawings\". The page is titled \"Site drawing hub\".",
-        "Read the \"Register overview\" tiles: Total drawings, Current authorized, Superseded, Under review, Requiring attention, Newly received (7d) and Revision activity (7d).",
+        "Open the project and select \"Projects Documents Hub\" in the left sidebar. It opens on Site Drawings.",
+        "Read the \"Register overview\" tiles: Total drawings, Consultant approved (Code A or B, released or not), Superseded, Under review, Requiring attention, Newly received (7d) and Revision activity (7d).",
         "Use the search box (\"Search drawing number, title…\") and the filters Discipline, Building / zone, Floor / level, Subcontractor and Workflow status to narrow the table. Select \"Reset filters\" to clear them.",
         "Read each row: Drawing No., Title (with building and level underneath), Discipline, Originator, Subcontractor, Rev., Status, Source, Last verified and Offline.",
         "Select a row to open the drawing. See \"Opening a drawing and checking its revisions\"."
       ],
       "watch_out": [
-        "Building from a drawing whose status is \"Under Review\" or \"Status Unknown\". Only \"Approved\" and \"Approved for Construction\" are valid for site use.",
-        "Looking in \"Floor plans\" for the drawing register. Floor plans is for placing Issue and Snag pins; the controlled register is \"Site drawings\"."
+        "Building from a drawing because the consultant gave it Code A or Code B. It must also show \"Released for Construction\" by M4 Engineering.",
+        "Looking in \"Floor plans\" for the drawing register. Floor plans is for placing Issue and Snag pins; the controlled register is the \"Projects Documents Hub\".",
+        "Assuming a \"Final\" or \"As-Built\" document is the current construction drawing. Those classifications are never shown as \"Valid for site use\" even when approved."
       ]
     },
     {
@@ -3092,7 +3497,7 @@
       "summary": "Upload one PDF drawing, check the auto-filled details and add it to the register.",
       "what_it_does": "Registering adds one drawing and its first revision to the register. After you upload the PDF, the system tries to read the drawing number, title, revision, date and discipline from the title block and fills the form for you.",
       "steps": [
-        "Go to Project > Site drawings and select \"Register a drawing\" (top right).",
+        "Open the Projects Documents Hub, open the \"More\" menu at the top right and select \"Register a drawing\".",
         "Drag a PDF into the drop area, or select it to browse. The file uploads straight away.",
         "Wait for the message \"Fields auto-filled from the drawing. Check them before registering.\" If auto-fill fails you will see \"Auto-fill failed, but the file uploaded fine. Fill in the fields below manually.\"",
         "Check Drawing number, Revision and Title. These three are required. If the number is already used in this project, the form tells you and blocks registration, because drawing numbers must be unique.",
@@ -3102,7 +3507,8 @@
       ],
       "watch_out": [
         "Trusting auto-fill without checking it. Always compare the number, title and revision with the title block.",
-        "Uploading a file that is not a PDF. Other file types are rejected in this dialog."
+        "Uploading a file that is not a PDF. Other file types are rejected in this dialog.",
+        "Marking a drawing \"Approved for Construction\" at registration when it has not been approved by the responsible party."
       ],
       "after": "The drawing appears in the register with its first revision. The register overview tiles update."
     },
@@ -3132,7 +3538,7 @@
       "summary": "Upload a whole package from Aconex, Procore or another source and let the system match every drawing.",
       "what_it_does": "Import package uploads a ZIP or RAR archive (hundreds of drawings) or a single PDF. Each drawing is matched against the register: new drawings, new revisions, duplicates and conflicts are identified automatically. Nothing is auto-approved: every imported revision starts unreviewed.",
       "steps": [
-        "Go to Project > Site drawings and select \"Import package\".",
+        "Open the Projects Documents Hub on Site Drawings and select \"Import package\".",
         "Drop the file into the dialog \"Import drawing package\", or select it to browse.",
         "Choose the \"Source system\". When you re-import a later package of the same drawings, pick the same source, otherwise the drawings are added as new drawings instead of new revisions.",
         "Select \"Start import\". A progress bar shows the upload.",
@@ -3141,7 +3547,8 @@
       ],
       "watch_out": [
         "Choosing a different source system on a re-import, which creates duplicates instead of new revisions.",
-        "Assuming imported drawings are approved. Every imported revision starts unreviewed and must have its status set."
+        "Assuming imported drawings are approved. Every imported revision starts unreviewed and must have its status set.",
+        "Closing the browser during the upload. The error message says \"Nothing was imported\", so start the import again."
       ],
       "after": "Processing runs in the background. The \"Import activity\" button shows the number of items waiting for review."
     },
@@ -3201,18 +3608,16 @@
         "how do i draw statuses, gfc and superseded revisions"
       ],
       "summary": "What each status means, which drawings are valid for site use, and what \"Superseded\", \"Current revision\" and \"Valid for site use\" mean.",
-      "what_it_does": "Every revision carries one document-control status. The system decides \"safe to build from\" in one place, so every screen agrees.",
+      "what_it_does": "Every Site Drawing revision carries two statuses that are never merged: the consultant's status, shown as a code, and the M4 Engineering release status. Only a current revision that M4 Engineering has released is cleared for construction. A consultant's Code A or Code B does not release a drawing by itself.",
       "steps": [
-        "Under Review: received but not yet approved. Not valid for site use. A warning triangle is shown.",
-        "Approved: valid for site use.",
-        "Approved for Construction: valid for site use (the Good-For-Construction status).",
-        "Rejected: not valid. The drawing needs a new revision.",
-        "Superseded: a later revision has replaced it. You can still view it, but it can no longer be downloaded.",
-        "Withdrawn: removed from use.",
-        "Status Unknown: the source status could not be mapped. Not valid until someone sets a status. A warning triangle is shown."
+        "Check the M4 Engineering status first. \"Released for Construction\" is cleared for construction, and the PDF carries the green M4 ENGINEERING RELEASED stamp.",
+        "Any other M4 Engineering status (Pending Engineering Review, Under Engineering Review, Under Rectification, Pending Final Verification, On Hold, Review Required) means not released. The construction team can view the drawing with an amber PENDING REVIEW stamp but cannot download it.",
+        "Code A: approved by the consultant. Code B: approved by the consultant with comments. Both still need the M4 Engineering release.",
+        "Code C: revise and resubmit. Code UR: under review. Code D: rejected. None of these can be released.",
+        "Superseded: a later revision has replaced it. You can still view it, but it can no longer be downloaded."
       ],
       "watch_out": [
-        "Treating \"Approved\" as current when a later revision exists. Check the \"Current revision\" and \"Valid for site use\" badges in the Revision history tab.",
+        "Working from the wrong revision. Check that it shows both \"Current revision\" and \"Valid for site use\" in the Revision history tab. A site drawing shows \"Valid for site use\" only once M4 Engineering has released it.",
         "Confusing document classification with status. \"Final\" and \"As-Built\" documents can be approved but are never shown as \"Current construction\"."
       ]
     },
@@ -3325,11 +3730,10 @@
         "drive id",
         "site id",
         "sync",
-        "library",
         "integration",
         "entra"
       ],
-      "page": "email-settings",
+      "page": "sharepoint",
       "help_article": "connecting-sharepoint-to-the-site-drawing-hub",
       "source": "help-centre",
       "title": "Connecting SharePoint to the Site Drawing Hub",
@@ -3349,7 +3753,8 @@
       ],
       "watch_out": [
         "Expecting the tenant ID alone to be enough. Until the Microsoft tenant admin has granted the app access to the SharePoint site, saving the mapping or syncing will fail with an error shown under the form.",
-        "Expecting a SharePoint file to overwrite a drawing that is already registered. Those are reported as needing review instead."
+        "Expecting a SharePoint file to overwrite a drawing that is already registered. Those are reported as needing review instead.",
+        "Using SharePoint for ordinary documents. It feeds the Site Drawing Hub only; the Documents module has no SharePoint sync."
       ],
       "after": "The connection card shows the tenant, an OK or Sync issue badge, and the last successful and last attempted sync times. \"Unmap\" removes a project mapping. \"Disconnect\" stops the integration but keeps the mappings."
     },
@@ -3374,7 +3779,7 @@
       "summary": "Add an IFC model to the project and wait for it to be processed.",
       "what_it_does": "Uploading an IFC file creates a BIM model in the project. A background service converts it for viewing; when finished the model shows \"Ready\" and the number of elements.",
       "steps": [
-        "Open the project, expand \"Reality capture\" and select \"BIM models\".",
+        "Open the project and select \"Reality Capture\" (shown as \"Site capture\" on some accounts), then the BIM Models tab.",
         "Select \"Upload IFC model\".",
         "Drop the .ifc file in the dialog (or select it to browse). The file is listed as \"queued\".",
         "Select \"Upload\".",
@@ -3442,8 +3847,8 @@
       "summary": "Upload a floor plan, pin camera locations and attach photos, video or 360° images.",
       "what_it_does": "The Captures page is the plan-and-pin tool. You upload a floor plan PDF, open it, choose \"Assign camera location\" to drop a camera point, and then attach photos, video or 360° images to that pin.",
       "steps": [
-        "Open the project, expand \"Reality capture\" and select \"BuildLens captures\".",
-        "Select \"Upload\" and add the floor plan PDF.",
+        "Open the project and select \"Reality Capture\" (shown as \"Site capture\" on some accounts), then the Captures tab. If you see \"Library\" and \"Camera map\", choose \"Camera map\".",
+        "Select \"Upload plan\" and add the floor plan PDF.",
         "Open the plan and select \"Assign camera location\" to place a camera point.",
         "Open the pin and attach photos, video or 360° images."
       ]
@@ -3466,7 +3871,7 @@
       "summary": "Play back the captures of one camera location from oldest to newest.",
       "what_it_does": "The BuildLens timeline groups captures by camera location so you can see how a location evolves. A location appears only after a 360° photo, photo or video has been uploaded to it.",
       "steps": [
-        "Open the project, expand \"Reality capture\" and select \"BuildLens timeline\".",
+        "Open the project and select \"Reality Capture\" (shown as \"Site capture\" on some accounts), then the Timeline tab.",
         "Select \"+ Pin a camera location\" if the location does not exist yet, or open a location that already has captures.",
         "Upload a 360° photo, photo or video to a location to build its timeline."
       ]
@@ -3497,7 +3902,7 @@
       "what_it_does": "QA/QC holds four record types: NCR (Non-Conformance Report), SOR (Site Observation Report), WIR (Work Inspection Request) and MIR (Material Inspection Request). Each is a restricted-issuer quality record that is tracked from raising to close-out.",
       "who_can_use": "NCR and SOR are raised by the QA/QC team and answered by the construction team (and subcontractors). WIR and MIR are raised by the construction team and answered by the QA/QC team and supervision inspectors. QA/QC confirms every record type. Company admins and super admins can always act.",
       "steps": [
-        "Open the project, expand \"Project\" and select \"QA/QC\". The landing page shows one card per record type with open, total and closed counts.",
+        "Open the project, expand \"Quality\" and select \"QA/QC\". The landing page shows one card per record type with open, total and closed counts.",
         "Select a card to open that record type's list. Filter by Status, Priority (Any priority) and Discipline.",
         "Statuses are Open, Pending confirmation, Closed and Reopened."
       ],
@@ -3630,12 +4035,14 @@
         "how do i use my tasks"
       ],
       "summary": "See work assigned to you, add your own private tasks and set reminders.",
-      "what_it_does": "My tasks lists project records assigned to you or waiting on you, plus your own private tasks and reminders, in four tabs: Assigned to me, Personal, Reminders and Completed.",
+      "what_it_does": "My tasks lists project records assigned to you or waiting on you, plus your own tasks and reminders. A task someone gives you is theirs to change: you open it and send your answer with a status (In progress, Blocked or Done), and they see every answer in its history. The Technical Manager and the Super Admin also get a Project tasks tab with every task on the project.",
       "steps": [
         "Expand \"My workspace\" in the left sidebar and select \"My tasks\".",
         "Read the \"Assigned to me\" tab. Open an item to update it in its own module.",
-        "Select \"New task\" to add a private task, or \"Add reminder\" to add a reminder.",
-        "Use the Personal, Reminders and Completed tabs to see the rest."
+        "Select \"New task\" to add a task (pick a project and a person to give it to someone), or \"Add reminder\" to add a reminder.",
+        "To answer a task someone gave you, open it, choose In progress, Blocked or Done, write your answer and select \"Send answer\".",
+        "Under Delegated, open a task you gave someone to read their answers, reply, or send it back.",
+        "Technical Manager and Super Admin: open \"Project tasks\" to see every task on the project and its answers."
       ]
     },
     {
@@ -3657,10 +4064,10 @@
         "how do i use my calendar and my saved items"
       ],
       "summary": "Your deadlines and reminders in one calendar, and a list of records you have saved.",
-      "what_it_does": "My calendar shows your deadlines, inspections and reminders. Inside a project the calendar is under \"Reporting & insights\" and adds that project's deadlines. If you connect a calendar it can also show your meetings. \"My saved items\" lists records you saved.",
+      "what_it_does": "My calendar shows your deadlines, inspections and reminders. Inside a project it adds that project's deadlines. If you connect a calendar it can also show your meetings. \"Saved items\" lists records you saved.",
       "steps": [
-        "Expand \"My workspace\" and select \"My calendar\" (inside a project, open \"Reporting & insights\" and select \"Calendar\").",
-        "Select \"My saved items\" to see what you saved."
+        "Expand \"My workspace\" in the left sidebar and select \"Calendar\". Open it from inside a project to include that project's deadlines.",
+        "Select \"Saved items\" to see what you saved."
       ]
     },
     {
@@ -3678,28 +4085,29 @@
         "vacation",
         "calendar"
       ],
-      "page": "my-tasks",
+      "page": "workforce",
       "help_article": "using-workforce-activity-and-schedule",
       "source": "help-centre",
-      "title": "Using Workforce: your activity, schedule and time off",
+      "title": "Using Workforce: activity, screenshots and schedules",
       "variants": [
-        "how do i use workforce: your activity, schedule and time off"
+        "how do i see workforce activity",
+        "how do i enroll a pc in workforce"
       ],
-      "summary": "See your own tracked activity, set preferred working hours and request time off.",
-      "what_it_does": "Workforce has three tabs: My activity, My schedule and Team admin (admins only). My activity shows your own tracked time for the last 7 days. It stays empty until a device is enrolled and reporting. My schedule is where you set preferred working days with start and end times, see your upcoming shifts and request time off.",
-      "who_can_use": "Every user sees My activity and My schedule. The page states that it shows only your own activity.",
+      "summary": "For the super admin: see tracked activity and screenshots for each person, and enroll the PCs that record them.",
+      "what_it_does": "Workforce shows tracked time, apps used and screenshots for each person over the last 7 days. The data comes only from the M4OS Workforce Agent installed on each employee's Windows PC; using the M4OS website records nothing. Capture PCs is where you create an enrollment code for an employee and see which PCs are reporting.",
+      "who_can_use": "The company super admin only. Nobody else can open Workforce or reach its data.",
       "steps": [
         "Select \"Workforce\" in the left sidebar.",
-        "On \"My activity\", read the line at the top for your monitoring level and whether screenshots are used, then the \"Last 7 days\" section.",
-        "Open \"My schedule\". For each day, tick whether it is a preferred day and enter a Start and End time.",
-        "To ask for leave, go to \"Request time off\", choose the Type, enter the Start and End dates and an optional Reason, then select \"Request\".",
-        "Your submitted requests appear under \"My absence requests\". An admin approves or declines them."
+        "Open \"Capture PCs\", choose the employee and select \"Create enrollment code\".",
+        "On that employee's Windows PC, signed in as them, download the installer, run it and enter the code. The PC then shows as Reporting.",
+        "To record screenshots, turn on \"Enable periodic screenshot capture\" under \"Monitoring & people\" and choose how often.",
+        "On \"Activity\", choose a person to see their last 7 days and their screenshots."
       ],
       "watch_out": [
-        "Expecting activity to appear without a device. The data comes from an enrolled device agent, not from using the web app.",
-        "Looking for screenshots. They only appear when your company has enabled them, otherwise the page says \"Screenshots are not enabled for this company.\""
+        "Expecting activity to appear without an enrolled PC. The data comes only from the Workforce Agent on each PC, not from using the website.",
+        "Looking for screenshots before turning them on. They only appear once screenshot capture is enabled; otherwise the page says \"Screenshots are not enabled for this company.\""
       ],
-      "after": "The request is listed with its status until an admin decides."
+      "after": "Activity appears within a few minutes of the PC reporting. Screenshots follow at the interval you chose."
     },
     {
       "id": "workforce-admin-settings",
@@ -3717,15 +4125,15 @@
         "shift schedule",
         "absence requests"
       ],
-      "page": "my-tasks",
+      "page": "workforce",
       "help_article": "workforce-admin-settings",
       "source": "help-centre",
       "title": "Workforce admin settings: monitoring, reporting lines and absences",
       "variants": [],
-      "summary": "What the Team admin tab controls, and the privacy settings to review before changing anything.",
-      "what_it_does": "The Team admin tab holds company-wide settings: Privacy & monitoring settings, Reporting lines, Application productivity, a Company report, a Shift schedule and Absence requests. Reporting lines set who each manager sees in their team view. Application productivity classifies each reported application as productive, neutral or unproductive.",
+      "summary": "What the Workforce admin tabs control, and the privacy settings to review before changing anything.",
+      "what_it_does": "The admin tabs hold company-wide settings: Privacy & monitoring settings, Reporting lines, Application productivity, a Company report, a Shift schedule and Absence requests. Reporting lines set who each manager sees in their team view. Application productivity classifies each reported application as productive, neutral or unproductive.",
       "steps": [
-        "Select \"Workforce\", then \"Team admin\".",
+        "Select \"Workforce\", then \"Monitoring & people\".",
         "Under \"Privacy & monitoring settings\", review the Monitoring level and Retention (days) before changing anything. Screenshot capture and window title capture are two separate switches and both are off by default.",
         "Under \"Reporting lines\", choose a Manager for each user. A manager then sees direct reports and the people who report to them.",
         "Under \"Absence requests\", approve or decline each request."
@@ -3991,18 +4399,18 @@
       "variants": [
         "how do i review and closing an issue"
       ],
-      "summary": "Closing an issue requires evidence and a sufficiently senior role (or a specific project permission).",
-      "what_it_does": "Permanently closes an issue.",
+      "summary": "An issue closes when the person who raised it accepts the corrective action. Engineering roles can also close one administratively with evidence.",
+      "what_it_does": "Closes an issue in two steps: the assignee submits the corrective action, then the person who raised it accepts it (Resolved) or reopens it with a reason. Closing is final.",
       "steps": [
-        "Open the issue and attach evidence using \"Attach a capture\" (the Evidence section shows \"No evidence attached yet. Required before this issue can be closed.\" until you do).",
-        "Work the issue forward with the main button beside the status strip (\"Move to Assigned\", \"Move to In progress\" and so on) until it is Resolved.",
-        "Open the \"Status\" menu and choose \"Closed\". Until evidence is attached the item reads \"Closed (needs evidence)\" and cannot be selected; for someone who is not a manager it reads \"Closed (needs a manager)\".",
-        "Use \"Reopen\" in the same menu if a closed or resolved issue needs more work."
+        "The person the issue is assigned to opens it, describes what was done under \"Corrective action\" and selects \"Submit for verification\".",
+        "The person who raised the issue opens it, checks the work and marks it Resolved. If the work is not right, they select \"Reopen\", write the reason and send it back.",
+        "If site conditions need it closed administratively, an engineering role or a \"manage_issues\" holder can open \"Secondary action: operational closure\" and select \"Close issue\". This needs at least one evidence photo on the issue."
       ],
       "watch_out": [
-        "Looking for a \"Close\" button on the main button. Closing is an item in the Status menu, and it stays greyed out until evidence is attached and a manager is signed in."
+        "Expecting to reopen a resolved or closed issue. Only an issue still waiting for verification can be sent back.",
+        "Looking for \"Close issue\" to work without evidence. It stays disabled until an evidence photo is attached."
       ],
-      "after": "The issue's status becomes closed; it can be reopened later if needed."
+      "after": "The issue is closed for good. It cannot be reopened or reassigned; raise a new issue if the problem comes back."
     },
     {
       "id": "creating-a-snag",
@@ -4183,7 +4591,7 @@
         "what is rfi closure"
       ],
       "summary": "How an RFI gets closed, with or without a review step.",
-      "what_it_does": "An RFI can be closed directly (requires \"manage_rfis\") once responded, or routed through a review step first: sent to a stakeholder (e.g. PMC or client) for sign-off, who then approves it (which closes it) or rejects it (which sends it back for clarification).",
+      "what_it_does": "An RFI can be closed directly (requires \"manage_rfis\") once responded, or routed through a review step first: sent to a stakeholder (e.g. PMC or client) for sign-off, who then approves it (which closes it) or rejects it (which sends it back for clarification). These are the only two ways to close an RFI: editing an RFI never changes its status. Closing is final: a closed RFI can never be reopened, so make sure the answer is complete before you close it.",
       "steps": [
         "To close directly: open the RFI, choose which party is closing it in the \"Closing as…\" selector (required), then select \"Close RFI\".",
         "To route it for sign-off: select \"Submit for review\" once it is answered. The reviewer chooses \"Closing as…\" and selects \"Approve & close\", or selects \"Reject\", gives a reason and selects \"Send back\"."
@@ -4206,11 +4614,11 @@
       "title": "The two RFI registers: Main contractor and Subcontractor",
       "variants": [],
       "summary": "RFIs are split into a Main contractor register and a Subcontractor register, each with its own list and New RFI button.",
-      "what_it_does": "The RFIs page opens on a landing screen with two cards: \"Main contractor's RFIs\" (your own RFIs) and \"Subcontractor's RFIs\" (RFIs raised by subcontractors with platform access). Each card shows total and overdue counts and opens its own register, with the same filters and the same New RFI form. An RFI raised in the Subcontractor register is tagged as coming from the subcontractor.",
+      "what_it_does": "The RFIs page opens straight on a register, with two tabs at the top: \"Main register\" (your own RFIs) and \"Subcontractor register\" (RFIs raised by subcontractors with platform access). Each has the same filters, totals and New RFI form. An RFI raised in the Subcontractor register is tagged as coming from the subcontractor.",
       "who_can_use": "A subcontractor project member can raise and track RFIs in the Subcontractor register and can only read the Main contractor register. Main contractor staff can respond in the Subcontractor register and can also raise an RFI there on a subcontractor's behalf. A subcontractor cannot close or review their own RFI.",
       "steps": [
-        "Open the project, then \"RFIs\".",
-        "Select the card for the register you need.",
+        "Open the project, expand \"Quality\" and select \"RFIs\".",
+        "Select the tab for the register you need.",
         "Use the filters (status, discipline, cost impact, time impact, assignee) to narrow the list, then open an RFI to see its detail page.",
         "Select \"New RFI\" to raise one in that register."
       ],
@@ -4251,7 +4659,8 @@
       ],
       "watch_out": [
         "Waiting for the platform to email the recipient. It never does; you must send the link yourself.",
-        "Sending a Review link before the RFI has been answered. A reviewer decides on an existing response."
+        "Sending a Review link before the RFI has been answered. A reviewer decides on an existing response.",
+        "Leaving an old link active. Revoke it once the recipient has finished."
       ],
       "after": "The recipient's response, decision or comments are recorded on the RFI, and the RFI's audit trail records the activity."
     },
@@ -4628,6 +5037,742 @@
       "steps": [
         "Open the company's user list and select a role for the user."
       ]
+    },
+    {
+      "id": "flow-upload-rfi",
+      "category": "rfi",
+      "category_label": "RFI",
+      "title": "Uploading an RFI from Aconex, Procore or email",
+      "variants": [
+        "how do i upload an rfi",
+        "add an rfi from aconex",
+        "how to upload an rfi from aconex",
+        "log an rfi raised in another system"
+      ],
+      "summary": "Record an RFI that was raised elsewhere; M4OS fills the form from the file.",
+      "steps": [
+        "Open the RFIs page, choose the register and select \"Upload RFI\".",
+        "Add the RFI file (PDF, Word or picture) and, if it was answered, the reply file. M4OS reads them and fills the empty fields.",
+        "Check every field, especially the reference number, subject, question and discipline.",
+        "Choose how it was received and its status: still awaiting a response, answered or closed.",
+        "Save it. It joins the same register as your other RFIs."
+      ],
+      "watch_out": [
+        "Saving without checking. Scanned or handwritten files can be misread."
+      ],
+      "keywords": [
+        "upload rfi",
+        "import rfi",
+        "aconex rfi",
+        "qrfi"
+      ],
+      "page": "rfis",
+      "source": "manual"
+    },
+    {
+      "id": "flow-correct-rfi",
+      "category": "rfi",
+      "category_label": "RFI",
+      "title": "Correcting the details of an RFI",
+      "variants": [
+        "how do i correct an rfi",
+        "change the rfi number",
+        "fix a wrong rfi title",
+        "edit a closed rfi"
+      ],
+      "summary": "Fix the number, title, discipline, question or response after the RFI is saved.",
+      "who_can_use": "The engineering team, document control, the Project Lead, the super admin and anyone with the \"manage_rfis\" permission.",
+      "steps": [
+        "Open the RFI and select \"Correct details\".",
+        "Change the number, title, discipline, question or response.",
+        "Select \"Save corrections\"."
+      ],
+      "watch_out": [
+        "Expecting this to change the status. A closed RFI stays closed, but its details can still be corrected."
+      ],
+      "after": "The old and new values are kept in the audit trail.",
+      "keywords": [
+        "correct details",
+        "edit rfi"
+      ],
+      "page": "rfis",
+      "source": "manual"
+    },
+    {
+      "id": "flow-notice-letter",
+      "category": "rfi",
+      "category_label": "RFI",
+      "title": "Writing a notice letter for cost or time impact",
+      "variants": [
+        "how do i write a notice letter",
+        "create a notice letter",
+        "one letter for several rfis",
+        "cost impact letter"
+      ],
+      "summary": "Create a notice letter for one RFI, or one letter that covers several.",
+      "who_can_use": "The engineering team, document control, the Project Lead and the super admin.",
+      "steps": [
+        "Open the RFI, set Cost impact or Time impact to Yes and save.",
+        "In the \"Notice letter\" section select \"Write letter\". For several RFIs, tick them in the register and select \"Create notice letter\" instead.",
+        "Choose the recipient and their title, then check and edit the letter text.",
+        "Select \"Save draft\".",
+        "Select \"Share\" to share it, or \"Download PDF\"."
+      ],
+      "watch_out": [
+        "Ticking an RFI that already has a letter or has no cost or time impact. It is left out of the combined letter."
+      ],
+      "keywords": [
+        "notice letter",
+        "cost impact",
+        "time impact",
+        "delay notice"
+      ],
+      "page": "rfis",
+      "source": "manual"
+    },
+    {
+      "id": "flow-rfi-consumed",
+      "category": "rfi",
+      "category_label": "RFI",
+      "title": "Recording the actual time and cost of an RFI",
+      "variants": [
+        "how do i record the cost of an rfi",
+        "man hours spent on an rfi",
+        "days of delay on an rfi"
+      ],
+      "summary": "Keep the time, delay and cost consumed so far on the RFI.",
+      "steps": [
+        "Open the RFI and find \"Consumed to date (actual)\" in RFI information.",
+        "Enter the man-hours spent, days of delay and cost incurred, with a breakdown if you have one.",
+        "Select \"Save\"."
+      ],
+      "keywords": [
+        "consumed to date",
+        "man-hours",
+        "cost incurred",
+        "days of delay"
+      ],
+      "page": "rfis",
+      "source": "manual"
+    },
+    {
+      "id": "flow-submit-engineering-review",
+      "category": "site-drawing-hub",
+      "category_label": "Site Drawing Hub",
+      "title": "Submitting a drawing for engineering review",
+      "variants": [
+        "how do i submit a drawing for engineering review",
+        "submit with consultant comments",
+        "add consultant comments to a drawing"
+      ],
+      "summary": "Record the consultant's code and comments so M4 Engineering can review the drawing.",
+      "steps": [
+        "Open the Projects Documents Hub on Site Drawings and open the drawing. For several, tick them and choose \"Submit with consultant comments\".",
+        "Select \"Add consultant comments\".",
+        "Choose the consultant status, Code A or Code B, and type each comment exactly as written, with its page and location.",
+        "Choose whether each comment applies to one drawing or the whole package.",
+        "Select \"Submit for engineering review\"."
+      ],
+      "watch_out": [
+        "Submitting a drawing that is not Code A or B. It cannot be released."
+      ],
+      "after": "The review starts with a 24-hour target. Reminders and escalations go out if nobody acts; a project can change these times.",
+      "keywords": [
+        "engineering review",
+        "edar",
+        "consultant comments",
+        "submit for review"
+      ],
+      "page": "site-drawings",
+      "source": "manual"
+    },
+    {
+      "id": "flow-release-drawing",
+      "category": "site-drawing-hub",
+      "category_label": "Site Drawing Hub",
+      "title": "Reviewing and releasing a drawing for construction",
+      "variants": [
+        "how do i release a drawing for construction",
+        "how do i review a drawing",
+        "how do i do an engineering review"
+      ],
+      "summary": "Assign what needs fixing, verify it, then release the drawing to the construction team.",
+      "who_can_use": "The Engineering Manager, Technical Manager, Technical Coordinator, architects, electrical and mechanical engineers, and the super admin.",
+      "steps": [
+        "Open the drawing and select the \"Engineering review\" tab, then \"Start review\".",
+        "If nothing needs changing, select \"Accept and release for construction\".",
+        "If something does, assign each comment to an engineer with instructions and a due date.",
+        "When the engineer submits the action, open \"Verification\" and select \"Verify\", or return it with a reason.",
+        "Once every action is closed, select \"Release for construction\". Use \"Place on hold\" if you are waiting for a clarification."
+      ],
+      "watch_out": [
+        "Verifying your own work. The person who rectified an action cannot verify it.",
+        "A new revision needs its own review and release."
+      ],
+      "after": "The PDF gets the green M4 ENGINEERING RELEASED stamp and the construction team can download it. The reviewer named on it is whoever released it.",
+      "keywords": [
+        "release for construction",
+        "engineering review",
+        "edar",
+        "verify action"
+      ],
+      "page": "site-drawings",
+      "source": "manual"
+    },
+    {
+      "id": "flow-upload-hub-document",
+      "category": "site-drawing-hub",
+      "category_label": "Site Drawing Hub",
+      "title": "Uploading a material, calculation or method statement",
+      "variants": [
+        "how do i upload a method statement",
+        "how do i upload a material submittal",
+        "where do i upload calculations"
+      ],
+      "summary": "Add a document other than a site drawing to the Projects Documents Hub.",
+      "steps": [
+        "Open the Projects Documents Hub and choose the category: Main Contractor Materials, Subcontractor Materials, Main Contractor Calculations, Subcontractor Calculations or Method Statements.",
+        "Choose the discipline tab and select \"Upload document\".",
+        "Add the PDF, Word, Excel or PowerPoint file and check the document number, revision and title.",
+        "Choose the contractor, or add a new one in the same form. A method statement also needs the submission type.",
+        "Register the document."
+      ],
+      "keywords": [
+        "method statement",
+        "material",
+        "calculation",
+        "upload document"
+      ],
+      "page": "site-drawings",
+      "source": "manual"
+    },
+    {
+      "id": "flow-bulk-download-drawings",
+      "category": "site-drawing-hub",
+      "category_label": "Site Drawing Hub",
+      "title": "Downloading several drawings at once",
+      "variants": [
+        "how do i download many drawings",
+        "download drawings as zip",
+        "bulk download drawings"
+      ],
+      "summary": "Get up to 25 stamped PDFs in one ZIP file.",
+      "steps": [
+        "Open the register in the Projects Documents Hub.",
+        "Tick the drawings you need. On a phone, open \"More\" and choose \"Select drawings\" first.",
+        "Select \"Download PDFs (ZIP)\"."
+      ],
+      "watch_out": [
+        "Expecting unreleased drawings in the ZIP. The same download rules apply as for a single drawing."
+      ],
+      "keywords": [
+        "zip",
+        "bulk download"
+      ],
+      "page": "site-drawings",
+      "source": "manual"
+    },
+    {
+      "id": "flow-leave-request",
+      "category": "my-workspace",
+      "category_label": "My Workspace",
+      "title": "Requesting leave",
+      "variants": [
+        "how do i apply for leave",
+        "how do i request annual leave",
+        "request time off",
+        "sick leave request"
+      ],
+      "summary": "Send a leave application for approval.",
+      "steps": [
+        "Open \"My workspace\" and select \"Requests\".",
+        "On \"New request\" choose \"Leave application\".",
+        "Choose the type of leave and the dates. M4OS counts the days, including both the first and last day.",
+        "Add the replacement, contact details and remarks if needed, and the project if it decides who approves.",
+        "Select \"Submit request\"."
+      ],
+      "watch_out": [
+        "Your signature prints on the form only if you uploaded it under Requests, Settings."
+      ],
+      "after": "It goes to your direct manager first. Follow it under \"My requests\", where you can also cancel it while it is pending.",
+      "keywords": [
+        "leave",
+        "annual leave",
+        "sick leave",
+        "time off",
+        "vacation",
+        "holiday request"
+      ],
+      "page": "requests",
+      "source": "manual"
+    },
+    {
+      "id": "flow-it-request",
+      "category": "my-workspace",
+      "category_label": "My Workspace",
+      "title": "Requesting IT equipment or software",
+      "variants": [
+        "how do i request a laptop",
+        "how do i request software",
+        "it service request",
+        "request an email id"
+      ],
+      "summary": "Ask for hardware, software, licences or IT support.",
+      "steps": [
+        "Open \"My workspace\" and select \"Requests\".",
+        "On \"New request\" choose \"IT service request\".",
+        "Check your employee number, email and designation.",
+        "Tick the items you need, or use the \"New joiner\" quick start, and explain the purpose.",
+        "Choose the responsible team, Civil or MEP, and select \"Submit request\"."
+      ],
+      "after": "It goes to the Engineering Manager, then the Operations Manager. Follow it under \"My requests\".",
+      "keywords": [
+        "it request",
+        "laptop",
+        "software",
+        "licence",
+        "sim card",
+        "vpn",
+        "new joiner"
+      ],
+      "page": "requests",
+      "source": "manual"
+    },
+    {
+      "id": "flow-approve-request",
+      "category": "my-workspace",
+      "category_label": "My Workspace",
+      "title": "Approving a leave or IT request",
+      "variants": [
+        "how do i approve a leave request",
+        "how do i approve a request",
+        "reject a request"
+      ],
+      "summary": "Decide on a request that is waiting for you.",
+      "steps": [
+        "Open \"Requests\" and select \"Approvals\". The badge shows how many are waiting.",
+        "Open the request and check the details or \"Form preview\".",
+        "Select \"Approve\", or write a comment and select \"Reject\"."
+      ],
+      "watch_out": [
+        "Your saved signature is placed on the form when you approve. Upload it first under Requests, Settings."
+      ],
+      "keywords": [
+        "approve leave",
+        "approvals",
+        "reject request"
+      ],
+      "page": "requests",
+      "source": "manual"
+    },
+    {
+      "id": "flow-huddle",
+      "category": "getting-started",
+      "category_label": "Getting Started",
+      "title": "Starting a video meeting in Huddle",
+      "variants": [
+        "how do i start a meeting",
+        "how do i schedule a meeting",
+        "how do i use huddle",
+        "start a video call"
+      ],
+      "summary": "Meet the project team by video, now or later.",
+      "steps": [
+        "Open the project, expand \"Team & messages\" and select \"Huddle\".",
+        "Select \"Open project room\" for the standing room, or type a title under \"Start a meeting\".",
+        "Select \"Start now\", or choose a time and select \"Schedule\".",
+        "To add people, open the meeting and use \"Invite colleagues\"."
+      ],
+      "watch_out": [
+        "If the page says video meetings are not switched on, an administrator has to connect the video server first."
+      ],
+      "keywords": [
+        "huddle",
+        "video meeting",
+        "schedule meeting"
+      ],
+      "page": "huddle",
+      "source": "manual"
+    },
+    {
+      "id": "flow-huddle-guest",
+      "category": "getting-started",
+      "category_label": "Getting Started",
+      "title": "Inviting a guest to a meeting",
+      "variants": [
+        "how do i invite a guest to a meeting",
+        "invite a client to a video call",
+        "invite someone without an account to a meeting",
+        "invite a client to the meeting",
+        "create a guest link"
+      ],
+      "summary": "Let someone without an M4OS account join by link.",
+      "who_can_use": "The meeting host.",
+      "steps": [
+        "Open the meeting in Huddle.",
+        "Under \"Invite guests\", type who it is for and choose how long the link works, from 2 hours to 7 days.",
+        "Select \"Create guest link\" and copy it straight away. The full link is shown only once.",
+        "Send the link to your guest."
+      ],
+      "watch_out": [
+        "Leaving old links on. Use \"Turn off\", or end the meeting, to stop them working."
+      ],
+      "keywords": [
+        "guest link",
+        "external meeting"
+      ],
+      "page": "huddle",
+      "source": "manual"
+    },
+    {
+      "id": "flow-install-app",
+      "category": "getting-started",
+      "category_label": "Getting Started",
+      "title": "Installing the M4OS app",
+      "variants": [
+        "how do i install m4os",
+        "how do i install the app",
+        "is there a mobile app",
+        "download the android app",
+        "m4os on my iphone",
+        "is there an m4os app"
+      ],
+      "summary": "Put M4OS on your phone or computer with its own icon.",
+      "steps": [
+        "Open the Projects page and select \"Install M4OS app\".",
+        "Android: download the Android app, open it and allow the install if asked. You can also install from the browser.",
+        "iPhone or iPad: tap Share in the browser, then \"Add to Home Screen\".",
+        "Windows or Mac: accept the browser's install window, or follow the steps shown."
+      ],
+      "watch_out": [
+        "The button is hidden once M4OS is installed, and in browsers that cannot install web apps.",
+        "M4OS is not in the Google Play store. Download it only from m4os.com."
+      ],
+      "keywords": [
+        "install",
+        "app",
+        "android",
+        "iphone",
+        "apk",
+        "home screen",
+        "mobile app"
+      ],
+      "page": "projects",
+      "source": "manual"
+    },
+    {
+      "id": "flow-convert-file",
+      "category": "engineering-tools",
+      "category_label": "Engineering Tools (GIS)",
+      "title": "Converting a file to another format",
+      "variants": [
+        "how do i convert a dwg to pdf",
+        "how do i convert a file",
+        "convert pdf to word"
+      ],
+      "summary": "Turn one file into another format on the M4OS server.",
+      "steps": [
+        "Open \"Toolbox\" and select \"Magical converter\".",
+        "Drop the file in, up to 20 MB.",
+        "Choose the format under \"Convert to\" and select the convert button.",
+        "Download the result."
+      ],
+      "watch_out": [
+        "Large drawings and PDFs can take a few minutes."
+      ],
+      "keywords": [
+        "convert",
+        "dwg to pdf",
+        "pdf to word"
+      ],
+      "page": "converter",
+      "source": "manual"
+    },
+    {
+      "id": "flow-sign-pdf",
+      "category": "engineering-tools",
+      "category_label": "Engineering Tools (GIS)",
+      "title": "Signing or stamping a PDF",
+      "variants": [
+        "how do i sign a pdf",
+        "how do i stamp a pdf",
+        "add my signature to a pdf"
+      ],
+      "summary": "Place your signature or a company stamp on a PDF with Peditor.",
+      "steps": [
+        "Open \"Toolbox\" and select \"Peditor\", then open your PDF, up to 25 MB.",
+        "Choose \"Sign\" to draw or upload your signature, or \"Company stamp\" to upload a stamp picture.",
+        "Tap the page where it should go and place it.",
+        "Select \"Download PDF\". Nothing is saved until you download it."
+      ],
+      "keywords": [
+        "sign pdf",
+        "stamp pdf",
+        "signature"
+      ],
+      "page": "peditor",
+      "source": "manual"
+    },
+    {
+      "id": "flow-edit-pdf",
+      "category": "engineering-tools",
+      "category_label": "Engineering Tools (GIS)",
+      "title": "Editing, joining or compressing a PDF",
+      "variants": [
+        "how do i merge pdfs",
+        "how do i compress a pdf",
+        "how do i edit a pdf",
+        "delete pages from a pdf",
+        "remove the password from a pdf"
+      ],
+      "summary": "Change a PDF without installing anything.",
+      "steps": [
+        "Open \"Toolbox\" and select \"Peditor\", then open your PDF, up to 25 MB.",
+        "Tap the pages you want to change, or none for the whole file.",
+        "Choose the tool: rotate, delete, extract, reorder, join PDFs, compress, crop, password and more. \"Undo\" goes back a step.",
+        "Select \"Download PDF\"."
+      ],
+      "watch_out": [
+        "Closing the tab before downloading. The working copy is lost."
+      ],
+      "keywords": [
+        "merge pdf",
+        "join pdf",
+        "compress pdf",
+        "split pdf",
+        "edit pdf"
+      ],
+      "page": "peditor",
+      "source": "manual"
+    },
+    {
+      "id": "flow-compare-revisions",
+      "category": "engineering-tools",
+      "category_label": "Engineering Tools (GIS)",
+      "title": "Comparing two PDF revisions",
+      "variants": [
+        "how do i compare two revisions",
+        "compare two drawings",
+        "what changed between two pdfs"
+      ],
+      "summary": "See what changed between two PDFs.",
+      "steps": [
+        "Open \"Toolbox\" and select \"Peditor\", then open the first PDF.",
+        "Choose \"Compare revisions\" and pick the other PDF.",
+        "Choose the page to compare and select \"Compare\". Differences are marked in magenta."
+      ],
+      "keywords": [
+        "compare revisions",
+        "compare pdf",
+        "drawing differences"
+      ],
+      "page": "peditor",
+      "source": "manual"
+    },
+    {
+      "id": "flow-recover-files",
+      "category": "engineering-tools",
+      "category_label": "Engineering Tools (GIS)",
+      "title": "Recovering deleted files",
+      "variants": [
+        "how do i recover deleted files",
+        "i deleted a file from my computer",
+        "recover files from a usb"
+      ],
+      "summary": "Use Reclaim, a free third-party app, to look for files deleted from a drive.",
+      "steps": [
+        "Stop using the drive that held the files.",
+        "Open \"Toolbox\", select \"Recover files\" and download Reclaim from GitHub.",
+        "Install it on a different drive and scan the drive that held the files.",
+        "Save what it finds to a different drive."
+      ],
+      "watch_out": [
+        "Recovery is not guaranteed, and is rare on an SSD.",
+        "Reclaim is not made or checked by M4OS. On a company PC, ask IT first.",
+        "It does not restore records deleted inside M4OS."
+      ],
+      "keywords": [
+        "recover",
+        "reclaim",
+        "undelete"
+      ],
+      "page": "reclaim",
+      "source": "manual"
+    },
+    {
+      "id": "flow-remote-desktop",
+      "category": "engineering-tools",
+      "category_label": "Engineering Tools (GIS)",
+      "title": "Opening your PC from a browser",
+      "variants": [
+        "how do i use remote desktop",
+        "access my office pc",
+        "connect to my computer remotely"
+      ],
+      "summary": "Reach your own office or site PC through TailRemote.",
+      "steps": [
+        "Install TailRemote on the PC you want to reach, using the link on the Remote desktop page.",
+        "Open the project, then \"Toolbox\" and \"Remote desktop\".",
+        "Add the name and address TailRemote shows on that PC.",
+        "Select \"Open\" next to the PC."
+      ],
+      "watch_out": [
+        "Saved addresses stay in this browser only.",
+        "TailRemote is a separate app. M4OS cannot reset its access token."
+      ],
+      "keywords": [
+        "remote desktop",
+        "tailremote"
+      ],
+      "page": "remote-desktop",
+      "source": "manual"
+    },
+    {
+      "id": "flow-share-files",
+      "category": "engineering-tools",
+      "category_label": "Engineering Tools (GIS)",
+      "title": "Sharing large files by link",
+      "variants": [
+        "how do i share a file",
+        "how do i send a large file",
+        "share files with someone outside"
+      ],
+      "summary": "Send files by encrypted link, even to people without an account.",
+      "steps": [
+        "Open \"Toolbox\" and select \"Share files\".",
+        "Drop your files in.",
+        "Turn on \"Keep the link working after I close this tab\" if the person will download later.",
+        "Copy the link, or show its QR code."
+      ],
+      "watch_out": [
+        "A kept link lasts 15 days and holds up to 3 GB. Without it, the link works only while your tab stays open.",
+        "Send the whole link, including the part after #."
+      ],
+      "keywords": [
+        "share",
+        "large file",
+        "link",
+        "qr code"
+      ],
+      "page": "share",
+      "source": "manual"
+    },
+    {
+      "id": "flow-compare-model-site",
+      "category": "reality-capture",
+      "category_label": "Reality Capture & BIM",
+      "title": "Comparing the BIM model with the site",
+      "variants": [
+        "how do i compare the model with the site",
+        "bim and site photos side by side",
+        "compare bim with reality",
+        "compare the bim model with site photos"
+      ],
+      "summary": "See the model and the site photo from the same spot.",
+      "who_can_use": "The engineering team and document control.",
+      "steps": [
+        "Open \"Reality Capture\" and select \"BIM + Reality\", or select \"Compare with site\" on a model.",
+        "Choose the model, the camera location and the capture date.",
+        "If the floor plan is not matched to the model yet, select \"Register floor plan\", click the same points on the plan and the model, and save.",
+        "For a 360° photo, turn both panels to the same feature and select \"Align view\". They then move together."
+      ],
+      "watch_out": [
+        "A registration made with only two points is not checked. Test it at a place you did not use."
+      ],
+      "keywords": [
+        "bim + reality",
+        "register floor plan",
+        "align view",
+        "compare with site"
+      ],
+      "page": "reality",
+      "source": "manual"
+    },
+    {
+      "id": "flow-upload-captures",
+      "category": "reality-capture",
+      "category_label": "Reality Capture & BIM",
+      "title": "Uploading site photos and videos",
+      "variants": [
+        "how do i upload site photos",
+        "upload photos from site",
+        "add a video to reality capture"
+      ],
+      "summary": "Add photos, 360° photos or video to the capture library.",
+      "steps": [
+        "Open the Captures page and select \"Upload captures\".",
+        "Choose standard or 360° photo. Videos are recognised by themselves.",
+        "Choose the camera location and phase, so the photos show in building, floor and Timeline views.",
+        "Add the files (JPEG, PNG, WebP, MP4 or MOV) and select \"Upload\"."
+      ],
+      "watch_out": [
+        "Leaving the location unassigned. The photos then do not appear on a Timeline.",
+        "If you do not see \"Upload captures\", open the floor plan, open a camera pin and add the photos there."
+      ],
+      "keywords": [
+        "upload captures",
+        "site photos",
+        "video"
+      ],
+      "page": "captures",
+      "source": "manual"
+    },
+    {
+      "id": "flow-add-library",
+      "category": "drawings-documents",
+      "category_label": "Drawings & Documents",
+      "title": "Adding a standard or manual to the Library",
+      "variants": [
+        "how do i add a book to the library",
+        "upload a standard",
+        "add a file to the library"
+      ],
+      "summary": "Share a reference document with the team.",
+      "steps": [
+        "Open \"Library\" and select \"Add to library\".",
+        "Choose the file and enter a title. Add a category and tags so others can find it.",
+        "Save it. To update it later, open \"Versions and activity\" and add a new version."
+      ],
+      "watch_out": [
+        "The Library is for reference files. Project drawings and submittals belong in the Projects Documents Hub."
+      ],
+      "keywords": [
+        "library",
+        "standards",
+        "eurocode",
+        "manual"
+      ],
+      "page": "library",
+      "source": "manual"
+    },
+    {
+      "id": "flow-connect-mail",
+      "category": "notifications-email",
+      "category_label": "Notifications & Email",
+      "title": "Adding your mailbox to the Mail page",
+      "variants": [
+        "how do i add my email account",
+        "how do i read my email in m4os",
+        "connect my mailbox"
+      ],
+      "summary": "Read and send your own email inside M4OS.",
+      "steps": [
+        "Open \"Inbox\" in the sidebar and switch to email.",
+        "Select \"Add account\" and choose Microsoft 365, Gmail, Outlook.com or Other.",
+        "For Microsoft 365, sign in with Microsoft. For the others, enter your address and an app password from your email provider.",
+        "Select \"Connect account\"."
+      ],
+      "watch_out": [
+        "Using your normal password where the provider asks for an app password."
+      ],
+      "keywords": [
+        "mailbox",
+        "email account",
+        "app password",
+        "imap"
+      ],
+      "page": "mail",
+      "source": "manual"
     }
   ],
   "live_data": [

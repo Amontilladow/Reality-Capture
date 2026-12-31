@@ -59,6 +59,24 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
     expect(r1.queryByText('Valid for site use')).not.toBeInTheDocument();
   });
 
+  it('shows "Valid for site use" on a site drawing only once M4 Engineering has released it', async () => {
+    const row = async (o: Record<string, unknown>, documentCategory = 'SITE_DRAWING') => {
+      cleanup();
+      const current = rev({ id: 'r1', revisionNumber: '01', ...o });
+      api.getSiteDrawing.mockResolvedValue({ id: 'd1', drawingNumber: 'A-101', drawingTitle: 'Plan', documentCategory, currentRevisionId: 'r1', currentRevision: current });
+      api.listSiteDrawingRevisions.mockResolvedValue([current]);
+      await openHistory();
+      return within(await screen.findByTestId('revision-row-01')).queryByText('Valid for site use');
+    };
+    for (const workflowStatus of ['APPROVED', 'APPROVED_WITH_COMMENTS']) {
+      expect(await row({ workflowStatus, m4ReleaseStatus: 'PENDING_REVIEW' })).toBeNull();
+      expect(await row({ workflowStatus })).toBeNull();
+      expect(await row({ workflowStatus, m4ReleaseStatus: 'RELEASED' })).toBeInTheDocument();
+    }
+    // Materials, calculations and method statements have no M4 release step and keep their rule.
+    expect(await row({ workflowStatus: 'APPROVED' }, 'METHOD_STATEMENT')).toBeInTheDocument();
+  });
+
   it('opening a superseded revision shows the SUPERSEDED / NOT FOR CONSTRUCTION warning and the server-watermarked copy', async () => {
     await openHistory();
     await userEvent.click(within(await screen.findByTestId('revision-row-00')).getByRole('button', { name: /view \(watermarked\)/i }));
