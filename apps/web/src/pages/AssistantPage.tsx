@@ -9,6 +9,7 @@ import { RfiFormModal } from '../components/rfis/RfiFormModal';
 import { IssueFormModal } from '../components/issues/IssueFormModal';
 import { SnagItemFormModal } from '../components/snagging/SnagItemFormModal';
 import { Alert } from '../components/ui/Alert';
+import { AnswerText } from '../components/ui/AnswerText';
 import { Button } from '../components/ui/Button';
 import { projectKeys } from '../lib/query-keys';
 
@@ -176,7 +177,7 @@ export default function AssistantPage() {
                 </div>
               ) : (
                 <div className={`max-w-[75%] rounded-md px-4 py-2 text-sm ${m.role === 'user' ? 'bg-signal text-on-signal' : 'panel'}`}>
-                  <p className="whitespace-pre-wrap">{m.content}</p>
+                  {m.role === 'user' ? <p className="whitespace-pre-wrap">{m.content}</p> : <AnswerText text={m.content} />}
                   {m.draft && (
                     <button onClick={() => openDraft(m.draft)} className="btn-secondary mt-2">
                       Review draft {m.draft.type === 'rfi' ? 'RFI' : m.draft.type === 'issue' ? 'issue' : 'snag item'}
@@ -212,7 +213,7 @@ export default function AssistantPage() {
               <div className="flex justify-start" aria-live="polite">
                 {streamingText ? (
                   <div className="max-w-[75%] rounded-md px-4 py-2 text-sm panel">
-                    <p className="whitespace-pre-wrap">{streamingText}</p>
+                    <AnswerText text={streamingText} />
                   </div>
                 ) : (
                   <div className="panel px-4 py-2 text-sm text-ink-500">Thinking…</div>

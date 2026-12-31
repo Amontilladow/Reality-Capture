@@ -557,6 +557,17 @@ describe('AiService.ask with streaming', () => {
     expect(usage.log).toHaveBeenCalledWith(expect.objectContaining({ status: 'allowed', inputTokens: 12, outputTokens: 6 }));
   });
 
+  it('says so when an answer stopped at the length limit, streamed or not', async () => {
+    const { svc, provider } = makeService();
+    provider.streamResponse.mockImplementation(async function* () { yield { type: 'text', text: 'S-1' }; yield { type: 'usage', outputTokens: 4096 }; });
+    provider.generateResponse.mockResolvedValue({ text: 'S-1', outputTokens: 4096 });
+    const deltas: string[] = [];
+    const streamed = await svc.ask(user, 'project-1', { question: 'Summarize open RFIs.' }, { onDelta: (t) => deltas.push(t) });
+    expect(streamed.answer).toMatch(/^S-1\n\nThis answer was too long and was cut short/);
+    expect(deltas.join('')).toBe(streamed.answer);
+    await expect(svc.ask(user, 'project-1', { question: 'Summarize open RFIs.' })).resolves.toMatchObject({ answer: streamed.answer });
+  });
+
   it('still enforces the domain guard before streaming anything', async () => {
     const { svc, provider } = makeService();
     const onDelta = jest.fn();

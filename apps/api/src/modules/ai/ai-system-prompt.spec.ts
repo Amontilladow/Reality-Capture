@@ -26,7 +26,7 @@ describe('AI_SYSTEM_PROMPT empty-result rules', () => {
 
 describe('AI_SYSTEM_PROMPT site-use rule', () => {
   it('needs the M4 Engineering release, not only the consultant code', () => {
-    expect(AI_SYSTEM_PROMPT).toMatch(/only if its context says "releasedForConstruction": true/);
+    expect(AI_SYSTEM_PROMPT).toMatch(/only if it is listed under "releasedForConstruction"/);
     expect(AI_SYSTEM_PROMPT).toMatch(/\(Code A or B\) is NOT enough/);
   });
 });

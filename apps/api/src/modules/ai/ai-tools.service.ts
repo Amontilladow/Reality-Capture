@@ -12,12 +12,17 @@ import { DrawingsService } from '../drawings/drawings.service';
 import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
 import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { QaqcService } from '../qaqc/qaqc.service';
-import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, isEdarReleased, type QaqcRecordType } from '@engineeringos/types';
+import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, isEdarReleased, type QaqcRecordType, type SiteDrawingWithCurrentRevision } from '@engineeringos/types';
 import { SubmittalsService } from '../submittals/submittals.service';
 import { TransmittalsService } from '../transmittals/transmittals.service';
 import { QaInspectionsService } from '../qa-inspections/qa-inspections.service';
 import { summarizeDrawingActivity } from './drawing-activity';
 import { errorMessage } from '../../common/exceptions/error-message';
+
+const REGISTER_PAGE = 200; // the most listDrawings() returns at once
+// Kept in the prompt: every released drawing in practice, and enough of the others to be useful.
+const MAX_RELEASED_LISTED = 200;
+const MAX_OTHERS_LISTED = 50;
 
 export interface ToolResult {
   tool: string;
@@ -265,26 +270,36 @@ export class AiToolsService {
   // The Site Drawing Hub register (what the Drawings page lists): one row per logical drawing number with its
   // current revision and review/workflow status. Separate from the per-level floor-plan listing above, which is a
   // different table; answering "how many drawings" from only one of them gave wrong counts.
+  // The whole register is read, so counts and the released list never stop at one page of it.
   async getSiteDrawings(ctx: AssistantContext): Promise<ToolResult> {
-    const { data, total } = await this.siteDrawings.listDrawings(ctx.companyId, ctx.projectId, { page: 1, perPage: 50 });
+    const all: SiteDrawingWithCurrentRevision[] = [];
+    for (let page = 1; ; page++) {
+      const { data, total } = await this.siteDrawings.listDrawings(ctx.companyId, ctx.projectId, { page, perPage: REGISTER_PAGE });
+      all.push(...data);
+      if (data.length < REGISTER_PAGE || all.length >= total) break;
+    }
     const byStatus: Record<string, number> = {};
-    for (const d of data) byStatus[d.currentWorkflowStatus] = (byStatus[d.currentWorkflowStatus] ?? 0) + 1;
+    for (const d of all) byStatus[d.currentWorkflowStatus] = (byStatus[d.currentWorkflowStatus] ?? 0) + 1;
+    // The consultant's status alone never clears a drawing for site; only the M4 Engineering release does.
+    const isReleased = (d: SiteDrawingWithCurrentRevision) => !!d.currentRevision && isEdarReleased(d.currentRevision);
+    const list = (drawings: SiteDrawingWithCurrentRevision[], max: number) => ({
+      total: drawings.length,
+      ...(drawings.length > max ? { warning: `Only the first ${max} of ${drawings.length} are listed here. Tell the user the list is incomplete and that the Projects Documents Hub has all of them.` } : {}),
+      drawings: drawings.slice(0, max).map((d) => ({
+        drawingNumber: d.drawingNumber, title: d.drawingTitle, discipline: d.discipline, level: d.floorOrLevel,
+        buildingOrZone: d.buildingOrZone, revision: d.currentRevision?.revisionNumber, consultantStatus: d.currentWorkflowStatus,
+        issueDate: d.currentRevision?.issueDate, responsibleSubcontractor: d.responsibleSubcontractor,
+      })),
+    });
     return {
       tool: 'getSiteDrawings', category: 'drawing',
       data: {
         // Site Drawings only: materials, calculations and method statements are counted in getProjectDocumentsHub.
         register: 'Site Drawings',
-        totalDrawings: total,
-        shown: data.length,
-        countsByWorkflowStatus: byStatus,
-        // The consultant's status alone never clears a drawing for site; only the M4 Engineering release does.
-        shownReleasedForConstruction: data.filter((d) => d.currentRevision && isEdarReleased(d.currentRevision)).length,
-        drawings: data.map((d) => ({
-          drawingNumber: d.drawingNumber, title: d.drawingTitle, discipline: d.discipline, level: d.floorOrLevel,
-          buildingOrZone: d.buildingOrZone, revision: d.currentRevision?.revisionNumber, consultantStatus: d.currentWorkflowStatus,
-          releasedForConstruction: !!d.currentRevision && isEdarReleased(d.currentRevision),
-          issueDate: d.currentRevision?.issueDate, responsibleSubcontractor: d.responsibleSubcontractor,
-        })),
+        totalDrawings: all.length,
+        countsByConsultantStatus: byStatus,
+        releasedForConstruction: list(all.filter(isReleased), MAX_RELEASED_LISTED),
+        notReleasedForConstruction: list(all.filter((d) => !isReleased(d)), MAX_OTHERS_LISTED),
       },
     };
   }
