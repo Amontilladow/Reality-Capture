@@ -5,10 +5,10 @@ import { SiteDrawingsController } from './site-drawings.controller';
 
 const user = (companyRole: CompanyRole) => ({ id: 'u1', companyId: 'c1', companyRole }) as AuthenticatedUser;
 
-function make(hasGrant: boolean, viaCategory = false) {
+function make(hasGrant: boolean, viaCategory = false, siteRestricted = false) {
   const svc = { bulkDownloadCurrent: jest.fn().mockResolvedValue({ buffer: Buffer.from('zip'), filename: 'drawings_x.zip', included: 1, skipped: 0 }), updateDrawing: jest.fn().mockResolvedValue({ id: 'd1' }), delete: jest.fn().mockResolvedValue(undefined), bulkDelete: jest.fn().mockResolvedValue({ deleted: 2, failed: 0 }) };
   const projectAuth = { hasProjectPermission: jest.fn().mockResolvedValue(hasGrant) };
-  const ctrl = new SiteDrawingsController(svc as never, {} as never, projectAuth as never, { canPerformAction: jest.fn().mockResolvedValue(viaCategory) } as never, {} as never, svc as never, {} as never, {} as never, {} as never, {} as never);
+  const ctrl = new SiteDrawingsController(svc as never, {} as never, projectAuth as never, { canPerformAction: jest.fn().mockResolvedValue(viaCategory) } as never, {} as never, svc as never, {} as never, {} as never, {} as never, {} as never, { isRestricted: jest.fn().mockResolvedValue(siteRestricted) } as never);
   return { ctrl, svc, projectAuth };
 }
 
@@ -42,6 +42,17 @@ describe('who may delete drawings in the Site Drawing Hub', () => {
     expect(canDeleteDrawingByRole('technical_coordinator')).toBe(true);
     expect(canDeleteDrawingByRole('technical_manager')).toBe(false);
     expect(canDeleteDrawingByRole('construction_manager')).toBe(false);
+  });
+});
+
+describe('who is offered the actions that add documents', () => {
+  it.each([
+    ['their role allows it', false, true, false, true],
+    ['they have a grant on the project', true, false, false, true],
+    ['neither', false, false, false, false],
+    ['a site role, even with a grant', true, true, true, false],
+  ])('%s', async (_who, grant, viaCategory, siteRestricted, canAdd) => {
+    expect((await make(grant, viaCategory, siteRestricted).ctrl.canAdd(user('civil_engineer'), 'p1')).data).toEqual({ canAdd });
   });
 });
 
@@ -108,7 +119,7 @@ describe('who may delete or clear import activity', () => {
   function makeImports(hasGrant: boolean) {
     const imports = { deleteBatch: jest.fn().mockResolvedValue(undefined), listBatches: jest.fn().mockResolvedValue([{ id: 'b1' }, { id: 'b2' }]) };
     const projectAuth = { hasProjectPermission: jest.fn().mockResolvedValue(hasGrant) };
-    const ctrl = new SiteDrawingsController({} as never, {} as never, projectAuth as never, {} as never, imports as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    const ctrl = new SiteDrawingsController({} as never, {} as never, projectAuth as never, {} as never, imports as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     return { ctrl, imports };
   }
 

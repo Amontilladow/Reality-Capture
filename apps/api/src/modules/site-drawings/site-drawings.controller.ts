@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import type { AuthenticatedUser, PaginationQuery, SiteDrawingWorkflowStatus, DocumentCategory, DisciplineTab, ContractorPartyType } from '@engineeringos/types';
 import { canDeleteDrawingByRole, canEditDrawingDetailsByRole, canDownloadDrawingPdfByRole } from '@engineeringos/types';
 import { OrgCategoryPermissionService } from '../../common/authorization/org-category-permission.service';
+import { SiteRoleService } from '../../common/authorization/site-role.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
@@ -57,6 +58,7 @@ export class SiteDrawingsController {
     private readonly orgMappings: SiteDrawingOrgMappingsService,
     private readonly dashboard: SiteDrawingDashboardService,
     private readonly watchers: SiteDrawingWatchersService,
+    private readonly siteRole: SiteRoleService,
   ) {}
 
   // Deleting a drawing: the Technical Coordinator (by company role), OR anyone the existing project rule allows
@@ -159,6 +161,17 @@ export class SiteDrawingsController {
   @ApiOperation({ summary: 'Distinct discipline/building/floor/subcontractor values present in this project\'s register' })
   async getFilterOptions(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('documentCategory') documentCategory?: string) {
     return ok(await this.svc.getFilterOptions(u.companyId, pid, documentCategory));
+  }
+
+  // The same answer as the guards on every @RequireCategoryAction('drawings', 'create') route here, so the web app
+  // offers those actions only to people they will work for. roles.stack.ts holds the two together.
+  @Get('can-add')
+  @ApiOperation({ summary: 'Whether the signed-in user may add drawings, documents and revisions to this project' })
+  async canAdd(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
+    if (await this.siteRole.isRestricted(u, pid)) return ok({ canAdd: false });
+    const canAdd = (await this.orgPerm.canPerformAction(u, pid, 'drawings', 'create'))
+      || (await this.projectAuth.hasProjectPermission(u, pid, 'manage_project_records'));
+    return ok({ canAdd });
   }
 
   @Get('hub-counts')

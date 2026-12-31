@@ -93,6 +93,9 @@ export const checkSiteDrawingNumberExists = (
     params: { drawingNumber, excludeDrawingId, ...(scope?.documentCategory && scope.documentCategory !== 'SITE_DRAWING' ? scope : {}) },
   });
 
+/** Whether the signed-in user may add drawings, documents and revisions to this project. */
+export const getCanAddDocuments = (projectId: string) => apiGet<{ canAdd: boolean }>(`${base(projectId)}/can-add`);
+
 // Projects Documents Hub tab badges: documents per category and discipline tab.
 export const getDocumentHubCounts = (projectId: string) => apiGet<DocumentHubCounts>(`${base(projectId)}/hub-counts`);
 

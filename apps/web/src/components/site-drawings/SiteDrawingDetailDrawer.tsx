@@ -28,6 +28,7 @@ import {
   needsApprovalWarning, isConfirmedCurrent, DOCUMENT_CLASSIFICATION_LABELS, siteDrawingOverlay, supersededWatermarkLine,
 } from './siteDrawingDisplay';
 import { useAuthStore } from '../../store/auth.store';
+import { useCanAddDocuments } from '../../lib/hooks/use-can-add-documents';
 import { FileViewerModal, type FileViewerSource } from '../file-viewer/FileViewerModal';
 import { isPdfName } from '../../lib/document-upload';
 import { canDownloadDrawingPdfByRole, documentDownloadBlockReason, downloadsApprovedOnlyByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf, isEdarGoverned, isEdarReleased } from '@engineeringos/types';
@@ -47,6 +48,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
 }) {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
+  const canAdd = useCanAddDocuments(projectId);
   const [addRevisionOpen, setAddRevisionOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [contractorOpen, setContractorOpen] = useState(false);
@@ -303,6 +305,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
               >
                 Edit
               </AnimatedButton>
+              {canAdd && (
               <AnimatedButton animation={aRefresh} interaction="hover"
                 onClick={() => { setReExtractEmptyMessage(false); reExtractMutation.mutate(); }}
                 disabled={reExtractMutation.isPending}
@@ -311,6 +314,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
               >
                 {reExtractMutation.isPending ? 'Re-extracting…' : 'Re-extract'}
               </AnimatedButton>
+              )}
               <AnimatedButton animation={aTrash} interaction="hover"
                 onClick={async () => { if (await confirmDialog('Delete this drawing and its entire revision history? This cannot be undone.')) deleteMutation.mutate(); }}
                 disabled={deleteMutation.isPending}
@@ -338,7 +342,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                   {revision.m4ReleaseStatus === 'RELEASED' ? 'Released for construction.' : 'Not released for construction. The construction team cannot download it yet.'}
                 </span>
                 <span className="flex items-center gap-2 flex-wrap">
-                  {revision.m4ReleaseStatus !== 'RELEASED' && (
+                  {revision.m4ReleaseStatus !== 'RELEASED' && canAdd && (
                     <button type="button" className="btn-secondary !px-2 !py-2 text-xs" onClick={() => setSubmitOpen(true)}>Add consultant comments</button>
                   )}
                   {tab !== 'review' && <button type="button" className="text-xs font-semibold text-blueprint underline" onClick={() => setTab('review')}>Open engineering review</button>}
@@ -386,7 +390,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
               )}
               <button onClick={() => setTab('history')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'history' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Revision history</button>
               <div className="ml-auto flex items-center gap-2 py-2 shrink-0">
-                {revision && (
+                {revision && canAdd && (
                   <button onClick={() => setAddRevisionOpen(true)} className="btn-secondary !px-2 !py-2 whitespace-nowrap">Add revision</button>
                 )}
               </div>

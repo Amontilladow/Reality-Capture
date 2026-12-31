@@ -9,7 +9,7 @@ import { useAuthStore } from '../../store/auth.store';
 // separate things on screen; a superseded revision is view-only and unmistakably marked.
 const api = vi.hoisted(() => ({
   getSiteDrawing: vi.fn(), listSiteDrawingRevisions: vi.fn(), getSiteDrawingDownloadUrl: vi.fn(), listOfflinePackages: vi.fn(),
-  getSiteDrawingNotifyMe: vi.fn(), setSiteDrawingNotifyMe: vi.fn(), startOfflinePackage: vi.fn(),
+  getSiteDrawingNotifyMe: vi.fn(), setSiteDrawingNotifyMe: vi.fn(), startOfflinePackage: vi.fn(), getCanAddDocuments: vi.fn(),
 }));
 vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), ...api }));
 vi.mock('./SiteDrawingPdfViewer', () => ({ SiteDrawingPdfViewer: ({ fileUrl }: { fileUrl: string }) => <div data-testid="pdf-viewer">{fileUrl}</div> }));
@@ -34,6 +34,7 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
     });
     api.listSiteDrawingRevisions.mockResolvedValue([rev01, rev00]);
     api.listOfflinePackages.mockResolvedValue([]);
+    api.getCanAddDocuments.mockResolvedValue({ canAdd: true });
     api.getSiteDrawingNotifyMe.mockResolvedValue({ notifying: true });
     api.getSiteDrawingDownloadUrl.mockResolvedValue({ url: 'https://signed.test/derived/copy.pdf', expiresInSeconds: 300, workflowStatus: 'SUPERSEDED', isSuperseded: true, watermarked: true });
   });
@@ -42,6 +43,16 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
     renderIt();
     await userEvent.click(await screen.findByRole('button', { name: 'Revision history' }));
   }
+
+  it.each([[true], [false]])('offers Add revision, Re-extract and consultant comments only to people who may add: %s', async (canAdd) => {
+    api.getCanAddDocuments.mockResolvedValue({ canAdd });
+    renderIt();
+    await screen.findByRole('button', { name: 'Revision history' });
+    await vi.waitFor(() => {
+      for (const name of ['Add revision', 'Re-extract', 'Add consultant comments']) expect(screen.queryAllByRole('button', { name })).toHaveLength(canAdd ? 1 : 0);
+    });
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
 
   it('history keeps lifecycle, workflow status and provenance as separate, visible facts', async () => {
     await openHistory();

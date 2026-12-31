@@ -13,6 +13,7 @@ describe('what each role may do', () => {
     ['control@a.test', 403, 403, 201, 201],
     ['builder@a.test', 201, 403, 403, 403],
     ['client@a.test', 403, 403, 403, 403],
+    ['member@a.test', 201, 403, 403, 403],
   ])('%s', async (email, raiseIssue, addDocument, uploadDrawing, uploadModel) => {
     const s = await signIn(email);
     expect({
@@ -20,8 +21,9 @@ describe('what each role may do', () => {
       addDocument: await post(s, '/documents', document),
       uploadDrawing: await post(s, '/site-drawings/upload-url', { filename: 'a.pdf' }),
       uploadModel: await post(s, '/bim/models/upload-url', { filename: 'a.ifc' }),
+      offeredDrawingUpload: (await s.call('GET', `${project}/site-drawings/can-add`, { token: s.token })).body!.data.canAdd,
       read: (await s.call('GET', `${project}/issues`, { token: s.token })).status,
-    }).toEqual({ raiseIssue, addDocument, uploadDrawing, uploadModel, read: 200 });
+    }).toEqual({ raiseIssue, addDocument, uploadDrawing, offeredDrawingUpload: uploadDrawing === 201, uploadModel, read: 200 });
   });
 
   it('lets nobody below the administrators hand out permissions, not even to themselves', async () => {
@@ -43,10 +45,14 @@ describe('a change of access applies to a session that is already open', () => {
 
   it('granting and revoking a permission', async () => {
     const office = await signIn('office@a.test'); // only a company admin can be given one
+    const offered = async () => (await office.call('GET', `${project}/site-drawings/can-add`, { token: office.token })).body!.data.canAdd;
+    expect(await offered()).toBe(false);
     expect(await post(office, '/documents', document)).toBe(403);
     expect((await adminDoes('POST', `${project}/permission-grants`, { userId: userId(5), permission: 'manage_project_records' })).status).toBe(400);
     expect((await adminDoes('POST', `${project}/permission-grants`, { userId: userId(9), permission: 'manage_project_records' })).status).toBe(201);
     expect(await post(office, '/documents', document)).toBe(201);
+    expect(await post(office, '/site-drawings/upload-url', { filename: 'a.pdf' })).toBe(201);
+    expect(await offered()).toBe(true);
     expect((await adminDoes('DELETE', `${project}/permission-grants/${userId(9)}/manage_project_records`)).status).toBe(200);
     expect(await post(office, '/documents', document)).toBe(403);
   });

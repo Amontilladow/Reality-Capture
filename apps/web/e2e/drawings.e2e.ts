@@ -36,11 +36,14 @@ test('a drawing is registered, opened and found by someone on site', async ({ pa
     return dark;
   })).toBeGreaterThan(50);
 
-  // Site staff cannot register drawings, and are told so.
-  await reader.goto(hub);
+  // Site staff cannot add drawings, so nothing offers it: not the open drawing, the hub, or a direct link to the form.
+  await expect(reader.getByRole('button', { name: 'Revision history' })).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Add revision' })).toBeHidden();
+  await reader.goto(`${hub}?new=1`);
   await reader.getByRole('button', { name: 'More drawing actions' }).click();
-  await reader.getByRole('menuitem', { name: 'Register a drawing' }).click();
-  await reader.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: 'other.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) });
-  await expect(reader.getByRole('dialog')).toContainText(/permission/i);
+  await expect(reader.getByRole('menuitem', { name: 'Export to Excel' })).toBeVisible();
+  await expect(reader.getByRole('menuitem', { name: 'Register a drawing' })).toBeHidden();
+  await expect(reader.getByRole('button', { name: 'Import package' })).toBeHidden();
+  await expect(reader.getByRole('dialog')).toBeHidden();
   await site.close();
 });
