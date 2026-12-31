@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { AiClientService } from '../ai-service-client/ai-client.service';
 import { aiBriefingUnavailableReason } from '../providers/provider-errors';
@@ -36,6 +37,23 @@ describe('BriefingsService', () => {
     expect(generateResponse.mock.calls[0][0]).toMatchObject({ maxTokens: 400, systemPrompt: expect.stringContaining('CONCLUSION:') });
     expect(usage.settleNeurons).toHaveBeenCalledWith('k', 7.4, expect.any(Number));
     expect(aiClient.generateReportsBriefing).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cloudflare', {}, /^Briefing written: kind=risk provider=cloudflare ms=\d+ neurons=7\.4$/],
+    ['ai-service', { answer: new Error('timeout') }, /^Briefing written: kind=risk provider=ai-service ms=\d+$/],
+  ])('logs one line without project content when %s answers', async (_, opts, line) => {
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    await make(opts).svc.write('risk', 'company-1', 'project-1', 'Late chiller delivery');
+    expect(log.mock.calls).toEqual([[expect.stringMatching(line)]]);
+    log.mockRestore();
+  });
+
+  it('logs no written line when nothing answers', async () => {
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    await make({ answer: new Error('timeout'), backup: new Error('down') }).svc.write('risk', 'c', 'p', 'x').catch(() => undefined);
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it('does not let a record title close the context block', async () => {

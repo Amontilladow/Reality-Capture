@@ -30,16 +30,18 @@ export class BriefingsService {
     if (!cloudflare) return this.fromAiService(kind, companyId, projectId, context);
 
     const { system, instruction, maxTokens } = BRIEFING_PROMPTS[kind];
+    const startedAt = Date.now();
     // Record titles are written by project members: they must not be able to close the <context> block.
     const safe = context.replace(/</g, '‹').replace(/>/g, '›');
     try {
       const provider = new CloudflareFirstProvider(cloudflare, this.usage, () => { throw new Error('The ai-service is the backup'); });
-      const { text } = await provider.generateResponse({
+      const { text, neurons } = await provider.generateResponse({
         systemPrompt: system,
         messages: [{ role: 'user', content: `<context>\n${safe}\n</context>\n\n${instruction}` }],
         maxTokens,
         signal: AbortSignal.timeout(CLOUDFLARE_TIMEOUT_MS),
       });
+      this.logWritten(kind, 'cloudflare', startedAt, neurons);
       return text;
     } catch (err) {
       this.logger.warn(`Cloudflare did not write the ${kind} briefing, trying the ai-service: ${errorMessage(err)}`);
@@ -53,9 +55,16 @@ export class BriefingsService {
   }
 
   private async fromAiService(kind: BriefingKind, companyId: string, projectId: string, context: string): Promise<string> {
+    const startedAt = Date.now();
     const { narrative } = kind === 'risk' ? await this.aiClient.generateRiskBriefing(companyId, projectId, context)
       : kind === 'riskExplanation' ? await this.aiClient.explainRisk(companyId, projectId, context)
         : await this.aiClient.generateReportsBriefing(companyId, projectId, context);
+    this.logWritten(kind, 'ai-service', startedAt);
     return narrative;
+  }
+
+  // Never the text, the context or any id: the log only shows which provider answered and how long it took.
+  private logWritten(kind: BriefingKind, provider: 'cloudflare' | 'ai-service', startedAt: number, neurons?: number): void {
+    this.logger.log(`Briefing written: kind=${kind} provider=${provider} ms=${Date.now() - startedAt}${neurons === undefined ? '' : ` neurons=${neurons.toFixed(1)}`}`);
   }
 }
