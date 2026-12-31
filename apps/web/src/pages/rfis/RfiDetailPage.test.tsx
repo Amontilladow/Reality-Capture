@@ -6,6 +6,8 @@ import RfiDetailPage from './RfiDetailPage';
 import * as rfisApi from '../../lib/api/rfis.api';
 import * as projectsApi from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
+import { getProjectAccess } from '../../lib/api/project-access.api';
+import { PROJECT_CAPABILITIES, type ProjectCapabilities } from '@engineeringos/types';
 
 vi.mock('../../lib/api/rfis.api', async (orig) => {
   const real = await orig<typeof import('../../lib/api/rfis.api')>();
@@ -56,6 +58,8 @@ describe('RfiDetailPage', () => {
   });
 
   it('shows the RFI read-only to a plain project member', async () => {
+    // The server says this member may change nothing here.
+    vi.mocked(getProjectAccess).mockResolvedValueOnce(Object.fromEntries(PROJECT_CAPABILITIES.map((c) => [c, false])) as ProjectCapabilities);
     renderPage('engineer');
     expect(await screen.findByText('Slab edge detail')).toBeInTheDocument();
     expect(screen.getByText(/No comments yet/)).toBeInTheDocument();

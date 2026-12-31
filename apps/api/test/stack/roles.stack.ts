@@ -24,6 +24,9 @@ describe('what each role may do', () => {
       offeredDrawingUpload: (await s.call('GET', `${project}/site-drawings/can-add`, { token: s.token })).body!.data.canAdd,
       read: (await s.call('GET', `${project}/issues`, { token: s.token })).status,
     }).toEqual({ raiseIssue, addDocument, uploadDrawing, offeredDrawingUpload: uploadDrawing === 201, uploadModel, read: 200 });
+    // What screens are told to offer is what the server then does.
+    expect((await s.call('GET', `${project}/my-access`, { token: s.token })).body!.data)
+      .toMatchObject({ issuesCreate: raiseIssue === 201, bimCreate: uploadModel === 201 });
   });
 
   it('lets nobody below the administrators hand out permissions, not even to themselves', async () => {

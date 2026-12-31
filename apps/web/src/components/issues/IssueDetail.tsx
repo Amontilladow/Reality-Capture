@@ -44,6 +44,9 @@ import { IssueCorrectiveActionCard, IssueCorrectiveRecord, IssueVerificationCard
 import { IssueAssignmentCard } from './IssueAssignmentCard';
 import { IssueEvidenceSection } from './IssueEvidenceSection';
 import { IssueActivityPanel } from './IssueActivityPanel';
+import { useAuthStore } from '../../store/auth.store';
+import { COMPANY_ROLE_WEIGHT } from '@engineeringos/types';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export function IssueDetail({
   projectId,
@@ -128,6 +131,9 @@ export function IssueDetail({
 
   const { downloading, downloadError, handleDownloadPdf, handleDownloadXls } = useIssueDownloads(projectId, issueId, issue);
 
+  const can = useProjectAccess(projectId);
+  const me = useAuthStore((s) => s.user);
+
   if (issueQuery.isLoading) return <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>;
   // A link to an issue that was deleted, or that this person can no longer
   // see, explains itself and offers a way back (user test 19 Dec 2026).
@@ -163,6 +169,8 @@ export function IssueDetail({
   // The one obvious next step, worded for who is looking. Shown as a full-width banner under the header.
   const where = [issue.buildingName, issue.levelName, issue.locationName].filter(Boolean).join(' · ');
   const finished = isFinalIssueStatus(issue.status);
+  // IssuesService.delete: the creator, or Engineering Manager and above.
+  const canDelete = issue.createdBy === me?.id || (me ? COMPANY_ROLE_WEIGHT[me.companyRole] : 0) >= COMPANY_ROLE_WEIGHT.engineering_manager;
   const creatorName = issue.createdByName ?? 'the creator';
   const nameById = (id?: string) => {
     if (!id) return '—';
@@ -239,8 +247,8 @@ export function IssueDetail({
     {
       heading: 'Issue',
       items: [
-        { label: 'Edit', anim: aEdit, onSelect: () => onEdit(issue) },
-        { label: 'Email', anim: aMail, onSelect: () => setComposeEmailOpen(true) },
+        ...(can.issuesEdit ? [{ label: 'Edit', anim: aEdit, onSelect: () => onEdit(issue) }] : []),
+        ...(can.emailSend ? [{ label: 'Email', anim: aMail, onSelect: () => setComposeEmailOpen(true) }] : []),
         ...(canForward ? [{ label: 'Forward to…', anim: aSend, onSelect: () => setPanel('forward') }] : []),
         { label: 'Schedule reminder…', anim: aBell, onSelect: () => setPanel('reminder') },
         { label: 'Ask AI about this', anim: aZap, onSelect: () => navigate(`/projects/${projectId}/assistant?resourceType=issue&resourceId=${issue.id}`) },
@@ -287,15 +295,17 @@ export function IssueDetail({
               <AnimatedButton animation={aCheckCircle} onClick={() => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' })} className="btn-secondary">Submit corrective action</AnimatedButton>
             )}
             <SaveButton itemType="issue" itemId={issue.id} />
-            <AnimatedButton
-              animation={aTrash}
-              interaction="hover"
-              onClick={async () => { if (await confirmDialog('Delete this issue? This cannot be undone.')) deleteMutation.mutate(); }}
-              disabled={deleteMutation.isPending}
-              className="btn-secondary !text-danger"
-            >
-              {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
-            </AnimatedButton>
+            {canDelete && (
+              <AnimatedButton
+                animation={aTrash}
+                interaction="hover"
+                onClick={async () => { if (await confirmDialog('Delete this issue? This cannot be undone.')) deleteMutation.mutate(); }}
+                disabled={deleteMutation.isPending}
+                className="btn-secondary !text-danger"
+              >
+                {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+              </AnimatedButton>
+            )}
             <Menu
               label="More actions"
               buttonClassName="btn-secondary !w-9 !px-0"

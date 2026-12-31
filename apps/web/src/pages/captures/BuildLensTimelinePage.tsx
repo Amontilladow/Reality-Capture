@@ -16,6 +16,7 @@ import { getHierarchy } from '../../lib/api/projects.api';
 import { EditIcon, TrashIcon, UploadIcon } from '../../components/ui/icons';
 import { Menu } from '../../components/ui/Menu';
 import { projectKeys, captureKeys, viewerKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 const SPEEDS = [0.5, 1, 2, 4, 8] as const;
 // Base time between auto-advance steps at 1x. Scaled inversely by speed
@@ -284,6 +285,7 @@ export default function BuildLensTimelinePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, speed, active?.id, captures]);
 
+  const can = useProjectAccess(projectId);
   const dateMutation = useMutation({
     mutationFn: () => updateCapture(projectId!, active!.id, { capturedAt: new Date(dateBuffer).toISOString() }),
     onSuccess: () => {
@@ -340,13 +342,15 @@ export default function BuildLensTimelinePage() {
               sections={[{
                 items: [
                   { label: compareMode ? 'Stop comparing' : 'Compare two captures', onSelect: () => setCompareMode((v) => !v) },
-                  ...(!compareMode ? [{ label: selecting ? 'Stop selecting' : 'Select captures', onSelect: () => { setSelecting((v) => !v); setSelectedIds(new Set()); } }] : []),
+                  ...(!compareMode && can.capturesManage ? [{ label: selecting ? 'Stop selecting' : 'Select captures', onSelect: () => { setSelecting((v) => !v); setSelectedIds(new Set()); } }] : []),
                 ],
               }]}
             />
-            <button onClick={() => setUploadOpen(true)} className="btn-primary">
-              <UploadIcon strokeWidth={1.6} className="w-4 h-4" /> Upload capture
-            </button>
+            {can.capturesCreate && (
+              <button onClick={() => setUploadOpen(true)} className="btn-primary">
+                <UploadIcon strokeWidth={1.6} className="w-4 h-4" /> Upload capture
+              </button>
+            )}
           </>
         }
       />
@@ -404,12 +408,12 @@ export default function BuildLensTimelinePage() {
 
                 <div className="flex items-center gap-2 text-sm">
                   <span className="font-medium">{active ? formatDate(active.capturedAt) : ''}</span>
-                  {active && !editingDate && (
+                  {active && !editingDate && can.capturesManage && (
                     <button onClick={() => setEditingDate(true)} className="text-ink-500 hover:text-blueprint" title="Edit capture date">
                       <EditIcon className="w-3.5 h-3.5" />
                     </button>
                   )}
-                  {active && !editingDate && (
+                  {active && !editingDate && can.capturesManage && (
                     <button
                       onClick={async () => { if (await confirmDialog('Delete this capture and all its renditions? This cannot be undone.')) deleteMutation.mutate(); }}
                       disabled={deleteMutation.isPending}

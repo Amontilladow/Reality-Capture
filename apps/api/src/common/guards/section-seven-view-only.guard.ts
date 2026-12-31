@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { SECTION_7_VIEW_ONLY_COMPANY_ROLES } from '@engineeringos/types';
+import { SECTION_7_VIEW_ONLY_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
 import { isPublicRoute } from '../decorators/public.decorator';
 import { WRITE_METHODS } from '../http/write-methods';
 import { apiPath } from '../../config/api-prefix';
@@ -15,6 +15,13 @@ import { apiPath } from '../../config/api-prefix';
 const VIEW_ONLY_MODULE_PATTERN =
   apiPath(String.raw`\/projects\/[^/]+\/(risk|reports|progress-reports|snag-items|captures|reality)(\/|$)`);
 
+/** Whether this rule refuses a write to this address. Shared with ProjectCapabilitiesService. */
+export function sectionSevenBlocksWrite(companyRole: CompanyRole, path: string): boolean {
+  if (!SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(companyRole)) return false;
+  // Express routes ignore letter case and a trailing slash, so compare the address the same way.
+  return VIEW_ONLY_MODULE_PATTERN.test(path.toLowerCase().replace(/\/+$/, ''));
+}
+
 @Injectable()
 export class SectionSevenViewOnlyGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -28,11 +35,7 @@ export class SectionSevenViewOnlyGuard implements CanActivate {
 
     if (!WRITE_METHODS.has(request.method)) return true; // reads are never restricted here
 
-    if (!SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(user.companyRole)) return true;
-
-    // Express routes ignore letter case and a trailing slash, so compare the address the same way.
-    const path = (request.path ?? request.url).toLowerCase().replace(/\/+$/, '');
-    if (!VIEW_ONLY_MODULE_PATTERN.test(path)) return true;
+    if (!sectionSevenBlocksWrite(user.companyRole, request.path ?? request.url)) return true;
 
     throw new ForbiddenException({
       code: 'SECTION_7_VIEW_ONLY',

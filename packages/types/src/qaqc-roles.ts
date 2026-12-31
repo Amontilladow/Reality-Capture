@@ -4,7 +4,7 @@ import { SUBCONTRACTOR_COMPANY_ROLES, type CompanyRole } from './user.types';
 // for the API (QaqcController pre-filter + QaqcService per-type checks) and
 // the web app (which buttons to show).
 //
-//   NCR/SOR: the contractor's QA/QC raises it, the construction team
+//   NCR/SOR: the contractor's QA/QC raises it (an NCR may also be raised by the Engineering Manager), the construction team
 //            responds (fixes it), the contractor's QA/QC confirms.
 //   WIR/MIR: the construction team requests the inspection; the
 //            contractor's QA/QC or the supervision consultant (resident
@@ -38,7 +38,7 @@ export const SUPERVISION_INSPECTION_ROLES: readonly CompanyRole[] = [
 export const QAQC_ADMIN_ROLES: readonly CompanyRole[] = ['company_admin', 'super_admin'];
 
 export const QAQC_ISSUE_ROLES: Record<QaqcRecordType, readonly CompanyRole[]> = {
-  ncr: QAQC_TEAM_ROLES,
+  ncr: [...QAQC_TEAM_ROLES, 'engineering_manager'],
   sor: QAQC_TEAM_ROLES,
   wir: QAQC_CONSTRUCTION_ROLES,
   mir: QAQC_CONSTRUCTION_ROLES,

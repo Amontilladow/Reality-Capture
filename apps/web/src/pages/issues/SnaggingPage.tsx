@@ -23,6 +23,7 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
 import { projectKeys, snagKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export default function SnaggingPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -140,6 +141,7 @@ export default function SnaggingPage() {
     return { buildingGroups, unassigned };
   }, [filteredSnags, hierarchy]);
 
+  const can = useProjectAccess(projectId);
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteSnagItems(projectId!, [...selectedIds]),
     onSuccess: () => {
@@ -203,9 +205,11 @@ export default function SnaggingPage() {
           />
         }
         actions={
-          <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
-            New snag item
-          </AnimatedButton>
+          can.snagsCreate && (
+            <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
+              New snag item
+            </AnimatedButton>
+          )
         }
       />
 
@@ -265,13 +269,15 @@ export default function SnaggingPage() {
               <input type="checkbox" checked={allSelected} onChange={() => setSelectedIds(allSelected ? new Set() : new Set(allFilteredIds))} />
               Select all shown
             </label>
-            <AnimatedButton animation={aTrash} interaction="hover"
-              onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} snag item(s)? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
-              disabled={bulkDeleteMutation.isPending}
-              className="btn-danger !px-4 !py-2 text-sm ml-auto"
-            >
-              {bulkDeleteMutation.isPending ? 'Deleting…' : 'Delete selected'}
-            </AnimatedButton>
+            {can.snagsDelete && (
+              <AnimatedButton animation={aTrash} interaction="hover"
+                onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} snag item(s)? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
+                disabled={bulkDeleteMutation.isPending}
+                className="btn-danger !px-4 !py-2 text-sm ml-auto"
+              >
+                {bulkDeleteMutation.isPending ? 'Deleting…' : 'Delete selected'}
+              </AnimatedButton>
+            )}
             {bulkDeleteMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkDeleteMutation.error)}</span>}
           </div>
         )}

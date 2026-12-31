@@ -21,6 +21,7 @@ import type { CameraVector } from '../../components/bim-viewer/BimViewer';
 import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { projectKeys, bimModelKeys, bimKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export default function BimViewerPage() {
   const { projectId, modelId } = useParams<{ projectId: string; modelId: string }>();
@@ -212,6 +213,7 @@ export default function BimViewerPage() {
     viewerRef.current?.selectByGuid(element.ifcGuid);
   }
 
+  const can = useProjectAccess(projectId);
   if (!projectId || !modelId) return null;
 
   const ready = viewerDataQuery.data?.status === 'ready' && Boolean(viewerDataQuery.data.fragmentsUrl);
@@ -246,14 +248,16 @@ export default function BimViewerPage() {
             <button className="btn-secondary" onClick={() => viewerRef.current?.fitToModel()}>
               Fit to model
             </button>
-            <button
-              className={editMode ? 'btn-secondary !border-warn !text-warn' : 'btn-secondary'}
-              aria-pressed={editMode}
-              onClick={() => { setEditMode((v) => !v); if (!editMode) setDetailsOpen(true); }}
-              title="Edit element data, delete, move or change type; saved as a new version"
-            >
-              {editMode ? 'Stop editing' : 'Edit model'}
-            </button>
+            {can.bimEdit && (
+              <button
+                className={editMode ? 'btn-secondary !border-warn !text-warn' : 'btn-secondary'}
+                aria-pressed={editMode}
+                onClick={() => { setEditMode((v) => !v); if (!editMode) setDetailsOpen(true); }}
+                title="Edit element data, delete, move or change type; saved as a new version"
+              >
+                {editMode ? 'Stop editing' : 'Edit model'}
+              </button>
+            )}
             <button className="btn-secondary" onClick={handleDownloadIfc} disabled={downloading} title="Download this version's IFC file">
               {downloading ? 'Preparing…' : 'Download IFC'}
             </button>

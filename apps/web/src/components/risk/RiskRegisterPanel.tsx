@@ -13,7 +13,7 @@ import type { RegisterFilters } from './riskDisplay';
 // bulk-delete bar for the selected rows. Filters and selection belong to the
 // section, so the KPI strip and the charts can drive them too.
 export function RiskRegisterPanel({
-  allRisks, members, ownerNames, filters, setFilters, openRisk, selectedRiskIds, setSelectedRiskIds, bulkDeleteRisksMutation,
+  allRisks, members, ownerNames, filters, setFilters, openRisk, selectedRiskIds, setSelectedRiskIds, bulkDeleteRisksMutation, canDelete,
 }: {
   allRisks: Risk[];
   members: ProjectMember[];
@@ -24,10 +24,11 @@ export function RiskRegisterPanel({
   selectedRiskIds: Set<string>;
   setSelectedRiskIds: Dispatch<SetStateAction<Set<string>>>;
   bulkDeleteRisksMutation: UseMutationResult<{ deleted: number; failed: number }, Error, void>;
+  canDelete: boolean;
 }) {
   return (
     <>
-      {selectedRiskIds.size > 0 && (
+      {canDelete && selectedRiskIds.size > 0 && (
         <div className="flex items-center gap-2 tick-frame panel px-4 py-2 mb-4">
           <span className="text-sm font-medium">{selectedRiskIds.size} selected</span>
           <AnimatedButton animation={aTrash} interaction="hover"

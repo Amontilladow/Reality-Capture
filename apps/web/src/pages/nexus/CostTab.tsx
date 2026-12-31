@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { StatTile } from '../../components/ui/StatTile';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
-import { fmtNum, money, moneyShort, Note, Section, Table, useInput, useNexusAction } from './common';
+import { fmtNum, money, moneyShort, Note, Section, Table, useInput, useNexusAction, useCanManageNexus } from './common';
 
 export default function CostTab({ projectId }: { projectId: string }) {
+  const canManage = useCanManageNexus(projectId);
   const cost = useQuery({ queryKey: nexusKeys.of(projectId, 'cost'), queryFn: () => nexus.cost(projectId), retry: false });
   const executed = useQuery({ queryKey: nexusKeys.of(projectId, 'executed'), queryFn: () => nexus.executed(projectId), retry: false });
   const itemNo = useInput();
@@ -55,18 +56,20 @@ export default function CostTab({ projectId }: { projectId: string }) {
         </Section>
         <div className="lg:col-span-2 min-w-0">
           <Section title="Executed quantities">
-            <form className="flex flex-wrap items-end gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); add.mutate(undefined); }}>
-              <label className="text-xs">BOQ item<input required list="nexus-items" className="field-input w-32" {...itemNo.bind} /></label>
-              <datalist id="nexus-items">{data.lines.map((l) => <option key={l.itemNo} value={l.itemNo}>{l.description}</option>)}</datalist>
-              <label className="text-xs">Quantity<input required type="number" step="any" className="field-input w-32" {...quantity.bind} /></label>
-              <label className="text-xs">Date<input required type="date" className="field-input w-48" {...period.bind} /></label>
-              <button type="submit" className="btn btn-secondary" disabled={add.isPending}>Enter</button>
-            </form>
+            {canManage && (
+              <form className="flex flex-wrap items-end gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); add.mutate(undefined); }}>
+                <label className="text-xs">BOQ item<input required list="nexus-items" className="field-input w-32" {...itemNo.bind} /></label>
+                <datalist id="nexus-items">{data.lines.map((l) => <option key={l.itemNo} value={l.itemNo}>{l.description}</option>)}</datalist>
+                <label className="text-xs">Quantity<input required type="number" step="any" className="field-input w-32" {...quantity.bind} /></label>
+                <label className="text-xs">Date<input required type="date" className="field-input w-48" {...period.bind} /></label>
+                <button type="submit" className="btn btn-secondary" disabled={add.isPending}>Enter</button>
+              </form>
+            )}
             <Table head={['Item', 'Date', 'Quantity', 'Entered by', 'Status', '']}>
               {executed.data?.map((x) => (
                 <tr key={x.id}>
                   <td>{x.itemNo}</td><td>{x.period}</td><td>{fmtNum(x.quantity, 3)}</td><td>{x.createdByName}</td><td>{x.status}{x.reviewedByName ? ` by ${x.reviewedByName}` : ''}</td>
-                  <td>{x.status === 'pending' && (
+                  <td>{canManage && x.status === 'pending' && (
                     <div className="flex gap-2">
                       <button type="button" className="btn btn-secondary" onClick={() => review.mutate({ id: x.id, ok: true })}>Verify</button>
                       <button type="button" className="btn btn-secondary" onClick={() => review.mutate({ id: x.id, ok: false })}>Reject</button>
