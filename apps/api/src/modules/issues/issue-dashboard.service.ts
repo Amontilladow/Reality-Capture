@@ -10,7 +10,9 @@ export class IssueDashboardService {
   constructor(private readonly db: DatabaseService) {}
 
   // ── Dashboard summary ─────────────────────────────────────────────────────
-  async getSummary(companyId: string, projectId: string): Promise<IssueSummary> {
+  // viewerId narrows the counts to the viewer's own issues when they are a subcontractor on the project.
+  async getSummary(companyId: string, projectId: string, viewerId?: string): Promise<IssueSummary> {
+    const viewer = viewerId ?? null;
     const [summary] = await this.db.withTenant(companyId, sql => sql<IssueSummary[]>`
       SELECT
         COUNT(*)                                                               AS total,
@@ -27,6 +29,10 @@ export class IssueDashboardService {
         COUNT(*) FILTER (WHERE closed_at  >= NOW() - INTERVAL '7 days')       AS closed_this_week
       FROM issues i
       WHERE project_id = ${projectId} AND company_id = ${companyId}
+        AND (i.created_by = ${viewer} OR NOT EXISTS (
+          SELECT 1 FROM project_members pm
+          WHERE pm.project_id = i.project_id AND pm.user_id = ${viewer} AND pm.role = 'subcontractor'
+        ))
     `);
     return summary;
   }

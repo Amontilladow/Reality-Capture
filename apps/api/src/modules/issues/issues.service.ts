@@ -719,13 +719,19 @@ export class IssuesService {
   }
 
   // ── Get issues for a BIM element ──────────────────────────────────────────
-  async getByElement(companyId: string, elementId: string) {
+  // /elements/:id/issues has no project in its path, so the subcontractor guard
+  // cannot narrow it; a subcontractor gets only their own issues from here.
+  async getByElement(companyId: string, elementId: string, viewerId: string) {
     return this.db.withTenant(companyId, sql => sql`
       SELECT i.*, u.first_name || ' ' || u.last_name AS assigned_to_name
       FROM issues i
       LEFT JOIN users u ON u.id = i.assigned_to
       WHERE i.element_id = ${elementId} AND i.company_id = ${companyId}
         AND i.status NOT IN ('resolved', 'closed', 'void')
+        AND (i.created_by = ${viewerId} OR NOT EXISTS (
+          SELECT 1 FROM project_members pm
+          WHERE pm.project_id = i.project_id AND pm.user_id = ${viewerId} AND pm.role = 'subcontractor'
+        ))
       ORDER BY CASE i.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, i.created_at DESC
     `);
   }

@@ -1,4 +1,4 @@
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { SubcontractorRfiAccessGuard } from './subcontractor-rfi-access.guard';
 import type { SubcontractorRfiAccessService } from '../authorization/subcontractor-rfi-access.service';
@@ -20,6 +20,7 @@ function makeGuard(
   ownsSubmittal = true,
   isSubcontractorOnAnyProject = isSubcontractor,
   canAccessQaqc = true,
+  canView = true,
 ) {
   const reflector = { getAllAndOverride: jest.fn(() => isPublic) } as unknown as Reflector;
   const access = {
@@ -29,6 +30,8 @@ function makeGuard(
     ownsIssue: jest.fn().mockResolvedValue(ownsIssue),
     ownsSubmittal: jest.fn().mockResolvedValue(ownsSubmittal),
     canAccessQaqcRecord: jest.fn().mockResolvedValue(canAccessQaqc),
+    canViewRfi: jest.fn().mockResolvedValue(canView),
+    canViewIssue: jest.fn().mockResolvedValue(canView),
   } as unknown as SubcontractorRfiAccessService;
   const guard = new SubcontractorRfiAccessGuard(access, reflector);
   return { guard, access };
@@ -115,6 +118,46 @@ describe('SubcontractorRfiAccessGuard', () => {
     for (const [method, path] of requests) {
       await expect(guard.canActivate(makeContext({ user: subcontractor, method, path, params }))).resolves.toBe(true);
     }
+  });
+
+  it('404s every route on an RFI or issue the subcontractor may not see', async () => {
+    const { guard } = makeGuard(false, true, true, true, true, true, true, false);
+    const requests: Array<[string, string]> = [
+      ['GET', '/api/v1/projects/p1/rfis/rfi-2'],
+      ['GET', '/api/v1/projects/p1/rfis/rfi-2/pdf'],
+      ['GET', '/api/v1/projects/p1/rfis/rfi-2/xls'],
+      ['GET', '/api/v1/projects/p1/rfis/rfi-2/comments'],
+      ['POST', '/api/v1/projects/p1/rfis/rfi-2/comments'],
+      ['GET', '/api/v1/projects/p1/rfis/rfi-2/attachments'],
+      ['POST', '/api/v1/projects/p1/rfis/rfi-2/submit'],
+      ['GET', '/api/v1/projects/p1/issues/i2/pdf'],
+      ['GET', '/api/v1/projects/p1/issues/i2/xls'],
+      ['GET', '/api/v1/projects/p1/issues/i2/activities'],
+      ['POST', '/api/v1/projects/p1/issues/i2/activities'],
+      ['GET', '/api/v1/projects/p1/issues/i2/evidence'],
+      ['GET', '/api/v1/projects/p1/issues/i2/scheduled-reminders'],
+      ['POST', '/api/v1/projects/p1/issues/i2/attachments/upload-url'],
+    ];
+    for (const [method, path] of requests) {
+      await expect(guard.canActivate(makeContext({ user: subcontractor, method, path, params }))).rejects.toBeInstanceOf(NotFoundException);
+    }
+  });
+
+  it('does not treat the list, summary or create routes as a record', async () => {
+    const { guard, access } = makeGuard(false, true, true, true, true, true, true, false);
+    const requests: Array<[string, string]> = [
+      ['GET', '/api/v1/projects/p1/rfis'],
+      ['GET', '/api/v1/projects/p1/rfis/summary'],
+      ['POST', '/api/v1/projects/p1/rfis'],
+      ['GET', '/api/v1/projects/p1/issues'],
+      ['GET', '/api/v1/projects/p1/issues/summary'],
+      ['POST', '/api/v1/projects/p1/issues/screenshot-upload-url'],
+    ];
+    for (const [method, path] of requests) {
+      await expect(guard.canActivate(makeContext({ user: subcontractor, method, path, params }))).resolves.toBe(true);
+    }
+    expect(access.canViewRfi).not.toHaveBeenCalled();
+    expect(access.canViewIssue).not.toHaveBeenCalled();
   });
 
   it('blocks a subcontractor from every main-contractor-only workflow action, regardless of ownership', async () => {

@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { isProjectSubcontractor } from './project-subcontractor';
 
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
 // Shared by SubcontractorRfiAccessGuard (common/guards/subcontractor-rfi-access.guard.ts);
 // "is this user a subcontractor on this specific project" is a single DB
 // lookup kept in one place, same pattern as SiteRoleService's own
@@ -49,6 +51,31 @@ export class SubcontractorRfiAccessService {
       WHERE q.id = ${qaqcId} AND q.project_id = ${projectId} AND q.company_id = ${user.companyId}
         AND q.record_type IN ('ncr', 'sor')
         AND (a.id = me.id OR (me.organization_name IS NOT NULL AND lower(a.organization_name) = lower(me.organization_name)))
+    `);
+    return Boolean(row);
+  }
+
+  // Which single records a subcontractor may see at all, on any sub-route
+  // (export, comments, attachments, ...): another subcontractor's RFI is
+  // hidden; the main contractor's RFIs stay readable. Same rule as
+  // RfisService.findOne(). An id that is not a UUID matches nothing.
+  async canViewRfi(user: { companyId: string; id: string }, projectId: string, rfiId: string): Promise<boolean> {
+    if (!UUID.test(rfiId)) return false;
+    const [row] = await this.db.withTenant(user.companyId, (sql) => sql`
+      SELECT 1 FROM rfis
+      WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${user.companyId}
+        AND (raised_by_organization_slot IS DISTINCT FROM 'subcontractor' OR created_by = ${user.id})
+    `);
+    return Boolean(row);
+  }
+
+  // Issues are narrower: a subcontractor sees only the ones they raised.
+  async canViewIssue(user: { companyId: string; id: string }, projectId: string, issueId: string): Promise<boolean> {
+    if (!UUID.test(issueId)) return false;
+    const [row] = await this.db.withTenant(user.companyId, (sql) => sql`
+      SELECT 1 FROM issues
+      WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${user.companyId}
+        AND created_by = ${user.id}
     `);
     return Boolean(row);
   }
