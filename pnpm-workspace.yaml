@@ -27,7 +27,7 @@ overrides:
   proxy-addr: '>=2.0.8'
   # Security remediation phase 1 (2026-12-02): patch/minor bumps WITHIN the same major for
   # advisories reported by `pnpm audit`. Each selector is major-scoped (never crosses a major).
-  # Majors that need owner approval (nodemailer, xlsx, zod, @nestjs/core, react-router,
+  # Majors that need owner approval (xlsx, zod, @nestjs/core, react-router,
   # tar, minimatch, file-type) are deliberately NOT here; see the remediation report.
   'multer@2': '>=2.5.0 <3'
   'body-parser@1': '>=1.20.9 <2'
