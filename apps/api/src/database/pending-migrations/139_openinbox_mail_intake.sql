@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS mail_intake_connections (
 ALTER TABLE mail_intake_connections ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON mail_intake_connections;
 CREATE POLICY tenant_isolation ON mail_intake_connections
-  USING (company_id = current_setting('app.current_company_id', true)::UUID);
+  USING (CASE WHEN current_setting('app.current_company_id', true) = '' THEN false ELSE company_id = current_setting('app.current_company_id', true)::UUID END);
 
 CREATE TABLE IF NOT EXISTS mail_intake_addresses (
   id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -63,7 +63,7 @@ CREATE INDEX IF NOT EXISTS idx_mail_intake_addresses_project ON mail_intake_addr
 ALTER TABLE mail_intake_addresses ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON mail_intake_addresses;
 CREATE POLICY tenant_isolation ON mail_intake_addresses
-  USING (company_id = current_setting('app.current_company_id', true)::UUID);
+  USING (CASE WHEN current_setting('app.current_company_id', true) = '' THEN false ELSE company_id = current_setting('app.current_company_id', true)::UUID END);
 
 CREATE TABLE IF NOT EXISTS mail_intake_items (
   id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -98,7 +98,7 @@ CREATE INDEX IF NOT EXISTS idx_mail_intake_items_review ON mail_intake_items (pr
 ALTER TABLE mail_intake_items ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON mail_intake_items;
 CREATE POLICY tenant_isolation ON mail_intake_items
-  USING (company_id = current_setting('app.current_company_id', true)::UUID);
+  USING (CASE WHEN current_setting('app.current_company_id', true) = '' THEN false ELSE company_id = current_setting('app.current_company_id', true)::UUID END);
 
 -- Mail page: OpenInbox as a third account type (config holds { baseUrl }; the secret is the Inbox API key).
 ALTER TABLE mail_accounts DROP CONSTRAINT IF EXISTS mail_accounts_provider_check;
