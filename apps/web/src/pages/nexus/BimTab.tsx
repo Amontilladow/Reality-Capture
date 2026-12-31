@@ -5,6 +5,8 @@ import { getModelViewerData } from '../../lib/api/bim.api';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { addDays, elementStates, simulationRange, STATE_COLORS, STATE_LABELS, type ElementState, type SimulationMode } from './simulation';
+import { STAGE_LABELS, stageGroups } from './stages';
+import StageMarker from './StageMarker';
 import { fmtDate, Note, Pager, Section, Table, useInput, useNexusAction } from './common';
 
 export default function BimTab({ projectId }: { projectId: string }) {
@@ -15,7 +17,8 @@ export default function BimTab({ projectId }: { projectId: string }) {
   const viewer = useRef<BimViewerHandle>(null);
   const [ready, setReady] = useState(false);
   const viewerData = useQuery({
-    queryKey: nexusKeys.of(projectId, 'viewer', modelId), queryFn: () => getModelViewerData(projectId, modelId),
+    // Kept outside the NEXUS keys: saving a change refreshes those, and a new signed link reloads the whole model.
+    queryKey: ['nexus-viewer', projectId, modelId], queryFn: () => getModelViewerData(projectId, modelId),
     // The link is signed; refetching would reload the whole model.
     enabled: !!modelId, staleTime: Infinity, refetchOnWindowFocus: false,
   });
@@ -37,6 +40,10 @@ export default function BimTab({ projectId }: { projectId: string }) {
   });
   const element = useQuery({ queryKey: nexusKeys.of(projectId, 'element', modelId, picked ?? ''), queryFn: () => nexus.element(projectId, modelId, picked!), enabled: !!modelId && !!picked, retry: false });
 
+  // The 3D view also draws shapes that are not building elements (site, openings): drop one if it was tapped.
+  useEffect(() => {
+    if (picked && element.isError) setSelected((s) => (s.includes(picked) ? s.filter((g) => g !== picked) : s));
+  }, [picked, element.isError]);
   const itemNo = useInput();
   const quantityName = useInput('NetVolume');
   const activityCode = useInput();
@@ -53,13 +60,14 @@ export default function BimTab({ projectId }: { projectId: string }) {
   // ── 4D ──
   const simulation = useQuery({ queryKey: nexusKeys.of(projectId, 'simulation', model?.seriesId), queryFn: () => nexus.simulation(projectId, model!.seriesId), enabled: !!model });
   const range = useMemo(() => simulationRange(simulation.data?.activities ?? []), [simulation.data]);
-  const [view, setView] = useState<'select' | SimulationMode>('select');
+  const [view, setView] = useState<'select' | 'site' | SimulationMode>('select');
+  const stages = useQuery({ queryKey: nexusKeys.of(projectId, 'stages', modelId), queryFn: () => nexus.stages(projectId, modelId), enabled: !!modelId, retry: false });
   const [date, setDate] = useState('');
   const [playing, setPlaying] = useState(false);
   const [hideFuture, setHideFuture] = useState(false);
   const day = date || simulation.data?.dataDate?.slice(0, 10) || range?.from || new Date().toISOString().slice(0, 10);
   const states = useMemo(
-    () => (view === 'select' || !simulation.data ? null : elementStates(simulation.data.activities, day, view, simulation.data.dataDate)),
+    () => (view === 'select' || view === 'site' || !simulation.data ? null : elementStates(simulation.data.activities, day, view, simulation.data.dataDate)),
     [view, simulation.data, day],
   );
   useEffect(() => {
@@ -76,13 +84,18 @@ export default function BimTab({ projectId }: { projectId: string }) {
     if (!ready || !v) return;
     const focused = focus ? [{ guids: [focus], color: '#8b5cf6' }] : [];
     if (!states) {
+      // Site stages show while selecting; "Site progress by date" replays them.
+      const picks = view === 'site' ? [] : selected;
+      const taken = new Set([...picks, ...(focus ? [focus] : [])]);
+      const marked = stageGroups(stages.data?.marks ?? [], view === 'site' ? date || undefined : undefined)
+        .map((g) => ({ color: g.color, guids: g.guids.filter((x) => !taken.has(x)) }));
       void v.setHiddenGuids([]);
-      void v.applyStatusOverlay([{ guids: selected.filter((g) => g !== focus), color: '#3b82f6' }, ...focused]);
+      void v.applyStatusOverlay([...marked, { guids: picks.filter((g) => g !== focus), color: '#3b82f6' }, ...focused]);
       return;
     }
     const groups = (Object.keys(STATE_COLORS) as ElementState[]).map((s) => ({ color: STATE_COLORS[s], guids: [...states].filter(([, x]) => x === s).map(([g]) => g) }));
     void v.setHiddenGuids(hideFuture ? groups[0].guids : []).then(() => v.applyStatusOverlay([...(hideFuture ? groups.slice(1) : groups), ...focused]));
-  }, [ready, states, selected, hideFuture, focus]);
+  }, [ready, states, selected, hideFuture, focus, stages.data, view, date]);
 
   if (models.isError) return <Note>{apiErrorMessage(models.error)}</Note>;
   if (!models.data) return <Note>Loading…</Note>;
@@ -134,15 +147,26 @@ export default function BimTab({ projectId }: { projectId: string }) {
           <p className="text-sm text-ink-500">{view === 'select'
             ? `Click elements in the model to add or remove them. ${selected.length} selected.`
             : 'Turn the 4D view off to change the selection in the model.'}</p>
+          {view === 'select' && <StageMarker projectId={projectId} modelId={modelId} selected={selected} data={stages.data} onMarked={() => setSelected([])} />}
           <Section title="4D sequence" actions={(
             <select aria-label="4D view" className="field-input w-64" value={view} onChange={(e) => { setView(e.target.value as typeof view); setPlaying(false); }}>
-              <option value="select">Off (show selection)</option>
+              <option value="select">Off (mark and select)</option>
+              <option value="site">Site progress by date</option>
               <option value="planned">Planned sequence</option>
               <option value="actual">Actual progress</option>
               <option value="variance">Planned against actual</option>
             </select>
           )}>
-            {!range ? <Note>Link activities to elements to run the simulation.</Note> : view === 'select' ? <Note>{simulation.data!.activities.length} activities are linked to this model. Choose a view to colour it by date.</Note> : (
+            {view === 'site' ? (
+              <div className="space-y-4">
+                <label className="text-xs">Show work done by<input type="date" className="field-input w-48" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  {stageGroups(stages.data?.marks ?? [], date || undefined).map((g) => (
+                    <span key={g.stage} className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: g.color }} />{STAGE_LABELS[g.stage]} {g.guids.length}</span>
+                  ))}
+                </div>
+              </div>
+            ) : !range ? <Note>Link activities to elements to run the simulation.</Note> : view === 'select' ? <Note>{simulation.data!.activities.length} activities are linked to this model. Choose a view to colour it by date.</Note> : (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" className="btn btn-secondary" onClick={() => { if (!playing && day >= range.to) setDate(range.from); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</button>

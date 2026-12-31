@@ -7,6 +7,7 @@ import { NexusFilesService } from './nexus-files.service';
 import { NexusPlanningService } from './nexus-planning.service';
 import { NexusBimService } from './nexus-bim.service';
 import { NexusQsService } from './nexus-qs.service';
+import { NexusStageService } from './nexus-stage.service';
 import { sampleBoq, sampleXer } from './test-fixtures';
 
 // Real SQL and RLS as the app_user role. Runs only against a disposable local database.
@@ -42,6 +43,7 @@ suite('NEXUS against Postgres', () => {
   let planning: NexusPlanningService;
   let bim: NexusBimService;
   let qs: NexusQsService;
+  let stages: NexusStageService;
 
   async function addModel(name: string, volumes: Record<string, number>, createdAt: string): Promise<string> {
     const id = randomUUID();
@@ -69,7 +71,8 @@ suite('NEXUS against Postgres', () => {
     const nexusFiles = new NexusFilesService(storage as any);
     planning = new NexusPlanningService(db, nexusFiles);
     bim = new NexusBimService(db);
-    qs = new NexusQsService(db, nexusFiles, bim);
+    stages = new NexusStageService(db, bim);
+    qs = new NexusQsService(db, nexusFiles, bim, stages);
   });
   afterAll(async () => {
     await app?.end();
@@ -166,6 +169,23 @@ suite('NEXUS against Postgres', () => {
     expect(await qs.setRule(company, project, planner.id, { itemNo: 'C.1', quantityName: 'NetVolume' })).toEqual({ saved: true, remapped: 2 });
     // The approved adjustment still applies once the item is back on the property it was made against.
     expect((await qs.costSummary(company, project)).lines[0]).toMatchObject({ modelQty: 8, elementCount: 2 });
+  });
+
+  it('earns reinforcement alone, pays it only once verified, and keeps undone marks as history', async () => {
+    const [model] = await bim.listModels(company, project);
+    const before = (await qs.costSummary(company, project)).lines[0];
+    await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', doneOn: '2026-01-20' });
+    expect((await qs.costSummary(company, project)).lines[0].stageQty).toBe(0);
+    expect(await stages.verify({ id: planner.id, companyId: company, companyRole: 'member' }, project, model.id)).toEqual({ verified: 0, leftForSomeoneElse: 1 });
+    expect(await stages.verify({ id: planner.id, companyId: company, companyRole: 'super_admin' }, project, model.id)).toEqual({ verified: 1, leftForSomeoneElse: 0 });
+    const after = (await qs.costSummary(company, project)).lines[0];
+    expect(after.stageQty).toBeGreaterThan(0);
+    expect(after.executedQty).toBeCloseTo(before.executedQty + after.stageQty, 3);
+    // Same mark again changes nothing and keeps the verification.
+    expect(await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', doneOn: '2026-01-20' })).toEqual({ marked: 0, removed: 0 });
+    await expect(stages.setShares(company, project, planner.id, 'steel', { delivered: 50, erected: 70, bolted: 20 })).rejects.toThrow(/adding to 100/);
+    expect(await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', doneOn: '2026-01-20', remove: true })).toEqual({ marked: 0, removed: 1 });
+    expect((await qs.costSummary(company, project)).lines[0].stageQty).toBe(0);
   });
 
   it('counts only verified executed quantities', async () => {

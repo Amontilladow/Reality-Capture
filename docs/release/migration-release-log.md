@@ -20,6 +20,7 @@ Newest first. Add one entry here in the same change that raises the ceiling or r
 
 | No. | Migration | Change | Release |
 | --- | --- | --- | --- |
+| 148 | nexus_element_stages | Additive: two new tables with tenant RLS and one nullable column on nexus_measurement_rules. No existing data changed. | 31 Dec 2026, built at the owner's request; released when its pull request is merged. |
 | 147 | nexus | Additive: sixteen new `nexus_*` tables with forced RLS; nothing existing changed. Rollback in the file header. | The change that raised the ceiling to 147; runs in the deploy that merges it, so merging needs the owner's approval. |
 | 146 | system_scope_share_links_whatsapp | Policy only: system scope may read document_external_shares (public share links) and read and update notification_whatsapp_deliveries (delivery recovery); tenant policies unchanged, no row or column touched. | The change that raised the ceiling to 146; runs in the deploy that merges it. |
 | 145 | tenant_policy_empty_guard | Policy only: the other 22 tenant_isolation policies without the empty-setting guard of migration 052 get it, as 144 did for the CAD tables; tenant scope unchanged, no row, column or function touched. | The change that raised the ceiling to 145; runs in the deploy that merges it. |

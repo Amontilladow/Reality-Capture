@@ -2,19 +2,21 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { TransactionSql } from 'postgres';
 import ExcelJS from 'exceljs';
-import type { NexusAdjustment, NexusBoqRevision, NexusCostLine, NexusCostSummary, NexusExecuted } from '@engineeringos/types';
+import type { NexusAdjustment, NexusBoqRevision, NexusCostLine, NexusCostSummary, NexusExecuted, NexusStage } from '@engineeringos/types';
 import { asJson, DatabaseService } from '../../database/database.service';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { NexusFilesService } from './nexus-files.service';
 import { NexusBimService } from './nexus-bim.service';
 import { assertSecondPerson, chunks, lockProject } from './nexus-common';
+import { NexusStageService } from './nexus-stage.service';
+import { credits, type Mark } from './qs/stages';
 import { BoqParseError, parseBoqWorkbook } from './boq/boq-xlsx';
-import { costLine, elementKey, itemQuantity, measureElements, roundMoney, unitWarning, type Adjustment, type MappedElement, type MeasuredElement } from './qs/measure';
+import { costLine, elementKey, itemQuantity, measureElements, roundMoney, roundQty, unitWarning, type Adjustment, type MappedElement, type MeasuredElement } from './qs/measure';
 
 type Caller = { id: string; companyId: string; companyRole: string };
 
 interface ItemRow { itemNo: string; description: string; unit: string; section: string | null; trade: string | null; quantity: string; rate: string; amount: string }
-interface RuleRow { itemNo: string; quantityName: string; factor: string; deduction: string; addition: string; note: string | null }
+interface RuleRow { itemNo: string; quantityName: string; factor: string; deduction: string; addition: string; note: string | null; stage: NexusStage | null }
 
 interface Measurement {
   boq: NexusBoqRevision | null;
@@ -26,7 +28,7 @@ interface Measurement {
 
 @Injectable()
 export class NexusQsService {
-  constructor(private readonly db: DatabaseService, private readonly files: NexusFilesService, private readonly bim: NexusBimService) {}
+  constructor(private readonly db: DatabaseService, private readonly files: NexusFilesService, private readonly bim: NexusBimService, private readonly stages: NexusStageService) {}
 
   async importBoq(companyId: string, projectId: string, userId: string, dto: { storageKey: string; fileName: string; currency?: string }) {
     await assertProjectInCompany(this.db, companyId, projectId);
@@ -82,7 +84,7 @@ export class NexusQsService {
     if (!boq) return out;
     out.items = (await sql`
       SELECT item_no, description, unit, section, trade, quantity, rate, amount FROM nexus_boq_items WHERE boq_revision_id = ${boq.id} ORDER BY row_no, item_no`) as unknown as ItemRow[];
-    const rules = (await sql`SELECT item_no, quantity_name, factor, deduction, addition, note FROM nexus_measurement_rules WHERE project_id = ${projectId}`) as unknown as RuleRow[];
+    const rules = (await sql`SELECT item_no, quantity_name, factor, deduction, addition, note, stage FROM nexus_measurement_rules WHERE project_id = ${projectId}`) as unknown as RuleRow[];
     out.rules = new Map(rules.map((r) => [r.itemNo, r]));
     const adjustments = await sql<Array<{ itemNo: string; seriesId: string; ifcGuid: string; quantityName: string; originalQty: string; adjustedQty: string; status: Adjustment['status'] }>>`
       SELECT item_no, series_id, ifc_guid, quantity_name, original_qty, adjusted_qty, status FROM nexus_qs_adjustments WHERE project_id = ${projectId} ORDER BY created_at DESC`;
@@ -145,11 +147,32 @@ export class NexusQsService {
         SELECT item_no, to_char(period, 'YYYY-MM') AS month, SUM(quantity) AS quantity FROM nexus_executed_quantities
         WHERE project_id = ${projectId} AND status = 'verified' GROUP BY item_no, to_char(period, 'YYYY-MM') ORDER BY 2`;
 
+      // Verified stage marks on mapped elements earn their share of the measured quantity.
+      const shares = await this.stages.shareTable(sql, projectId);
+      const marks = new Map<string, Mark[]>();
+      for (const mark of await this.stages.marks(sql, projectId, null)) {
+        if (!mark.verified) continue;
+        const key = `${mark.seriesId}|${mark.ifcGuid}`;
+        (marks.get(key) ?? marks.set(key, []).get(key)!).push(mark);
+      }
+      const earned = new Map(m.items.map((i) => {
+        const rule = m.rules.get(i.itemNo);
+        const list = m.elements.get(i.itemNo) ?? [];
+        // Scaled so that everything done equals the model quantity, deductions and additions included.
+        const gross = list.reduce((n, e) => n + e.measured, 0);
+        const total = itemQuantity(list, { factor: Number(rule?.factor ?? 1), deduction: Number(rule?.deduction ?? 0), addition: Number(rule?.addition ?? 0) }) ?? 0;
+        const perUnit = gross > 0 ? Math.max(0, total) / gross : 0;
+        return [i.itemNo, list.flatMap((e) =>
+          credits(e.ifcType, marks.get(`${e.seriesId}|${e.ifcGuid}`) ?? [], shares, rule?.stage)
+            .map((c) => ({ month: c.doneOn.slice(0, 7), quantity: e.measured * c.fraction * perUnit })))];
+      }));
+
       const lines: NexusCostLine[] = m.items.map((i) => {
         const rule = m.rules.get(i.itemNo);
         const elements = m.elements.get(i.itemNo) ?? [];
         const parsed = { factor: Number(rule?.factor ?? 1), deduction: Number(rule?.deduction ?? 0), addition: Number(rule?.addition ?? 0) };
-        const executedQty = executed.filter((e) => e.itemNo === i.itemNo).reduce((n, e) => n + Number(e.quantity), 0);
+        const stageQty = roundQty(earned.get(i.itemNo)!.reduce((n, e) => n + e.quantity, 0));
+        const executedQty = executed.filter((e) => e.itemNo === i.itemNo).reduce((n, e) => n + Number(e.quantity), stageQty);
         return {
           itemNo: i.itemNo, description: i.description, unit: i.unit, section: i.section, trade: i.trade,
           ...costLine({ quantity: Number(i.quantity), rate: Number(i.rate), amount: Number(i.amount) }, itemQuantity(elements, parsed), executedQty),
@@ -157,7 +180,8 @@ export class NexusQsService {
           exceptions: elements.filter((e) => e.state === 'removed' || e.state === 'no_quantity' || e.state === 'superseded').length,
           pendingAdjustments: elements.filter((e) => e.state === 'under_review').length,
           unitWarning: unitWarning(i.unit, elements.filter((e) => e.present && e.value !== null && e.quantityName !== 'Count').map((e) => e.unit), parsed.factor),
-          rule: rule ? { quantityName: rule.quantityName, ...parsed, note: rule.note } : null,
+          rule: rule ? { quantityName: rule.quantityName, ...parsed, note: rule.note, stage: rule.stage } : null,
+          stageQty,
         };
       });
 
@@ -168,7 +192,8 @@ export class NexusQsService {
       });
       const rates = new Map(lines.map((l) => [l.itemNo, l.rate]));
       const byMonth = new Map<string, number>();
-      for (const e of executed) if (rates.has(e.itemNo)) byMonth.set(e.month, (byMonth.get(e.month) ?? 0) + Number(e.quantity) * rates.get(e.itemNo)!);
+      const fromMarks = [...earned].flatMap(([itemNo, list]) => list.map((e) => ({ itemNo, ...e })));
+      for (const e of [...executed, ...fromMarks]) if (rates.has(e.itemNo)) byMonth.set(e.month, (byMonth.get(e.month) ?? 0) + Number(e.quantity) * rates.get(e.itemNo)!);
       let cumulative = 0;
       return {
         boq: m.boq,
@@ -214,7 +239,7 @@ export class NexusQsService {
     });
   }
 
-  async setRule(companyId: string, projectId: string, userId: string, dto: { itemNo: string; quantityName: string; factor?: number; deduction?: number; addition?: number; note?: string }) {
+  async setRule(companyId: string, projectId: string, userId: string, dto: { itemNo: string; quantityName: string; factor?: number; deduction?: number; addition?: number; note?: string; stage?: NexusStage }) {
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
       await lockProject(sql, projectId);
@@ -225,10 +250,10 @@ export class NexusQsService {
         WHERE mine.project_id = ${projectId} AND mine.item_no = ${dto.itemNo} AND mine.removed_at IS NULL`;
       if (n > 0) throw new BadRequestException(`${n} element(s) already have "${dto.quantityName}" measured by another BOQ item. Remove those mappings first.`);
       await sql`
-        INSERT INTO nexus_measurement_rules (company_id, project_id, item_no, quantity_name, factor, deduction, addition, note, updated_by)
-        VALUES (${companyId}, ${projectId}, ${dto.itemNo}, ${dto.quantityName}, ${dto.factor ?? 1}, ${dto.deduction ?? 0}, ${dto.addition ?? 0}, ${dto.note ?? null}, ${userId})
+        INSERT INTO nexus_measurement_rules (company_id, project_id, item_no, quantity_name, factor, deduction, addition, note, stage, updated_by)
+        VALUES (${companyId}, ${projectId}, ${dto.itemNo}, ${dto.quantityName}, ${dto.factor ?? 1}, ${dto.deduction ?? 0}, ${dto.addition ?? 0}, ${dto.note ?? null}, ${dto.stage ?? null}, ${userId})
         ON CONFLICT (project_id, item_no) DO UPDATE SET quantity_name = EXCLUDED.quantity_name, factor = EXCLUDED.factor,
-          deduction = EXCLUDED.deduction, addition = EXCLUDED.addition, note = EXCLUDED.note, updated_by = EXCLUDED.updated_by, updated_at = NOW()`;
+          deduction = EXCLUDED.deduction, addition = EXCLUDED.addition, note = EXCLUDED.note, stage = EXCLUDED.stage, updated_by = EXCLUDED.updated_by, updated_at = NOW()`;
       // Mappings on another property are closed and reopened on the chosen one, so the history shows the change.
       const moved = await sql`
         WITH closed AS (
