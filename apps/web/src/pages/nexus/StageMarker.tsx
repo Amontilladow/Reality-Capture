@@ -1,24 +1,32 @@
-// Tap elements, press a stage: the daily way of recording site progress.
+// Tap elements, press a stage: the daily way of recording site progress. The buttons follow what was tapped.
 import { useState } from 'react';
-import type { NexusStage, NexusStageActivity, NexusStages } from '@engineeringos/types';
+import type { NexusElementGroups, NexusStageActivity, NexusStageGroup, NexusStages } from '@engineeringos/types';
 import { nexus } from '../../lib/api/nexus.api';
-import { allMarked, STAGE_COLORS, STAGE_LABELS, STAGE_ROWS } from './stages';
+import { allMarked, STAGE_COLORS } from './stages';
 import { Note, Section, Table, useNexusAction } from './common';
 
 const localToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
-export default function StageMarker({ projectId, modelId, selected, data, onMarked }: {
-  projectId: string; modelId: string; selected: string[]; data: NexusStages | undefined; onMarked: () => void;
+export default function StageMarker({ projectId, modelId, selected, data, groups, elements, onMarked }: {
+  projectId: string; modelId: string; selected: string[]; data: NexusStages | undefined;
+  groups: NexusStageGroup[]; elements: NexusElementGroups | undefined; onMarked: (guids: string[]) => void;
 }) {
   const [doneOn, setDoneOn] = useState(localToday);
   const [part, setPart] = useState('100');
+  const [other, setOther] = useState('');
   const partPct = Math.min(100, Math.max(1, Math.round(Number(part)) || 100));
   const marks = data?.marks ?? [];
   const pending = marks.filter((m) => !m.verified).length;
+  const groupByGuid = new Map(elements?.elements);
+  const rows = groups.map((group) => ({ group, guids: selected.filter((g) => groupByGuid.get(g) === group.key) })).filter((r) => r.guids.length);
+  const offered = groups.filter((g) => elements && g.disciplines.includes(elements.discipline));
+  // For an element the model names or types badly: any list of this discipline can be used instead.
+  const override = offered.find((g) => g.key === other);
+  const shown = override ? [{ group: override, guids: selected }] : rows;
 
   const mark = useNexusAction(projectId,
-    (v: { stage: NexusStage; remove: boolean }) => nexus.markStage(projectId, { modelId, guids: selected, stage: v.stage, doneOn, partPct, remove: v.remove }),
-    (r) => { onMarked(); setPart('100'); return r.removed && !r.marked ? `${r.removed} mark(s) undone.` : `${r.marked} element(s) marked.`; });
+    (v: { guids: string[]; stage: string; groupKey: string; remove: boolean }) => nexus.markStage(projectId, { modelId, ...v, doneOn, partPct }),
+    (r, v) => { onMarked(v.guids); setPart('100'); setOther(''); return r.removed && !r.marked ? `${r.removed} mark(s) undone.` : `${r.marked} element(s) marked.`; });
   const verify = useNexusAction(projectId, () => nexus.verifyStages(projectId, modelId),
     (r) => `${r.verified} released for payment.${r.leftForSomeoneElse ? ` ${r.leftForSomeoneElse} of your own need a second person.` : ''}`);
   const update = useNexusAction(projectId, (a: NexusStageActivity) => nexus.addProgress(projectId, {
@@ -32,15 +40,15 @@ export default function StageMarker({ projectId, modelId, selected, data, onMark
     )}>
       <div className="space-y-4">
         <p className="text-sm text-ink-500">{selected.length ? `${selected.length} selected. Press what is done; press it again on the same elements to undo.` : 'Tap the finished elements in the model, then press what is done.'}</p>
-        {STAGE_ROWS.map(([label, stages]) => (
-          <div key={label} className="flex flex-wrap items-center gap-2">
-            <span className="w-28 text-xs text-ink-500">{label}</span>
-            {stages.map((s) => {
-              const on = allMarked(marks, selected, s, partPct);
+        {shown.map(({ group, guids }) => (
+          <div key={group.key} className="flex flex-wrap items-center gap-2">
+            <span className="w-40 text-xs text-ink-500">{group.label} ({guids.length})</span>
+            {group.stages.map((s, i) => {
+              const on = allMarked(marks, guids, s.key, partPct);
               return (
-                <button key={s} type="button" aria-pressed={on} disabled={!selected.length || mark.isPending}
-                  className="btn btn-secondary flex items-center gap-2 aria-pressed:ring-2" onClick={() => mark.mutate({ stage: s, remove: on })}>
-                  <span className="h-2 w-2 rounded-full" style={{ background: STAGE_COLORS[s] }} />{STAGE_LABELS[s]}
+                <button key={s.key} type="button" aria-pressed={on} disabled={mark.isPending}
+                  className="btn btn-secondary flex items-center gap-2 aria-pressed:ring-2" onClick={() => mark.mutate({ guids, stage: s.key, groupKey: group.key, remove: on })}>
+                  <span className="h-2 w-2 rounded-full" style={{ background: STAGE_COLORS[i % STAGE_COLORS.length] }} />{s.label}
                 </button>
               );
             })}
@@ -49,6 +57,14 @@ export default function StageMarker({ projectId, modelId, selected, data, onMark
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs">Done on<input type="date" required max={localToday()} className="field-input w-48" value={doneOn} onChange={(e) => setDoneOn(e.target.value || localToday())} /></label>
           <label className="text-xs">Part done %<input type="number" min={1} max={100} className="field-input w-24" value={part} onChange={(e) => setPart(e.target.value)} /></label>
+          {selected.length > 0 && (
+            <label className="text-xs">Wrong buttons?
+              <select className="field-input w-64" value={other} onChange={(e) => setOther(e.target.value)}>
+                <option value="">Follow what is selected</option>
+                {offered.map((g) => <option key={g.key} value={g.key}>Use: {g.label}</option>)}
+              </select>
+            </label>
+          )}
         </div>
         {!data?.activities.length ? <Note>Link elements to an activity to see its progress here.</Note> : (
           <Table head={['Activity', 'Started', 'Earned', '']}>

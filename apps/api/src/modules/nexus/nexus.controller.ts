@@ -14,7 +14,7 @@ import { NexusQsService } from './nexus-qs.service';
 import { NexusStageService } from './nexus-stage.service';
 import {
   NexusAdjustmentDto, NexusElementQueryDto, NexusExecutedDto, NexusImportBoqDto, NexusImportScheduleDto, NexusLinkActivityDto,
-  NexusLinkBoqDto, NexusMarkStageDto, NexusModelRefDto, NexusProgressDto, NexusStageSharesDto, NexusReviewDto, NexusRuleDto, NexusSeriesDto, NexusUploadUrlDto,
+  NexusLinkBoqDto, NexusMarkStageDto, NexusModelRefDto, NexusProgressDto, NexusStageSharesDto, NexusDisciplineDto, NexusReviewDto, NexusRuleDto, NexusSeriesDto, NexusUploadUrlDto,
 } from './dto/nexus.dto';
 
 type U = AuthenticatedUser;
@@ -131,6 +131,14 @@ export class NexusController {
   @Get('models/:modelId/stages')
   async stageMarks(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Uuid('modelId') id: string) { return ok(await this.stages.list(u.companyId, pid, id)); }
 
+  @Get('models/:modelId/stage-groups')
+  async elementGroups(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Uuid('modelId') id: string) { return ok(await this.stages.elementGroups(u.companyId, pid, id)); }
+
+  @Put('models/:modelId/discipline') @Manage()
+  async setDiscipline(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Uuid('modelId') id: string, @Body() dto: NexusDisciplineDto) {
+    return ok(await this.stages.setDiscipline(u.companyId, pid, u.id, id, dto.discipline));
+  }
+
   @Post('stages') @Manage()
   async markStage(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Body() dto: NexusMarkStageDto) {
     return ok(await this.stages.mark(u.companyId, pid, u.id, dto));
@@ -141,12 +149,12 @@ export class NexusController {
     return ok(await this.stages.verify(u, pid, dto.modelId));
   }
 
-  @Get('stage-shares') @Manage()
-  async shares(@CurrentUser() u: U, @Uuid('projectId') pid: string) { return ok(await this.stages.getShares(u.companyId, pid)); }
+  @Get('stage-shares')
+  async shares(@CurrentUser() u: U, @Uuid('projectId') pid: string) { return ok(await this.stages.getGroups(u.companyId, pid)); }
 
   @Put('stage-shares') @Manage()
   async setShares(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Body() dto: NexusStageSharesDto) {
-    return ok(await this.stages.setShares(u.companyId, pid, u.id, dto.group, dto.shares));
+    return ok(await this.stages.setGroup(u.companyId, pid, u.id, dto.group, dto.stages));
   }
 
   // ── BOQ, QS and cost ──

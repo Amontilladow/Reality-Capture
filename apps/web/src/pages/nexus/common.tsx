@@ -5,12 +5,12 @@ import { nexusKeys } from '../../lib/api/nexus.api';
 import { showToast } from '../../store/toast.store';
 
 /** A change to NEXUS data: reports the outcome and refreshes everything on the page that may depend on it. */
-export function useNexusAction<V, R>(projectId: string, run: (v: V) => Promise<R>, done?: (r: R) => string) {
+export function useNexusAction<V, R>(projectId: string, run: (v: V) => Promise<R>, done?: (r: R, v: V) => string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: (r) => {
-      if (done) showToast(done(r), 'success');
+    onSuccess: (r, v) => {
+      if (done) showToast(done(r, v), 'success');
       void client.invalidateQueries({ queryKey: nexusKeys.all(projectId) });
     },
     onError: (e) => showToast(apiErrorMessage(e), 'danger'),
@@ -75,3 +75,5 @@ export const useInput = (initial = '') => {
   const [value, set] = useState(initial);
   return { value, set, bind: { value, onChange: (e: { target: { value: string } }) => set(e.target.value) } };
 };
+
+export const DISCIPLINE_LABELS = { structural: 'Structural', architectural: 'Architectural', mep: 'MEP', interior: 'Interior design' } as const;

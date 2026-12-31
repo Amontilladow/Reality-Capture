@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { NEXUS_DISCIPLINES, type NexusDiscipline } from '@engineeringos/types';
 import { BimViewer, type BimViewerHandle } from '../../components/bim-viewer/BimViewer';
 import { getModelViewerData } from '../../lib/api/bim.api';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { addDays, elementStates, simulationRange, STATE_COLORS, STATE_LABELS, type ElementState, type SimulationMode } from './simulation';
-import { STAGE_LABELS, stageGroups } from './stages';
+import { stageColoring } from './stages';
 import StageMarker from './StageMarker';
-import { fmtDate, Note, Pager, Section, Table, useInput, useNexusAction } from './common';
+import { DISCIPLINE_LABELS, fmtDate, Note, Pager, Section, Table, useInput, useNexusAction } from './common';
 
 export default function BimTab({ projectId }: { projectId: string }) {
   const models = useQuery({ queryKey: nexusKeys.of(projectId, 'models'), queryFn: () => nexus.models(projectId) });
@@ -23,6 +24,20 @@ export default function BimTab({ projectId }: { projectId: string }) {
     enabled: !!modelId, staleTime: Infinity, refetchOnWindowFocus: false,
   });
   useEffect(() => { setReady(false); setSelected([]); setPicked(null); setFocus(null); setPage(1); }, [modelId]);
+
+  const lists = useQuery({ queryKey: nexusKeys.of(projectId, 'stage-shares'), queryFn: () => nexus.stageGroups(projectId), retry: false });
+  // Also outside the NEXUS keys: it covers every element and only changes with the discipline.
+  const elementGroups = useQuery({ queryKey: ['nexus-groups', projectId, modelId], queryFn: () => nexus.elementGroups(projectId, modelId), enabled: !!modelId, retry: false });
+  const client = useQueryClient();
+  const discipline = useNexusAction(projectId, (d: NexusDiscipline) => nexus.setDiscipline(projectId, modelId, d), () => {
+    void client.invalidateQueries({ queryKey: ['nexus-groups', projectId] });
+    return 'Discipline saved.';
+  });
+  // Stage lists switched off in the view, for example paint, to reach the surface behind it.
+  const [hiddenGroups, setHiddenGroups] = useState<string[]>([]);
+  const hidden = useMemo(() => (elementGroups.data?.elements ?? []).filter(([, g]) => hiddenGroups.includes(g)).map(([guid]) => guid), [elementGroups.data, hiddenGroups]);
+  const present = useMemo(() => new Set(elementGroups.data?.elements.map(([, g]) => g)), [elementGroups.data]);
+  useEffect(() => setHiddenGroups([]), [modelId]);
 
   const search = useInput();
   const [ifcType, setIfcType] = useState('');
@@ -87,15 +102,14 @@ export default function BimTab({ projectId }: { projectId: string }) {
       // Site stages show while selecting; "Site progress by date" replays them.
       const picks = view === 'site' ? [] : selected;
       const taken = new Set([...picks, ...(focus ? [focus] : [])]);
-      const marked = stageGroups(stages.data?.marks ?? [], view === 'site' ? date || undefined : undefined)
+      const marked = stageColoring(stages.data?.marks ?? [], lists.data ?? [], view === 'site' ? date || undefined : undefined)
         .map((g) => ({ color: g.color, guids: g.guids.filter((x) => !taken.has(x)) }));
-      void v.setHiddenGuids([]);
-      void v.applyStatusOverlay([...marked, { guids: picks.filter((g) => g !== focus), color: '#3b82f6' }, ...focused]);
+      void v.setHiddenGuids(hidden).then(() => v.applyStatusOverlay([...marked, { guids: picks.filter((g) => g !== focus), color: '#3b82f6' }, ...focused]));
       return;
     }
     const groups = (Object.keys(STATE_COLORS) as ElementState[]).map((s) => ({ color: STATE_COLORS[s], guids: [...states].filter(([, x]) => x === s).map(([g]) => g) }));
-    void v.setHiddenGuids(hideFuture ? groups[0].guids : []).then(() => v.applyStatusOverlay([...(hideFuture ? groups.slice(1) : groups), ...focused]));
-  }, [ready, states, selected, hideFuture, focus, stages.data, view, date]);
+    void v.setHiddenGuids(hideFuture ? [...hidden, ...groups[0].guids] : hidden).then(() => v.applyStatusOverlay([...(hideFuture ? groups.slice(1) : groups), ...focused]));
+  }, [ready, states, selected, hideFuture, focus, stages.data, lists.data, hidden, view, date]);
 
   if (models.isError) return <Note>{apiErrorMessage(models.error)}</Note>;
   if (!models.data) return <Note>Loading…</Note>;
@@ -120,6 +134,10 @@ export default function BimTab({ projectId }: { projectId: string }) {
         </select>
       )}>
         <div className="flex flex-wrap gap-2">
+          <select aria-label="Model discipline" className="field-input w-64" value={elementGroups.data?.discipline ?? 'structural'} disabled={!elementGroups.data}
+            onChange={(e) => discipline.mutate(e.target.value as NexusDiscipline)}>
+            {NEXUS_DISCIPLINES.map((d) => <option key={d} value={d}>{DISCIPLINE_LABELS[d]} model</option>)}
+          </select>
           <select aria-label="This model is a new revision of" className="field-input w-80" value="" onChange={(e) => e.target.value && series.mutate(e.target.value)}>
             <option value="">This is a new revision of…</option>
             {older.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}</option>)}
@@ -147,7 +165,17 @@ export default function BimTab({ projectId }: { projectId: string }) {
           <p className="text-sm text-ink-500">{view === 'select'
             ? `Click elements in the model to add or remove them. ${selected.length} selected.`
             : 'Turn the 4D view off to change the selection in the model.'}</p>
-          {view === 'select' && <StageMarker projectId={projectId} modelId={modelId} selected={selected} data={stages.data} onMarked={() => setSelected([])} />}
+          {present.size > 1 && (
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <span className="text-ink-500">Show</span>
+              {(lists.data ?? []).filter((g) => present.has(g.key)).map((g) => (
+                <label key={g.key} className="flex items-center gap-2"><input type="checkbox" checked={!hiddenGroups.includes(g.key)}
+                  onChange={(e) => setHiddenGroups((h) => (e.target.checked ? h.filter((k) => k !== g.key) : [...h, g.key]))} />{g.label}</label>
+              ))}
+            </div>
+          )}
+          {view === 'select' && <StageMarker key={modelId} projectId={projectId} modelId={modelId} selected={selected} data={stages.data}
+            groups={lists.data ?? []} elements={elementGroups.data} onMarked={(done) => setSelected((s) => s.filter((g) => !done.includes(g)))} />}
           <Section title="4D sequence" actions={(
             <select aria-label="4D view" className="field-input w-64" value={view} onChange={(e) => { setView(e.target.value as typeof view); setPlaying(false); }}>
               <option value="select">Off (mark and select)</option>
@@ -161,8 +189,8 @@ export default function BimTab({ projectId }: { projectId: string }) {
               <div className="space-y-4">
                 <label className="text-xs">Show work done by<input type="date" className="field-input w-48" value={date} onChange={(e) => setDate(e.target.value)} /></label>
                 <div className="flex flex-wrap gap-4 text-sm">
-                  {stageGroups(stages.data?.marks ?? [], date || undefined).map((g) => (
-                    <span key={g.stage} className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: g.color }} />{STAGE_LABELS[g.stage]} {g.guids.length}</span>
+                  {stageColoring(stages.data?.marks ?? [], lists.data ?? [], date || undefined).map((g) => (
+                    <span key={`${g.color}${g.label}`} className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: g.color }} />{g.label} {g.guids.length}</span>
                   ))}
                 </div>
               </div>

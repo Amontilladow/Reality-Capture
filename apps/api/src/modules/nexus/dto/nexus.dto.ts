@@ -1,7 +1,8 @@
-import { NEXUS_SHARE_GROUPS, NEXUS_STAGES, type NexusShareGroup, type NexusStage } from '@engineeringos/types';
+import { NEXUS_DISCIPLINES, type NexusDiscipline } from '@engineeringos/types';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 
+const STAGE_KEY = /^[a-z0-9_]{1,20}$/;
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const GUID = /^[0-9A-Za-z_$]{22}$/;
 
@@ -48,7 +49,7 @@ export class NexusRuleDto {
   @IsOptional() @IsNumber() @Min(0) deduction?: number;
   @IsOptional() @IsNumber() @Min(0) addition?: number;
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
-  @IsOptional() @IsIn(NEXUS_STAGES) stage?: NexusStage;
+  @IsOptional() @Matches(STAGE_KEY) stage?: string;
 }
 export class NexusAdjustmentDto {
   @IsString() @Length(1, 100) itemNo!: string;
@@ -67,13 +68,15 @@ export class NexusReviewDto {
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }
 export class NexusMarkStageDto extends NexusLinkDto {
-  @IsIn(NEXUS_STAGES) stage!: NexusStage;
+  @Matches(STAGE_KEY) stage!: string;
+  @Matches(STAGE_KEY) groupKey!: string;
   @Matches(DATE) doneOn!: string;
   @IsOptional() @IsInt() @Min(1) @Max(100) partPct?: number;
   @IsOptional() @IsBoolean() remove?: boolean;
 }
 export class NexusModelRefDto { @IsUUID() modelId!: string }
+export class NexusDisciplineDto { @IsIn(NEXUS_DISCIPLINES) discipline!: NexusDiscipline }
 export class NexusStageSharesDto {
-  @IsIn(NEXUS_SHARE_GROUPS) group!: NexusShareGroup;
-  @IsObject() shares!: Partial<Record<NexusStage, number>>;
+  @Matches(STAGE_KEY) group!: string;
+  @IsArray() @ArrayMaxSize(8) stages!: Array<{ key?: string; label: string; share: number }>;
 }

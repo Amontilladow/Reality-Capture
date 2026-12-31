@@ -174,7 +174,7 @@ suite('NEXUS against Postgres', () => {
   it('earns reinforcement alone, pays it only once verified, and keeps undone marks as history', async () => {
     const [model] = await bim.listModels(company, project);
     const before = (await qs.costSummary(company, project)).lines[0];
-    await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', doneOn: '2026-01-20' });
+    await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', groupKey: 'slab', doneOn: '2026-01-20' });
     expect((await qs.costSummary(company, project)).lines[0].stageQty).toBe(0);
     expect(await stages.verify({ id: planner.id, companyId: company, companyRole: 'member' }, project, model.id)).toEqual({ verified: 0, leftForSomeoneElse: 1 });
     expect(await stages.verify({ id: planner.id, companyId: company, companyRole: 'super_admin' }, project, model.id)).toEqual({ verified: 1, leftForSomeoneElse: 0 });
@@ -182,9 +182,16 @@ suite('NEXUS against Postgres', () => {
     expect(after.stageQty).toBeGreaterThan(0);
     expect(after.executedQty).toBeCloseTo(before.executedQty + after.stageQty, 3);
     // Same mark again changes nothing and keeps the verification.
-    expect(await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', doneOn: '2026-01-20' })).toEqual({ marked: 0, removed: 0 });
-    await expect(stages.setShares(company, project, planner.id, 'steel', { delivered: 50, erected: 70, bolted: 20 })).rejects.toThrow(/adding to 100/);
-    expect(await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', doneOn: '2026-01-20', remove: true })).toEqual({ marked: 0, removed: 1 });
+    expect(await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', groupKey: 'slab', doneOn: '2026-01-20' })).toEqual({ marked: 0, removed: 0 });
+    await expect(stages.setGroup(company, project, planner.id, 'steel', [{ key: 'delivered', label: 'Delivered', share: 50 }, { key: 'erected', label: 'Erected', share: 70 }])).rejects.toThrow(/adding to 100/);
+    // A renamed stage keeps its key; a stage with marked work cannot be removed.
+    const rows = (await stages.getGroups(company, project)).find((g) => g.key === 'slab')!.stages;
+    await stages.setGroup(company, project, planner.id, 'slab', rows.map((r) => (r.key === 'rebar' ? { ...r, label: 'Steel fixing' } : r)));
+    expect((await stages.getGroups(company, project)).find((g) => g.key === 'slab')!.stages[1]).toMatchObject({ key: 'rebar', label: 'Steel fixing' });
+    await expect(stages.setGroup(company, project, planner.id, 'slab', [{ label: 'All in', share: 100 }])).rejects.toThrow(/already marked/);
+    await stages.setDiscipline(company, project, planner.id, model.id, 'mep');
+    expect((await stages.elementGroups(company, project, model.id)).discipline).toBe('mep');
+    expect(await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', groupKey: 'slab', doneOn: '2026-01-20', remove: true })).toEqual({ marked: 0, removed: 1 });
     expect((await qs.costSummary(company, project)).lines[0].stageQty).toBe(0);
   });
 

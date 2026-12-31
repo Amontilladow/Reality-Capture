@@ -139,7 +139,9 @@ export interface NexusCostLine {
   exceptions: number;
   pendingAdjustments: number;
   unitWarning: string | null;
-  rule: { quantityName: string; factor: number; deduction: number; addition: number; note: string | null; stage: NexusStage | null } | null;
+  /** Set when the item is measured from more than one model, where the same work may be drawn twice. */
+  modelsWarning: string | null;
+  rule: { quantityName: string; factor: number; deduction: number; addition: number; note: string | null; stage: string | null } | null;
   /** Part of executedQty earned by verified stage marks on the model. */
   stageQty: number;
 }
@@ -169,15 +171,13 @@ export interface NexusSimulationActivity {
 
 export interface NexusSimulation { dataDate: string | null; activities: NexusSimulationActivity[] }
 
-/** Construction stages marked on model elements, in the order they are offered. */
-export const NEXUS_CONCRETE_STAGES = ['formwork', 'rebar', 'concrete', 'stripped'] as const;
-export const NEXUS_STEEL_STAGES = ['delivered', 'erected', 'bolted'] as const;
-export const NEXUS_STAGES = [...NEXUS_CONCRETE_STAGES, ...NEXUS_STEEL_STAGES] as const;
-export type NexusStage = (typeof NEXUS_STAGES)[number];
-export const NEXUS_SHARE_GROUPS = ['slab', 'foundation', 'column', 'wall', 'beam', 'other', 'steel'] as const;
-export type NexusShareGroup = (typeof NEXUS_SHARE_GROUPS)[number];
-export type NexusShareTable = Record<NexusShareGroup, Partial<Record<NexusStage, number>>>;
+/** What a model holds; it decides which stage lists its elements are offered. */
+export const NEXUS_DISCIPLINES = ['structural', 'architectural', 'mep', 'interior'] as const;
+export type NexusDiscipline = (typeof NEXUS_DISCIPLINES)[number];
+export interface NexusStageDef { key: string; label: string; share: number }
+export interface NexusStageGroup { key: string; label: string; disciplines: NexusDiscipline[]; stages: NexusStageDef[] }
+export interface NexusElementGroups { discipline: NexusDiscipline; elements: Array<[guid: string, group: string]> }
 
-export interface NexusStageMark { ifcGuid: string; stage: NexusStage; doneOn: string; partPct: number; verified: boolean }
+export interface NexusStageMark { ifcGuid: string; stage: string; groupKey: string; doneOn: string; partPct: number; verified: boolean }
 export interface NexusStageActivity { code: string; name: string; elements: number; marked: number; pct: number; startedOn: string | null; lastOn: string | null }
 export interface NexusStages { marks: NexusStageMark[]; activities: NexusStageActivity[] }

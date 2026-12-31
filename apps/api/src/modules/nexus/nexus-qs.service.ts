@@ -2,7 +2,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { TransactionSql } from 'postgres';
 import ExcelJS from 'exceljs';
-import type { NexusAdjustment, NexusBoqRevision, NexusCostLine, NexusCostSummary, NexusExecuted, NexusStage } from '@engineeringos/types';
+import type { NexusAdjustment, NexusBoqRevision, NexusCostLine, NexusCostSummary, NexusExecuted } from '@engineeringos/types';
 import { asJson, DatabaseService } from '../../database/database.service';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { NexusFilesService } from './nexus-files.service';
@@ -16,13 +16,13 @@ import { costLine, elementKey, itemQuantity, measureElements, roundMoney, roundQ
 type Caller = { id: string; companyId: string; companyRole: string };
 
 interface ItemRow { itemNo: string; description: string; unit: string; section: string | null; trade: string | null; quantity: string; rate: string; amount: string }
-interface RuleRow { itemNo: string; quantityName: string; factor: string; deduction: string; addition: string; note: string | null; stage: NexusStage | null }
+interface RuleRow { itemNo: string; quantityName: string; factor: string; deduction: string; addition: string; note: string | null; stage: string | null }
 
 interface Measurement {
   boq: NexusBoqRevision | null;
   items: ItemRow[];
   rules: Map<string, RuleRow>;
-  elements: Map<string, Array<MeasuredElement & { modelName: string; ifcType: string | null; storey: string | null }>>;
+  elements: Map<string, Array<MeasuredElement & { modelName: string; ifcType: string | null; elementName: string | null; storey: string | null }>>;
   adjustments: Array<Adjustment & { itemNo: string }>;
 }
 
@@ -95,22 +95,22 @@ export class NexusQsService {
     const links = await sql<{ itemNo: string; seriesId: string; ifcGuid: string; quantityName: string }[]>`
       SELECT item_no, series_id, ifc_guid, quantity_name FROM nexus_element_links WHERE project_id = ${projectId} AND removed_at IS NULL`;
 
-    const found = new Map<string, { value: number | null; unit: string | null; ifcType: string; storey: string | null }>();
+    const found = new Map<string, { value: number | null; unit: string | null; ifcType: string; elementName: string | null; storey: string | null }>();
     for (const [seriesId, model] of modelBySeries) {
       const wanted = links.filter((l) => l.seriesId === seriesId);
       if (!wanted.length) continue;
       const guids = [...new Set(wanted.map((l) => l.ifcGuid))];
       const names = [...new Set(wanted.map((l) => l.quantityName))];
       for (const part of chunks(guids, 5000)) {
-        const rows = await sql<{ ifcGuid: string; ifcType: string; storey: string | null; name: string | null; value: string | null; unit: string | null }[]>`
-          SELECT e.ifc_guid, e.ifc_type, s.name AS storey, q.name, q.value, q.unit
+        const rows = await sql<{ ifcGuid: string; ifcType: string; elementName: string | null; storey: string | null; name: string | null; value: string | null; unit: string | null }[]>`
+          SELECT e.ifc_guid, e.ifc_type, e.ifc_name AS element_name, s.name AS storey, q.name, q.value, q.unit
           FROM bim_elements e
           LEFT JOIN bim_spatial_nodes s ON s.id = e.spatial_node_id
           LEFT JOIN bim_element_quantities q ON q.element_id = e.id AND q.name IN ${sql(names)}
           WHERE e.model_id = ${model.id} AND e.ifc_guid IN ${sql(part)}
           ORDER BY q.quantity_set`;
         for (const r of rows) {
-          const base = { ifcType: r.ifcType, storey: r.storey };
+          const base = { ifcType: r.ifcType, elementName: r.elementName, storey: r.storey };
           const key = (name: string) => elementKey({ seriesId, ifcGuid: r.ifcGuid, quantityName: name });
           if (!found.has(key(''))) found.set(key(''), { value: null, unit: null, ...base });
           // The first quantity set wins when two sets carry the same name.
@@ -119,7 +119,7 @@ export class NexusQsService {
       }
     }
 
-    const byItem = new Map<string, Array<MappedElement & { modelName: string; ifcType: string | null; storey: string | null }>>();
+    const byItem = new Map<string, Array<MappedElement & { modelName: string; ifcType: string | null; elementName: string | null; storey: string | null }>>();
     for (const l of links) {
       const presence = found.get(elementKey({ ...l, quantityName: '' }));
       const quantity = found.get(elementKey(l));
@@ -129,7 +129,7 @@ export class NexusQsService {
         // "Count" measures the element itself.
         value: l.quantityName === 'Count' ? (presence ? 1 : null) : quantity?.value ?? null,
         unit: l.quantityName === 'Count' ? 'nr' : quantity?.unit ?? null,
-        modelName: modelBySeries.get(l.seriesId)?.name ?? '', ifcType: presence?.ifcType ?? null, storey: presence?.storey ?? null,
+        modelName: modelBySeries.get(l.seriesId)?.name ?? '', ifcType: presence?.ifcType ?? null, elementName: presence?.elementName ?? null, storey: presence?.storey ?? null,
       };
       (byItem.get(l.itemNo) ?? byItem.set(l.itemNo, []).get(l.itemNo)!).push(element);
     }
@@ -148,9 +148,9 @@ export class NexusQsService {
         WHERE project_id = ${projectId} AND status = 'verified' GROUP BY item_no, to_char(period, 'YYYY-MM') ORDER BY 2`;
 
       // Verified stage marks on mapped elements earn their share of the measured quantity.
-      const shares = await this.stages.shareTable(sql, projectId);
+      const stageLists = await this.stages.stageGroups(sql, projectId);
       const marks = new Map<string, Mark[]>();
-      for (const mark of await this.stages.marks(sql, projectId, null)) {
+      for (const mark of await this.stages.marks(sql, projectId)) {
         if (!mark.verified) continue;
         const key = `${mark.seriesId}|${mark.ifcGuid}`;
         (marks.get(key) ?? marks.set(key, []).get(key)!).push(mark);
@@ -163,7 +163,7 @@ export class NexusQsService {
         const total = itemQuantity(list, { factor: Number(rule?.factor ?? 1), deduction: Number(rule?.deduction ?? 0), addition: Number(rule?.addition ?? 0) }) ?? 0;
         const perUnit = gross > 0 ? Math.max(0, total) / gross : 0;
         return [i.itemNo, list.flatMap((e) =>
-          credits(e.ifcType, marks.get(`${e.seriesId}|${e.ifcGuid}`) ?? [], shares, rule?.stage)
+          credits({ ifcType: e.ifcType, name: e.elementName }, marks.get(`${e.seriesId}|${e.ifcGuid}`) ?? [], stageLists, rule?.stage)
             .map((c) => ({ month: c.doneOn.slice(0, 7), quantity: e.measured * c.fraction * perUnit })))];
       }));
 
@@ -182,6 +182,7 @@ export class NexusQsService {
           unitWarning: unitWarning(i.unit, elements.filter((e) => e.present && e.value !== null && e.quantityName !== 'Count').map((e) => e.unit), parsed.factor),
           rule: rule ? { quantityName: rule.quantityName, ...parsed, note: rule.note, stage: rule.stage } : null,
           stageQty,
+          modelsWarning: new Set(elements.map((e) => e.seriesId)).size > 1 ? 'Measured from more than one model: check nothing is drawn twice.' : null,
         };
       });
 
@@ -239,7 +240,7 @@ export class NexusQsService {
     });
   }
 
-  async setRule(companyId: string, projectId: string, userId: string, dto: { itemNo: string; quantityName: string; factor?: number; deduction?: number; addition?: number; note?: string; stage?: NexusStage }) {
+  async setRule(companyId: string, projectId: string, userId: string, dto: { itemNo: string; quantityName: string; factor?: number; deduction?: number; addition?: number; note?: string; stage?: string }) {
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
       await lockProject(sql, projectId);
