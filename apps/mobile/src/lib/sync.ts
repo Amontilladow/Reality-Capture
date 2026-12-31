@@ -3,7 +3,7 @@ import * as BackgroundFetch from 'expo-background-fetch';
 import NetInfo from '@react-native-community/netinfo';
 import * as FileSystem from 'expo-file-system';
 import { SYNC_TASK_NAME, MAX_UPLOAD_RETRIES } from './config';
-import { listQueuedCaptures, updateQueueStatus, deleteQueuedCapture, type QueuedCapture } from './db';
+import { initDatabase, listQueuedCaptures, updateQueueStatus, deleteQueuedCapture, type QueuedCapture } from './db';
 import { uploadLocalFile } from './captures.api';
 import { useAuthStore } from '../store/auth.store';
 
@@ -117,6 +117,10 @@ export function pruneUploaded(olderThanDays = 7) {
 
 TaskManager.defineTask(SYNC_TASK_NAME, async () => {
   try {
+    // Android can run this with the app closed: nothing is mounted, so the
+    // queue table and the stored sign-in have to be loaded here.
+    initDatabase();
+    if (!useAuthStore.getState().isHydrated) await useAuthStore.getState().hydrate();
     const result = await processQueue();
     return result.processed > 0
       ? BackgroundFetch.BackgroundFetchResult.NewData
