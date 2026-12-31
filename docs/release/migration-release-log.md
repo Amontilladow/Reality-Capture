@@ -20,6 +20,7 @@ Newest first. Add one entry here in the same change that raises the ceiling or r
 
 | No. | Migration | Change | Release |
 | --- | --- | --- | --- |
+| 144 | cad_policy_empty_tenant_guard | Policy only: the tenant_isolation policies of the four CAD Agent tables (129) get the empty-setting guard of migration 052, so the CAD lease sweep and workstation token check no longer fail on a reused connection; tenant scope unchanged, no row, column or function touched. | The change that raised the ceiling to 144; runs in the deploy that merges it. |
 | 141 | owner_profile | Additive: two new tables, owner_profile (one row) and owner_profile_audit (append-only), with forced RLS: owner scope for writes, system scope SELECT-only for the public read, no DELETE for the app role; nothing existing touched. | 30 Dec 2026, owner's word ("start migration"). Public route stays off until OWNER_PROFILE_PUBLIC is set. |
 | 140 | website_status_and_demo_requests | Additive: four new platform-level tables with system-bypass-only RLS for the public /status page and the /demo form; nothing existing touched. | Website upgrade PR (ceiling raised to 140; 139 held by number at the same time). |
 | 138 | reality_capture | Additive: captures.origin, drawings.camera_map, bim_models.building_id/level_id, capture_points.model_id, one new RLS table plan_registrations; existing evidence photos and camera plans are classified, nothing deleted or moved. | Reality Capture module PR, on the owner's word. |
