@@ -1,7 +1,7 @@
 // Every message about an IFC import that a user may see. The IFC service writes these; the API passes through only
 // these, so technical text stored by older versions never reaches a user. The raw errors belong in the service logs.
 
-import { IFC_PROCESSING_STOPPED_MESSAGE } from './ifc-processing.types';
+import { IFC_PROCESSING_STOPPED_MESSAGE, IFC_STOPPED_FOR_DELETE_MESSAGE } from './ifc-processing.types';
 
 export type IfcErrorKind = 'not_ifc' | 'invalid_data' | 'too_large' | 'storage' | 'database' | 'unknown';
 
@@ -43,7 +43,7 @@ export function userFacingEditMessage(message: string): string {
 
 export function userFacingImportError(error: string): string {
   const known = Object.values(IFC_ERROR_MESSAGES);
-  if (known.includes(error) || error === IFC_PROCESSING_STOPPED_MESSAGE) return error;
+  if (known.includes(error) || error === IFC_PROCESSING_STOPPED_MESSAGE || error === IFC_STOPPED_FOR_DELETE_MESSAGE) return error;
   // Reasons here come from the editor's own checks; only the "Could not apply" ones carried raw text.
   if (error.startsWith(IFC_NONE_APPLIED)) return userFacingEditMessage(error);
   if (error.startsWith(IFC_SAVE_FAILED)) {
