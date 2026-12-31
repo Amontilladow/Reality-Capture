@@ -1,5 +1,5 @@
 -- ══════════════════════════════════════════════════════════════════════════
--- Migration 142: M4OS NEXUS (planning, BOQ, BIM mapping, QS, cost).
+-- Migration 147: M4OS NEXUS (planning, BOQ, BIM mapping, QS, cost).
 --
 -- Additive only: new tables, nothing existing is changed.
 -- IFC elements and quantities stay where the IFC service writes them (bim_elements, bim_element_quantities);

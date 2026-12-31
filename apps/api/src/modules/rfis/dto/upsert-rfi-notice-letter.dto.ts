@@ -1,4 +1,4 @@
-import { IsString, IsUUID } from 'class-validator';
+import { IsString, IsUUID, IsOptional, IsArray, ArrayMaxSize } from 'class-validator';
 
 // Body for PUT :id/letter; create-or-update (schema-level UNIQUE (rfi_id)
 // makes this a real upsert, not a manual exists-check-then-branch). Editing
@@ -14,4 +14,11 @@ export class UpsertRfiNoticeLetterDto {
 
   @IsString()
   body: string;
+
+  // The other RFIs this one letter covers. Omitted keeps what the letter already covers.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(49)
+  @IsUUID('all', { each: true })
+  additionalRfiIds?: string[];
 }

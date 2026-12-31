@@ -103,7 +103,7 @@ Run by the owner. I do not need, and will not accept, any credential. Output fil
 
 6.3.3 Locally, `app_user` is a member of `app_bypass_rls`, a BYPASSRLS role, with the right to `SET ROLE` to it. Migration 057 says that role could not be created on the managed database. If it exists in production with that membership, anyone able to run arbitrary SQL as `app_user` could bypass RLS. Script sections A2 and A3 settle this.
 
-6.3.4 A follow-up migration (not 106 or 107) would guard the 18 policies, force the three tables and revoke the `app_bypass_rls` membership. It is listed as a future work item and is not drafted until the owner has seen the production output.
+6.3.4 A follow-up migration (not 106 or 107) would guard the 18 policies, force the three tables and revoke the `app_bypass_rls` membership. It is listed as a future work item and is not drafted until the owner has seen the production output. Update, 31 December 2026: the policy guards are done, in migrations 144 (CAD tables) and 145 (all others), at the owner's request; the other two items remain open.
 
 ## 7. Deployment strategy that separates the approvals
 

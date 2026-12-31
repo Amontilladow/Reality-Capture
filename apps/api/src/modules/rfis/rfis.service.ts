@@ -204,7 +204,12 @@ export class RfisService {
       LEFT JOIN users u_c ON u_c.id = r.created_by
       LEFT JOIN users u_a ON u_a.id = r.assigned_to
       LEFT JOIN users u_dwg ON u_dwg.id = r.drawing_update_owner_id
-      LEFT JOIN rfi_notice_letters nl ON nl.rfi_id = r.id
+      -- The RFI's own letter, or the combined letter that covers it.
+      LEFT JOIN LATERAL (
+        SELECT status, shared_at FROM rfi_notice_letters
+        WHERE company_id = r.company_id AND (rfi_id = r.id OR r.id = ANY(additional_rfi_ids))
+        LIMIT 1
+      ) nl ON true
       WHERE r.project_id = ${projectId} AND r.company_id = ${companyId}
         AND (${query.status ?? null}::text IS NULL OR r.status = ${query.status ?? null})
         AND (${query.priority ?? null}::text IS NULL OR r.priority = ${query.priority ?? null})
@@ -271,7 +276,7 @@ export class RfisService {
   // always been this route only; a voided RFI stays void). UpdateRfiDto
   // refuses any other status at the HTTP layer; this check covers any other
   // caller. Other fields stay editable at any status, as before.
-  async update(companyId: string, projectId: string, rfiId: string, _userId: string, dto: UpdateRfiDto): Promise<Rfi> {
+  async update(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpdateRfiDto): Promise<Rfi> {
     if (dto.status !== undefined && dto.status !== 'void') {
       throw new BadRequestException(RFI_STATUS_NOT_EDITABLE_MESSAGE);
     }
@@ -292,6 +297,7 @@ export class RfisService {
         subject                  = COALESCE(${dto.subject ?? null}, subject),
         question                 = COALESCE(${dto.question ?? null}, question),
         answer                   = COALESCE(${dto.answer ?? null}, answer),
+        origin_reference         = COALESCE(${dto.originReference ?? null}, origin_reference),
         status                   = CASE WHEN ${voiding} THEN 'void' ELSE status END,
         priority                 = COALESCE(${dto.priority ?? null}, priority),
         discipline               = COALESCE(${dto.discipline ?? null}, discipline),
@@ -308,12 +314,25 @@ export class RfisService {
         drawing_impact_level        = COALESCE(${dto.drawingImpactLevel ?? null}, drawing_impact_level),
         drawing_impact_description  = COALESCE(${dto.drawingImpactDescription ?? null}, drawing_impact_description),
         drawing_update_owner_id     = COALESCE(${dto.drawingUpdateOwnerId ?? null}::uuid, drawing_update_owner_id),
+        time_consumed_hours       = COALESCE(${dto.timeConsumedHours ?? null}, time_consumed_hours),
+        delay_days_to_date        = COALESCE(${dto.delayDaysToDate ?? null}, delay_days_to_date),
+        cost_incurred             = COALESCE(${dto.costIncurred ?? null}, cost_incurred),
+        cost_incurred_note        = COALESCE(${dto.costIncurredNote ?? null}, cost_incurred_note),
         assigned_to      = COALESCE(${dto.assignedTo ?? null}::uuid, assigned_to),
         due_date         = COALESCE(${dto.dueDate ?? null}::timestamptz, due_date),
         updated_at       = NOW()
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
+    // A changed title, question, response, discipline or number is kept in the audit trail, closed RFIs included.
+    const corrected = (['subject', 'question', 'answer', 'discipline', 'originReference'] as const)
+      .filter((k) => dto[k] !== undefined && dto[k] !== existing[k]);
+    if (corrected.length) {
+      await writeRfiAudit(this.db, companyId, projectId, userId, rfiId, existing.subject, 'rfi.details_corrected', {
+        previousValue: Object.fromEntries(corrected.map((k) => [k, existing[k] ?? null])),
+        newValue: Object.fromEntries(corrected.map((k) => [k, dto[k]])),
+      });
+    }
     await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }

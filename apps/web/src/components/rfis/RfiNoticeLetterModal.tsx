@@ -7,7 +7,7 @@ import { Modal } from '../ui/Modal';
 import type { ProjectMember } from '../../lib/api/projects.api';
 import type { RfiListItem } from '../../lib/api/rfis.api';
 import {
-  getRfiLetter, saveRfiLetter, shareRfiLetter, buildDefaultLetterBody, formatMemberRole,
+  getRfiLetter, saveRfiLetter, shareRfiLetter, buildDefaultLetterBody, buildCombinedLetterBody, formatMemberRole,
 } from '../../lib/api/rfi-letters.api';
 import { formatDateTime } from '../../lib/constants/issue-constants';
 import { apiErrorMessage, apiDownload } from '../../lib/api/client';
@@ -20,12 +20,14 @@ const RECIPIENT_TITLE_PRESETS = ['Cost Controller', 'QS Engineer', 'Project Mana
 type RecipientTitlePreset = typeof RECIPIENT_TITLE_PRESETS[number];
 
 export function RfiNoticeLetterModal({
-  open, onClose, projectId, rfi, project, members,
+  open, onClose, projectId, rfi, otherRfis, project, members,
 }: {
   open: boolean;
   onClose: () => void;
   projectId: string;
   rfi: RfiListItem | null;
+  /** Ticked alongside `rfi`: one letter covers them all. */
+  otherRfis?: RfiListItem[];
   project?: Project;
   members: ProjectMember[];
 }) {
@@ -67,14 +69,10 @@ export function RfiNoticeLetterModal({
       setCustomTitle('');
       const senderName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}`.trim() : '';
       const senderMember = members.find((m) => m.userId === currentUser?.id);
-      setBody(buildDefaultLetterBody({
-        rfi,
-        project,
-        recipientName: '',
-        recipientTitle: 'Cost Controller',
-        senderName,
-        senderTitle: formatMemberRole(senderMember?.role),
-      }));
+      const common = { project, recipientTitle: 'Cost Controller', senderName, senderTitle: formatMemberRole(senderMember?.role) };
+      setBody(otherRfis?.length
+        ? buildCombinedLetterBody({ ...common, rfis: [rfi, ...otherRfis] })
+        : buildDefaultLetterBody({ ...common, rfi, recipientName: '' }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, rfi?.id, letterQuery.data, letterQuery.isLoading]);
@@ -90,7 +88,10 @@ export function RfiNoticeLetterModal({
       if (!recipientUserId) throw new Error('Select a recipient.');
       if (!resolvedTitle) throw new Error('Enter a title for the recipient.');
       if (!body.trim()) throw new Error('Letter body cannot be empty.');
-      return saveRfiLetter(projectId, rfi.id, { recipientUserId, recipientTitle: resolvedTitle, body });
+      return saveRfiLetter(projectId, rfi.id, {
+        recipientUserId, recipientTitle: resolvedTitle, body,
+        additionalRfiIds: otherRfis?.length ? otherRfis.map((r) => r.id) : undefined,
+      });
     },
     onSuccess: (saved) => {
       setError('');
@@ -132,6 +133,12 @@ export function RfiNoticeLetterModal({
     <Modal open={open} onClose={onClose} title={`Notice letter: ${rfi.rfiNumber ?? rfi.subject}`} wide>
       <div className="space-y-4">
         {error && <p className="field-error">{error}</p>}
+        {(otherRfis?.length || letter?.additionalRfiIds?.length) ? (
+          <p className="text-xs text-ink-500">
+            One letter for {1 + (otherRfis?.length || letter?.additionalRfiIds?.length || 0)} RFIs.
+            {letterExists && otherRfis?.length ? ' A letter already exists: add the newly ticked RFIs to its text, then save.' : ''}
+          </p>
+        ) : null}
 
         {isShared && letter?.sharedAt && (
           <p className="text-xs text-ok flex items-center gap-2">

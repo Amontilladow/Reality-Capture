@@ -24,33 +24,39 @@ describe('validateLeaveData', () => {
   });
 });
 
+const who = { employeeNo: 'M4-1', email: 'a@m4.test' };
+
 describe('validateItData', () => {
+  it('needs the employee number and a valid email from the requester', () => {
+    expect(() => validateItData({ items: ['email_id'], team: 'mep', email: 'a@m4.test' })).toThrow(/employee number/i);
+    expect(() => validateItData({ items: ['email_id'], team: 'mep', employeeNo: '1', email: 'nope' })).toThrow(/email/i);
+  });
   it('accepts the new joiner bundle and de-duplicates', () => {
-    const r = validateItData({ items: [...IT_BUNDLES.new_joiner.items, 'email_id'], reason: 'New Joiner', team: 'civil' });
+    const r = validateItData({ ...who, items: [...IT_BUNDLES.new_joiner.items, 'email_id'], reason: 'New Joiner', team: 'civil' });
     expect(r.items).toEqual(IT_BUNDLES.new_joiner.items);
   });
   it('rejects empty, unknown and unexplained "other" items', () => {
-    expect(() => validateItData({ items: [], team: 'mep' })).toThrow(RequestValidationError);
-    expect(() => validateItData({ items: ['nuclear_reactor'], team: 'mep' })).toThrow(RequestValidationError);
-    expect(() => validateItData({ items: ['other_hardware'], team: 'mep' })).toThrow(RequestValidationError);
-    expect(() => validateItData({ items: ['other_hardware'], otherHardware: 'Dock', team: 'mep' })).not.toThrow();
+    expect(() => validateItData({ ...who, items: [], team: 'mep' })).toThrow(RequestValidationError);
+    expect(() => validateItData({ ...who, items: ['nuclear_reactor'], team: 'mep' })).toThrow(RequestValidationError);
+    expect(() => validateItData({ ...who, items: ['other_hardware'], team: 'mep' })).toThrow(RequestValidationError);
+    expect(() => validateItData({ ...who, items: ['other_hardware'], otherHardware: 'Dock', team: 'mep' })).not.toThrow();
   });
   it('keeps Desktop PC and Laptop as two separate, independently selectable items', () => {
     expect(IT_ITEMS.desktop_pc.label).toMatch(/Desktop PC/);
     expect(IT_ITEMS.laptop.label).toMatch(/Laptop/);
-    expect(validateItData({ items: ['desktop_pc'], team: 'civil' }).items).toEqual(['desktop_pc']);
-    expect(validateItData({ items: ['laptop'], team: 'civil' }).items).toEqual(['laptop']);
-    expect(validateItData({ items: ['desktop_pc', 'laptop'], team: 'civil' }).items).toEqual(['desktop_pc', 'laptop']);
+    expect(validateItData({ ...who, items: ['desktop_pc'], team: 'civil' }).items).toEqual(['desktop_pc']);
+    expect(validateItData({ ...who, items: ['laptop'], team: 'civil' }).items).toEqual(['laptop']);
+    expect(validateItData({ ...who, items: ['desktop_pc', 'laptop'], team: 'civil' }).items).toEqual(['desktop_pc', 'laptop']);
   });
   it('still accepts the old combined option on existing requests, but not alongside the new ones', () => {
-    expect(validateItData({ items: ['desktop_laptop'], team: 'mep' }).items).toEqual(['desktop_laptop']);
-    expect(() => validateItData({ items: ['desktop_laptop', 'laptop'], team: 'mep' })).toThrow(RequestValidationError);
+    expect(validateItData({ ...who, items: ['desktop_laptop'], team: 'mep' }).items).toEqual(['desktop_laptop']);
+    expect(() => validateItData({ ...who, items: ['desktop_laptop', 'laptop'], team: 'mep' })).toThrow(RequestValidationError);
   });
   it('requires the responsible team, Civil or MEP, and saves it', () => {
-    expect(() => validateItData({ items: ['email_id'] })).toThrow(/responsible team/i);
-    expect(() => validateItData({ items: ['email_id'], team: 'hvac' })).toThrow(/responsible team/i);
-    expect(validateItData({ items: ['email_id'], team: 'civil' }).team).toBe('civil');
-    expect(validateItData({ items: ['email_id'], team: 'mep' }).team).toBe('mep');
+    expect(() => validateItData({ ...who, items: ['email_id'] })).toThrow(/responsible team/i);
+    expect(() => validateItData({ ...who, items: ['email_id'], team: 'hvac' })).toThrow(/responsible team/i);
+    expect(validateItData({ ...who, items: ['email_id'], team: 'civil' }).team).toBe('civil');
+    expect(validateItData({ ...who, items: ['email_id'], team: 'mep' }).team).toBe('mep');
   });
   it('the bundle only names real items', () => {
     for (const i of IT_BUNDLES.new_joiner.items) expect(IT_ITEMS[i]).toBeDefined();
@@ -73,20 +79,18 @@ describe('validateGenericData', () => {
 
 describe('buildSteps', () => {
   it('leave: skips the optional Projects Director unless the project has one', () => {
-    expect(buildSteps(LEAVE_CHAIN, { direct: null, projectDirectors: [] }).map((s) => s.role)).toEqual(['department_head', 'operations_manager', 'hr_admin_manager', 'general_manager']);
-    expect(buildSteps(LEAVE_CHAIN, { direct: null, projectDirectors: ['d1'] }).map((s) => s.role)).toEqual(['department_head', 'projects_director', 'operations_manager', 'hr_admin_manager', 'general_manager']);
+    expect(buildSteps(LEAVE_CHAIN, { direct: 'm', projectDirectors: [] }).map((s) => s.role)).toEqual(['direct_manager', 'operations_manager', 'hr_admin_manager', 'general_manager']);
+    expect(buildSteps(LEAVE_CHAIN, { direct: 'm', projectDirectors: ['d1'] }).map((s) => s.role)).toEqual(['direct_manager', 'projects_director', 'operations_manager', 'hr_admin_manager', 'general_manager']);
   });
   it('numbers steps 1..n without gaps', () => {
     expect(buildSteps(LEAVE_CHAIN, { direct: null, projectDirectors: [] }).map((s) => s.seq)).toEqual([1, 2, 3, 4]);
   });
-  it('IT: the direct manager is the named line manager, or the department head role when there is none', () => {
-    const named = buildSteps(IT_CHAIN, { direct: 'm1', projectDirectors: [] })[0];
-    expect(named).toMatchObject({ role: 'direct_manager', userId: 'm1' });
-    expect(buildSteps(IT_CHAIN, { direct: null, projectDirectors: [] })[0]).toMatchObject({ role: 'department_head', userId: null });
+  it('leave: the direct manager is the named line manager, or the Engineering Manager when there is none', () => {
+    expect(buildSteps(LEAVE_CHAIN, { direct: 'm1', projectDirectors: [] })[0]).toMatchObject({ role: 'direct_manager', userId: 'm1' });
+    expect(buildSteps(LEAVE_CHAIN, { direct: null, projectDirectors: [] })[0]).toMatchObject({ role: 'engineering_manager', userId: null });
   });
-  it('ends with the IT fulfilment step', () => {
-    const s = buildSteps(IT_CHAIN, { direct: null, projectDirectors: [] });
-    expect(s[s.length - 1]).toMatchObject({ role: 'it_manager', action: 'fulfil' });
+  it('IT: Engineering Manager then Operations Manager, nothing else', () => {
+    expect(buildSteps(IT_CHAIN, { direct: 'm1', projectDirectors: [] }).map((s) => [s.role, s.userId])).toEqual([['engineering_manager', null], ['operations_manager', null]]);
   });
 });
 
@@ -110,7 +114,7 @@ describe('IT items added for engineering teams', () => {
   const wanted = ['monitor', 'screen_extender', 'portable_hdd', 'headphones', 'ups', 'keyboard_mouse', 'docking_station', 'webcam', 'autodesk_software', 'bluebeam', 'acc_access', 'vpn_access'];
   it('exist and can be requested', () => {
     for (const k of wanted) expect(IT_ITEMS[k]).toBeDefined();
-    expect(validateItData({ items: wanted, team: 'mep' }).items).toEqual(wanted);
+    expect(validateItData({ ...who, items: wanted, team: 'mep' }).items).toEqual(wanted);
   });
   it('the screen, portable hard disk, laptop screen extender, headphones and UPS are hardware', () => {
     for (const k of ['monitor', 'portable_hdd', 'screen_extender', 'headphones', 'ups']) expect(IT_ITEMS[k].group).toBe('hardware');

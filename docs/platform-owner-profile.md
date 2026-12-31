@@ -70,10 +70,10 @@ with no user name or password; LinkedIn only on `linkedin.com`; email must look 
 CV file name stripped to safe characters and forced to `.pdf`. Applied on save, on publish and on every public read.
 `toPublicOwnerProfile` is a fixed whitelist (no storage keys, no internal ids, no draft).
 
-## 4. Database: migration 141 (held)
+## 4. Database: migration 141 (released 30 Dec 2026)
 
-File: `apps/api/src/database/pending-migrations/141_owner_profile.sql`. Not executed: it sits in
-`pending-migrations/` and 141 is above `APPROVED_MIGRATION_CEILING` (140).
+File: `apps/api/src/database/migrations/141_owner_profile.sql`. Released on the owner's word: the ceiling is 141. The
+public route stays off until `OWNER_PROFILE_PUBLIC` is set.
 
 - `owner_profile`: one row (`id = 1`, enforced). `draft` JSONB, `published` JSONB (NULL = unpublished), draft and
   published photo/CV keys, `published_at`, `updated_by`, `updated_at`. Size checks on both JSONB columns.

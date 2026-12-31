@@ -76,11 +76,6 @@ export class EdarNoteDto {
   note?: string;
 }
 
-export class EdarReviewerDto {
-  @IsUUID()
-  reviewerId!: string;
-}
-
 export class EdarAssignDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsUUID('all', { each: true })
   applicabilityIds!: string[];
@@ -123,6 +118,11 @@ export class EdarVerifyDto {
 export class EdarJustificationDto {
   @IsString() @MaxLength(4000)
   justification!: string;
+}
+
+export class EdarAssignReviewerDto {
+  @IsUUID()
+  reviewerId!: string;
 }
 
 export class EdarExternalApprovalDto {

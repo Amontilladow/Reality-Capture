@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { categoryCan, getOrgCategory, SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
+import { categoryCan, hasFullAccessByRole, getOrgCategory, SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { useAuthStore } from '../../store/auth.store';
 import type { Animation } from 'react-useanimations';
 import { WithAnimatedIcon } from '../ui/AnimatedIcon';
@@ -28,7 +28,8 @@ export function QuickActions({ projectId, projectRole, onNewTask, onNewReminder 
   const companyRestricted = Boolean(role && (SITE_RESTRICTED_COMPANY_ROLES as readonly string[]).includes(role));
   const siteAllowed = companyRestricted ? ['issues_snags'] : projectRole === 'site_engineer' ? ['issues_snags', 'drawings'] : null;
   const can = (module: Parameters<typeof categoryCan>[1]) =>
-    (!siteAllowed || siteAllowed.includes(module)) && (superUser || categoryCan(cat, module, 'create'));
+    (hasFullAccessByRole(role) && ['drawings', 'rfis', 'bim'].includes(module)) ||
+    ((!siteAllowed || siteAllowed.includes(module)) && (superUser || categoryCan(cat, module, 'create')));
   const base = `/projects/${projectId}`;
   const links = [
     can('drawings') && { to: `${base}/site-drawings?new=1`, label: 'Upload drawing', anim: aUpload },

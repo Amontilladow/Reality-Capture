@@ -56,9 +56,12 @@ export function RfiStatusStrip({ projectId, rfi, canEditQuery, canManageRfis, on
               {rfi.discipline === 'other' && rfi.disciplineOther ? ` (${rfi.disciplineOther})` : ''}
             </span>
           )}
-          <span className={`badge ${TIMER_BADGE_CLASS[dueTimer.state]}`} title={`Due ${formatDeadline(rfi.dueDate)}`}>
-            {dueTimer.label}
-          </span>
+          {/* The timer of a finished RFI only repeats its status ("Closed" twice). */}
+          {dueTimer.label !== RFI_WORKFLOW_STATUS_LABELS[rfi.status] && (
+            <span className={`badge ${TIMER_BADGE_CLASS[dueTimer.state]}`} title={`Due ${formatDeadline(rfi.dueDate)}`}>
+              {dueTimer.label}
+            </span>
+          )}
           {/* Drawing/Model Updated never shows any control at all when
               status is 'no'; there is deliberately no third "not
               applicable" state to render around (see migration 044's

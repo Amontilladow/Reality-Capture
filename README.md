@@ -34,7 +34,7 @@ Monorepo (pnpm workspaces):
 | `apps/adm-gis-prep` | Python tool (CLI + local web UI) that prepares CAD drawings for ADM SDD / DRM BDMS GIS submission and produces a provisional, non-official QC report. Also runs inside `engineeringos-ai-service` behind the **GIS Preparation** project module (`apps/api/src/modules/gis-prep`) | Implemented (DXF-first MVP) |
 | `tools/bim-debug` | Forensic tooling for BIM geometry-pipeline regressions | Implemented; its regression test needs a real IFC fixture not committed to the repo (self-skips otherwise) |
 
-API modules (58, one per folder in `apps/api/src/modules`; each has real
+API modules (60, one per folder in `apps/api/src/modules`; each has real
 controllers/services, not stubs). Near-namesakes are noted as siblings.
 Full verification history is in `engineering-review/CURRENT_STATUS.md`.
 

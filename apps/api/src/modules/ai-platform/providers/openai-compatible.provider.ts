@@ -8,6 +8,12 @@ import type {
 import { AI_MAX_RETRIES, AI_REQUEST_TIMEOUT_MS } from './ai-provider.interface';
 import { errorMessage } from '../../../common/exceptions/error-message';
 
+// Cloudflare Workers AI adds what a call cost, in Neurons, to the usual token counts.
+const neuronsOf = (usage: object | null | undefined): { neurons?: number } => {
+  const neurons = (usage as { neurons?: unknown } | null | undefined)?.neurons;
+  return typeof neurons === 'number' ? { neurons } : {};
+};
+
 // One implementation backs three provider names (OpenAI itself, a
 // self-hosted/enterprise "custom_openai_compatible" endpoint, and Ollama)
 // because all three speak the same Chat Completions API shape; Ollama
@@ -28,6 +34,8 @@ export class OpenAICompatibleProvider implements AIProvider {
     private readonly model: string,
     private readonly providerLabel: string,
     baseURL?: string,
+    // Vendor-specific request fields for every question (e.g. switching a reasoning model's thinking off).
+    private readonly extraBody: Record<string, unknown> = {},
   ) {
     // Ollama commonly needs no API key at all (local, unauthenticated);
     // the SDK requires a non-empty string, so this is a harmless placeholder
@@ -42,6 +50,7 @@ export class OpenAICompatibleProvider implements AIProvider {
 
   async generateResponse({ systemPrompt, messages, maxTokens = 1024, signal }: GenerateResponseInput): Promise<GenerateResponseResult> {
     const response = await this.client.chat.completions.create({
+      ...this.extraBody,
       model: this.model,
       max_tokens: maxTokens,
       messages: [
@@ -53,11 +62,13 @@ export class OpenAICompatibleProvider implements AIProvider {
       text: response.choices[0]?.message?.content ?? '',
       inputTokens: response.usage?.prompt_tokens,
       outputTokens: response.usage?.completion_tokens,
+      ...neuronsOf(response.usage),
     };
   }
 
   async *streamResponse({ systemPrompt, messages, maxTokens = 1024, signal }: GenerateResponseInput): AsyncIterable<StreamChunk> {
     const body = {
+      ...this.extraBody,
       model: this.model,
       max_tokens: maxTokens,
       stream: true as const,
@@ -84,12 +95,13 @@ export class OpenAICompatibleProvider implements AIProvider {
       if (text) yield { type: 'text', text };
       if (chunk.usage) usage = chunk.usage;
     }
-    yield { type: 'usage', inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens };
+    yield { type: 'usage', inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens, ...neuronsOf(usage) };
   }
 
   async classifyRequest(question: string): Promise<ClassifyRequestResult> {
     try {
       const response = await this.client.chat.completions.create({
+        ...this.extraBody,
         model: this.model,
         max_tokens: 10,
         messages: [{
@@ -98,7 +110,7 @@ export class OpenAICompatibleProvider implements AIProvider {
         }],
       });
       const answer = (response.choices[0]?.message?.content ?? '').trim().toUpperCase();
-      return { inDomain: answer.startsWith('ALLOW') };
+      return { inDomain: answer.startsWith('ALLOW'), ...neuronsOf(response.usage) };
     } catch (err) {
       this.logger.warn(`classifyRequest failed, defaulting to blocked: ${errorMessage(err)}`);
       return { inDomain: false, reason: 'classification_unavailable' };
@@ -113,6 +125,7 @@ export class OpenAICompatibleProvider implements AIProvider {
   async selectTools(question: string, tools: ToolDefinition[]): Promise<SelectToolsResult> {
     try {
       const response = await this.client.chat.completions.create({
+        ...this.extraBody,
         model: this.model,
         max_tokens: 1024,
         tools: tools.map((t) => ({
@@ -125,7 +138,7 @@ export class OpenAICompatibleProvider implements AIProvider {
         }],
       });
       const calls = response.choices[0]?.message?.tool_calls ?? [];
-      return { toolCalls: calls.filter((c) => c.type === 'function').map((c) => ({ name: c.function.name })) };
+      return { toolCalls: calls.filter((c) => c.type === 'function').map((c) => ({ name: c.function.name })), ...neuronsOf(response.usage) };
     } catch (err) {
       this.logger.warn(`selectTools failed: ${errorMessage(err)}`);
       return { toolCalls: [], failed: true };

@@ -121,7 +121,7 @@ describe('IfcProcessingProcessor.handle', () => {
     expect(t.storage.download).toHaveBeenCalledWith('c1/ifc/m1.ifc');
     const stages = t.repo.updateProgress.mock.calls.map((c) => c[2]);
     expect(stages).toEqual([
-      'downloading', 'parsing', 'extracting_hierarchy', 'extracting_properties', 'extracting_quantities',
+      'downloading', 'parsing', 'extracting_hierarchy', 'extracting_properties',
       'extracting_materials', 'extracting_classifications', 'extracting_relationships',
       'generating_fragments', 'uploading_fragments', 'finalizing',
     ]);
@@ -196,6 +196,18 @@ describe('IfcProcessingProcessor.handle', () => {
     expect(finalized.warnings.join(' ')).not.toContain('wasm');
     expect(t.buildSpy.mock.calls[0][0].fragmentsGenerated).toBe(false);
     expect(t.buildSpy.mock.calls[0][0].status).toBe('SUCCESS');
+  });
+
+  it('keeps writing real progress to the row while elements are being read', async () => {
+    const t = setup();
+    let now = 0;
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => (now += 3000));
+    await t.processor.handle(t.job);
+    clock.mockRestore();
+    const during = t.repo.updateProgress.mock.calls.filter((c) => c[2] === 'extracting_properties').map((c) => c[3]);
+    expect(during.length).toBeGreaterThan(1);
+    expect(during).toEqual([...during].sort((a, b) => a - b));
+    expect(Math.max(...during)).toBe(55); // the end of the properties/quantities/materials stretch
   });
 
   it('skips stages already completed on a resumed job', async () => {

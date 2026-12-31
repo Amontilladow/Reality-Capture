@@ -218,7 +218,8 @@ export function RfiActionBar({ projectId, rfi, permissions, answerDraft, onRespo
           </AnimatedButton>
         )}
 
-        <AnimatedButton animation={aDownload} onClick={pdf.run} disabled={pdf.pending} className="btn-secondary !px-4 !py-2 ml-auto">
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
+        <AnimatedButton animation={aDownload} onClick={pdf.run} disabled={pdf.pending} className="btn-secondary !px-4 !py-2">
           {pdf.pending ? 'Preparing…' : 'Download PDF'}
         </AnimatedButton>
         <AnimatedButton animation={aDownload}
@@ -229,6 +230,7 @@ export function RfiActionBar({ projectId, rfi, permissions, answerDraft, onRespo
         >
           {xls.pending ? 'Preparing…' : 'Download XLS'}
         </AnimatedButton>
+        </div>
       </div>
     </>
   );

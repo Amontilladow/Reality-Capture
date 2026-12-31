@@ -18,7 +18,7 @@ describe('selectMigrations (release control for the pre-deploy runner)', () => {
   it('a held file stays held even when it is the only pending one, and an applied file above the ceiling is only skipped', () => {
     expect(selectMigrations(['109_y.sql'], none, 107)).toEqual({ run: [], skipped: [], held: ['109_y.sql'] });
     expect(selectMigrations(['109_y.sql'], new Set(['109_y.sql']), 107)).toEqual({ run: [], skipped: ['109_y.sql'], held: [] });
-    expect([...HELD_MIGRATION_NUMBERS].sort()).toEqual([127, 128, 139, 141]);
+    expect([...HELD_MIGRATION_NUMBERS].sort()).toEqual([127, 128, 139]);
   });
   it('an unnumbered or malformed name is never approved implicitly; non-sql files are ignored', () => {
     expect(migrationNumber('notes.sql')).toBe(Number.POSITIVE_INFINITY);

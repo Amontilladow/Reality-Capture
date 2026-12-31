@@ -12,7 +12,7 @@ import { DrawingsService } from '../drawings/drawings.service';
 import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
 import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { QaqcService } from '../qaqc/qaqc.service';
-import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, type QaqcRecordType } from '@engineeringos/types';
+import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, isEdarReleased, type QaqcRecordType } from '@engineeringos/types';
 import { SubmittalsService } from '../submittals/submittals.service';
 import { TransmittalsService } from '../transmittals/transmittals.service';
 import { QaInspectionsService } from '../qa-inspections/qa-inspections.service';
@@ -277,9 +277,12 @@ export class AiToolsService {
         totalDrawings: total,
         shown: data.length,
         countsByWorkflowStatus: byStatus,
+        // The consultant's status alone never clears a drawing for site; only the M4 Engineering release does.
+        shownReleasedForConstruction: data.filter((d) => d.currentRevision && isEdarReleased(d.currentRevision)).length,
         drawings: data.map((d) => ({
           drawingNumber: d.drawingNumber, title: d.drawingTitle, discipline: d.discipline, level: d.floorOrLevel,
-          buildingOrZone: d.buildingOrZone, revision: d.currentRevision?.revisionNumber, workflowStatus: d.currentWorkflowStatus,
+          buildingOrZone: d.buildingOrZone, revision: d.currentRevision?.revisionNumber, consultantStatus: d.currentWorkflowStatus,
+          releasedForConstruction: !!d.currentRevision && isEdarReleased(d.currentRevision),
           issueDate: d.currentRevision?.issueDate, responsibleSubcontractor: d.responsibleSubcontractor,
         })),
       },

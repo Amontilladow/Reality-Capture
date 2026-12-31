@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { REVIEWER_SQL } from './edar-queries';
 import type { TransactionSql } from 'postgres';
 import {
+  EDAR_ASSIGN_REVIEWER_ROLES,
   EDAR_CODE_TO_STATUS, EDAR_DEFAULT_SLA, EDAR_ESCALATION_COMPANY_ROLES, EDAR_REVIEWER_COMPANY_ROLES, M4_RELEASE_STATUS_LABELS,
   addSlaHours, canBeAssignedEdarByRole, canViewUnreleasedOriginalByRole, canReviewEdarByRole, isConsultantApproved, isEdarActionClosed,
   type Actor, type CompanyRole, type EdarAction, type EdarActionStatus, type EdarComment, type EdarConsultantCode, type EdarCycle,
@@ -237,6 +239,8 @@ export class EdarService {
   }
 
   private async markDisposition(sql: Sql, c: CycleRow, userId: string): Promise<void> {
+    // The reviewer named on the drawing is whoever is signed in and decides; nobody picks it from a list.
+    await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${userId} WHERE id = ${c.id}`;
     if (c.firstDispositionAt) return;
     await sql`UPDATE drawing_review_cycles SET first_disposition_at = now(), first_disposition_by = ${userId} WHERE id = ${c.id} AND first_disposition_at IS NULL`;
     c.firstDispositionAt = new Date();
@@ -293,7 +297,7 @@ export class EdarService {
           await sql`
             UPDATE drawing_review_cycles SET submitted_by = ${u.id}, submitted_at = ${now}, submission_note = ${input.note?.trim() || null},
               consultant_status = ${status}, sla_due_at = ${due}, reminder_due_at = ${reminder}, escalation_due_at = ${escalation},
-              responsible_reviewer_id = coalesce(responsible_reviewer_id, ${settings.defaultReviewerId}), updated_at = now()
+              updated_at = now()
             WHERE id = ${c.id}`;
           c.submittedAt = now; c.slaDueAt = due;
         }
@@ -384,23 +388,28 @@ export class EdarService {
       const d = await this.loadDrawing(sql, projectId, drawingId);
       const c = await this.ensureCycle(sql, d);
       if (c.status === 'PENDING_REVIEW' || c.status === 'REVIEW_REQUIRED') await this.setCycleStatus(sql, c, 'UNDER_REVIEW', u.id, 'review.started');
-      if (!c.responsibleReviewerId) await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${u.id} WHERE id = ${c.id}`;
+      await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${u.id} WHERE id = ${c.id}`;
     });
     return this.getDrawingReview(u, projectId, drawingId);
   }
 
-  async setReviewer(u: User, projectId: string, drawingId: string, reviewerId: string): Promise<EdarDrawingReview> {
-    await this.assertReviewer(u, projectId);
-    await this.db.withTenant(u.companyId, async (sql) => {
-      await this.assertReviewerUser(sql, u.companyId, projectId, reviewerId);
+  // Cover for an unavailable reviewer (Technical Manager / super admin only). Whoever then acts becomes the reviewer.
+  async assignReviewer(u: User, projectId: string, drawingId: string, reviewerId: string): Promise<EdarDrawingReview> {
+    if (!(EDAR_ASSIGN_REVIEWER_ROLES as readonly string[]).includes(u.companyRole)) {
+      throw new ForbiddenException('Only the Technical Manager or a super admin can assign a reviewer.');
+    }
+    await this.assertAccess(u, projectId);
+    const number = await this.db.withTenant(u.companyId, async (sql) => {
       const d = await this.loadDrawing(sql, projectId, drawingId);
+      if (d.m4ReleaseStatus === 'RELEASED') throw new ConflictException('This revision is already released: its reviewer is the person who released it.');
+      await this.assertReviewerUser(sql, u.companyId, projectId, reviewerId);
       const c = await this.ensureCycle(sql, d);
-      // Reassignment never resets the SLA clock: sla_due_at is not touched.
       await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${reviewerId}, updated_at = now() WHERE id = ${c.id}`;
-      await this.event(sql, u.companyId, projectId, { drawingId, revisionId: d.revisionId, cycleId: c.id, actorId: u.id, action: 'reviewer.assigned', detail: { from: c.responsibleReviewerId, to: reviewerId } });
+      await this.event(sql, u.companyId, projectId, { drawingId, revisionId: d.revisionId, cycleId: c.id, actorId: u.id, action: 'reviewer.assigned', detail: { reviewerId } });
       await this.audit(sql, u, projectId, 'edar.reviewer_assigned', 'site_drawing', drawingId, { reviewerId });
+      return d.drawingNumber;
     });
-    void this.notifyUsers(u.companyId, projectId, [reviewerId], drawingId, 'edar_review_requested', 'You are the responsible engineering reviewer', null, u.id).catch(() => undefined);
+    void this.notifyUsers(u.companyId, projectId, [reviewerId], drawingId, 'edar_action_assigned', `You are assigned to review ${number}`, null, u.id).catch(() => undefined);
     return this.getDrawingReview(u, projectId, drawingId);
   }
 
@@ -638,7 +647,7 @@ export class EdarService {
         INSERT INTO drawing_release_records (company_id, project_id, drawing_id, revision_id, cycle_id, release_ref, drawing_number, revision_number,
           consultant_status, reviewer_id, reviewer_name, authorized_by, authorized_role, release_mode, verification_summary, note)
         VALUES (${u.companyId}, ${projectId}, ${drawingId}, ${d.revisionId!}, ${c.id}, ${ref}, ${d.drawingNumber}, ${d.revisionNumber!},
-          ${d.workflowStatus!}, ${c.responsibleReviewerId ?? u.id}, ${me?.name ?? 'M4 Engineering'}, ${u.id}, ${u.companyRole}, ${acts.length ? 'after_actions' : 'direct'},
+          ${d.workflowStatus!}, ${u.id}, ${me?.name ?? 'M4 Engineering'}, ${u.id}, ${u.companyRole}, ${acts.length ? 'after_actions' : 'direct'},
           ${sql.json(asJson(acts.map((a) => ({ commentRef: a.commentRef, status: a.status, verifiedBy: a.verifiedByName, justification: a.justification }))))},
           ${note?.trim() || null})`;
       await this.markDisposition(sql, c, u.id);
@@ -715,9 +724,9 @@ export class EdarService {
       if (!dr) throw new NotFoundException('Drawing not found in this project.');
       const settings = await this.loadSettings(sql, projectId);
       const name = (alias: string) => sql.unsafe(`NULLIF(btrim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), '')`);
-      const [cyc] = dr.currentRevisionId ? await sql<(CycleRow & { submittedByName: string | null; reviewerName: string | null })[]>`
-        SELECT c.*, ${name('us')} AS submitted_by_name, ${name('ur')} AS reviewer_name FROM drawing_review_cycles c
-        LEFT JOIN users us ON us.id = c.submitted_by LEFT JOIN users ur ON ur.id = c.responsible_reviewer_id
+      const [cyc] = dr.currentRevisionId ? await sql<(CycleRow & { submittedByName: string | null; reviewerName: string | null; reviewerUserId: string | null })[]>`
+        SELECT c.*, ${name('us')} AS submitted_by_name, ${name('ur')} AS reviewer_name, ur.id AS reviewer_user_id FROM drawing_review_cycles c
+        LEFT JOIN users us ON us.id = c.submitted_by LEFT JOIN users ur ON ur.id = ${sql.unsafe(REVIEWER_SQL)}
         WHERE c.revision_id = ${dr.currentRevisionId} ORDER BY (c.closed_at IS NULL) DESC, c.created_at DESC LIMIT 1` : [];
       const commentRows = await sql<{ id: string; commentRef: string; scope: 'drawing' | 'package'; packageLabel: string | null; appliesToEntirePackage: boolean; originalText: string; pageRef: string | null; locationRef: string | null; discipline: string | null; requiredAction: string | null; createdByName: string | null; createdAt: Date }[]>`
         SELECT c.id, c.comment_ref, c.scope, c.package_label, c.applies_to_entire_package, c.original_text, c.page_ref, c.location_ref, c.discipline,
@@ -744,14 +753,15 @@ export class EdarService {
         id: cyc.id, drawingId: cyc.drawingId, revisionId: cyc.revisionId, status: cyc.status, origin: cyc.origin, holdKind: cyc.holdKind,
         holdReason: cyc.holdReason, holdClarification: cyc.holdClarification, consultantStatus: cyc.consultantStatus, submittedBy: cyc.submittedBy,
         submittedByName: cyc.submittedByName, submittedAt: iso(cyc.submittedAt), submissionNote: cyc.submissionNote, slaDueAt: iso(cyc.slaDueAt),
-        firstDispositionAt: iso(cyc.firstDispositionAt), responsibleReviewerId: cyc.responsibleReviewerId, responsibleReviewerName: cyc.reviewerName,
+        firstDispositionAt: iso(cyc.firstDispositionAt), responsibleReviewerId: cyc.reviewerUserId, responsibleReviewerName: cyc.reviewerName,
         closedAt: iso(cyc.closedAt), closedReason: cyc.closedReason, createdAt: iso(cyc.createdAt)!,
       } : null;
       return {
         drawingId, documentCategory: dr.documentCategory as EdarDrawingReview['documentCategory'], currentRevisionId: dr.currentRevisionId,
         m4ReleaseStatus: dr.m4ReleaseStatus, cycle, comments, releases, events,
         activeRelease: releases.find((r) => r.revisionId === dr.currentRevisionId && !r.invalidatedAt) ?? null,
-        canReview: canReviewEdarByRole(u.companyRole), canSubmit: true, settings,
+        canReview: canReviewEdarByRole(u.companyRole), canSubmit: true,
+        canAssignReviewer: (EDAR_ASSIGN_REVIEWER_ROLES as readonly string[]).includes(u.companyRole), settings,
       };
     });
   }
@@ -781,7 +791,7 @@ export class EdarService {
         WHERE a.project_id = ${projectId} AND a.status IN ('OPEN', 'ASSIGNED', 'PENDING_VERIFICATION') GROUP BY 1 ORDER BY 2 DESC, 1`;
       const overdueItems = await sql<{ drawingId: string; drawingNumber: string; revisionNumber: string; slaDueAt: Date; reviewerName: string | null }[]>`
         SELECT c.drawing_id, d.drawing_number, r.revision_number, c.sla_due_at, NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS reviewer_name
-        FROM drawing_review_cycles c JOIN site_drawings d ON d.id = c.drawing_id JOIN site_drawing_revisions r ON r.id = c.revision_id LEFT JOIN users u ON u.id = c.responsible_reviewer_id
+        FROM drawing_review_cycles c JOIN site_drawings d ON d.id = c.drawing_id JOIN site_drawing_revisions r ON r.id = c.revision_id LEFT JOIN users u ON u.id = ${sql.unsafe(REVIEWER_SQL)}
         WHERE c.project_id = ${projectId} AND c.closed_at IS NULL AND c.sla_due_at < now() AND c.first_disposition_at IS NULL ORDER BY c.sla_due_at LIMIT 20`;
       const mine = await sql<{ applicabilityId: string; drawingId: string; drawingNumber: string; commentRef: string; status: EdarActionStatus; dueDate: Date | null }[]>`
         SELECT a.id AS applicability_id, a.drawing_id, d.drawing_number, c.comment_ref, a.status, a.due_date

@@ -66,7 +66,7 @@ services:
         sync: false # pins the owner identity to the owner's own company id(s)
       # 'true' re-opens Engineering Tools / GIS to ordinary users. Default (unset) keeps them owner-only.
       - key: ENGINEERING_TOOLS_PUBLIC
-        value: "false"
+        value: "true"
       # Reality Capture is owner-only until this is true.
       - key: REALITY_CAPTURE_PUBLIC
         value: "false"
@@ -194,6 +194,22 @@ services:
         sync: false
       - key: CUSTOM_OPENAI_MODEL
         sync: false
+      # Cloudflare Workers AI for Mujax and the AI assistant. Both are filled in manually in
+      # the dashboard; until both are set Cloudflare is skipped. The token needs only "Workers AI: Read".
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      # Stops below Cloudflare's free 10,000 Neurons a day (reset 00:00 UTC).
+      - key: CLOUDFLARE_AI_DAILY_NEURONS
+        value: "9000"
+      # auto (Cloudflare, then AI_PROVIDER above), cloudflare, platform or off.
+      - key: MUJAX_AI_PROVIDER
+        value: auto
+      # auto sends assistant questions, with the project data they need, to Cloudflare first, then to
+      # AI_PROVIDER. platform: AI_PROVIDER only.
+      - key: ASSISTANT_AI_PROVIDER
+        value: auto
       # Phase 6 security fix: this was previously missing from render.yaml
       # entirely. CredentialEncryptionService (common/crypto/): which
       # encrypts Outlook/Gmail OAuth tokens and BYO AI provider keys at rest;

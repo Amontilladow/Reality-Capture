@@ -482,7 +482,7 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     area: 'Platform',
     status: 'held',
     since: '2026-12-27',
-    why: 'Built for your review (owner spec, 27 Dec 2026). Migration 141 is held, the public route switch is off and the page has no public web address yet.',
+    why: 'Built for your review (owner spec, 27 Dec 2026). Migration 141 is released (30 Dec 2026); the public route switch is off and the page has no public web address yet.',
     needs: ['migration', 'server_setting', 'decision', 'code_change'],
     steps: [
       'Decide the public address: /about on www.m4os.com (today held for an unpublished company page) or app.m4os.com/about.',
@@ -520,7 +520,7 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     area: 'Platform',
     status: 'held',
     since: '2026-12-27',
-    why: 'Built for your review (owner spec, 27 Dec 2026). It shares the About the Developer draft, so it waits for migration 141, your missing details and your approval; no DNS record or hosting exists for moe.m4os.com yet.',
+    why: 'Built for your review (owner spec, 27 Dec 2026). It shares the About the Developer draft (migration 141 released 30 Dec 2026). Its footer has an Enter M4OS link to the normal sign-in page. It waits for your saved draft and approval, and moe.m4os.com does not serve it yet.',
     needs: ['decision', 'migration', 'outside_setup', 'server_setting'],
     steps: [
       'Review the preview on the Personal website tab and fill the missing details listed in docs/personal-website.md.',
@@ -528,7 +528,7 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
       'Release migration 141 in a reviewed change, then load your starting draft file on the Personal website tab, save it, edit it and press Publish.',
       'Create the free Render static site engineeringos-personal from docs/personal-website.md (build: pnpm --filter web build:personal).',
       'Add moe.m4os.com as its custom domain, then the CNAME record Render shows in Cloudflare (DNS only until the certificate is issued).',
-      'Add https://moe.m4os.com to ALLOWED_ORIGINS and set OWNER_PROFILE_PUBLIC to true on the API service in Render.',
+      'Set OWNER_PROFILE_PUBLIC to true on the API service in Render (moe.m4os.com is already allowed to read the public profile in code).',
     ],
     cost: 'None expected: Render static sites and Cloudflare DNS on the free plan cost nothing at this traffic.',
     migrations: [141],

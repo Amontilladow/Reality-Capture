@@ -140,6 +140,7 @@ describe('RfisPage', () => {
   });
 
   it('offers no selection to a plain member', async () => {
+    useAuthStore.setState({ user: { id: 'me', companyRole: 'project_engineer' } as never, accessToken: 't', isHydrated: true });
     renderPage();
     await screen.findAllByText('Slab edge detail');
     expect(screen.queryByRole('checkbox', { name: 'Select YBV-RFI-001' })).toBeNull();

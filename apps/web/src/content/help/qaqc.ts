@@ -22,7 +22,7 @@ export const qaqcArticles: HelpArticle[] = [
       'NCR and SOR are raised by the QA/QC team and answered by the construction team (and subcontractors). WIR and MIR are raised by the construction team and answered by the QA/QC team and supervision inspectors. QA/QC confirms every record type. Company admins and super admins can always act.',
     requiredPermissions: 'Role based, not project-permission based. Deleting a record is limited to company admins and super admins.',
     steps: [
-      'Open the project, expand "Project" and select "QA/QC". The landing page shows one card per record type with open, total and closed counts.',
+      'Open the project, expand "Quality" and select "QA/QC". The landing page shows one card per record type with open, total and closed counts.',
       'Select a card to open that record type\'s list. Filter by Status, Priority (Any priority) and Discipline.',
       'Statuses are Open, Pending confirmation, Closed and Reopened.',
     ],

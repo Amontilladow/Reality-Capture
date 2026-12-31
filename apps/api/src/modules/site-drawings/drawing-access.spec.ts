@@ -29,7 +29,7 @@ describe('who may delete drawings in the Site Drawing Hub', () => {
   });
 
   it('everyone else is refused, on single and bulk delete, and nothing is deleted', async () => {
-    for (const role of ['technical_manager', 'construction_manager', 'project_engineer', 'bim_coordinator'] as CompanyRole[]) {
+    for (const role of ['technical_manager', 'construction_manager', 'project_engineer', 'qaqc_engineer'] as CompanyRole[]) {
       const { ctrl, svc } = make(false);
       await expect(ctrl.deleteDrawing(user(role), 'p1', 'd1')).rejects.toBeInstanceOf(ForbiddenException);
       await expect(ctrl.bulkDeleteDrawings(user(role), 'p1', { ids: ['a'] } as never)).rejects.toBeInstanceOf(ForbiddenException);
@@ -57,7 +57,7 @@ describe('who is offered Download PDF', () => {
     }
   });
   it('not offered to roles outside those groups', () => {
-    for (const role of ['qa_qc_manager', 'client_representative', 'bim_coordinator'] as CompanyRole[]) expect(canDownloadDrawingPdfByRole(role)).toBe(false);
+    for (const role of ['qa_qc_manager', 'client_representative', 'qaqc_engineer'] as CompanyRole[]) expect(canDownloadDrawingPdfByRole(role)).toBe(false);
   });
 });
 
@@ -69,11 +69,11 @@ describe('who may correct a drawing\'s register details (PATCH)', () => {
     expect(canEditDrawingDetailsByRole(role)).toBe(true);
   });
   it('existing paths still work: the Drawings category edit action, or a manage_project_records grant', async () => {
-    await make(false, true).ctrl.updateDrawing(user('bim_coordinator'), 'p1', 'd1', {} as never);
-    await make(true, false).ctrl.updateDrawing(user('bim_coordinator'), 'p1', 'd1', {} as never);
+    await make(false, true).ctrl.updateDrawing(user('qaqc_engineer'), 'p1', 'd1', {} as never);
+    await make(true, false).ctrl.updateDrawing(user('qaqc_engineer'), 'p1', 'd1', {} as never);
   });
   it('anyone else is refused and nothing is written', async () => {
-    for (const role of ['bim_coordinator', 'qa_qc_manager', 'client_representative'] as CompanyRole[]) {
+    for (const role of ['qaqc_engineer', 'qa_qc_manager', 'client_representative'] as CompanyRole[]) {
       const { ctrl, svc } = make(false, false);
       await expect(ctrl.updateDrawing(user(role), 'p1', 'd1', {} as never)).rejects.toBeInstanceOf(ForbiddenException);
       expect(svc.updateDrawing).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe('who may bulk-download drawing PDFs (POST bulk-download)', () => {
     await ctrl.bulkDownload(user(role), 'p1', { ids: ['a'] } as never, res());
     expect(svc.bulkDownloadCurrent).toHaveBeenCalledWith('c1', 'p1', 'u1', ['a'], role);
   });
-  it.each(['bim_coordinator', 'qa_qc_manager', 'client_representative'] as CompanyRole[])('%s may not, and nothing is read', async (role) => {
+  it.each(['qaqc_engineer', 'qa_qc_manager', 'client_representative'] as CompanyRole[])('%s may not, and nothing is read', async (role) => {
     const { ctrl, svc } = make(true, true); // even with a project grant: bulk download follows the download role set
     await expect(ctrl.bulkDownload(user(role), 'p1', { ids: ['a'] } as never, res())).rejects.toBeInstanceOf(ForbiddenException);
     expect(svc.bulkDownloadCurrent).not.toHaveBeenCalled();
@@ -147,6 +147,6 @@ describe('Construction Team downloads approved, stamped copies only (Moe, 24 Dec
     expect(drawingDownloadBlockReason(role, rev('UNDER_REVIEW'))).toBeNull();
   });
   it('roles that cannot download at all are still refused', () => {
-    expect(drawingDownloadBlockReason('bim_coordinator', rev('APPROVED'))).toMatch(/cannot download/);
+    expect(drawingDownloadBlockReason('qaqc_engineer', rev('APPROVED'))).toMatch(/cannot download/);
   });
 });

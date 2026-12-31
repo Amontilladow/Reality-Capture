@@ -84,6 +84,10 @@ export interface RfiImpactInput {
   drawingImpactLevel?: RfiImpactLevel;
   drawingImpactDescription?: string;
   drawingUpdateOwnerId?: string;
+  timeConsumedHours?: number;
+  delayDaysToDate?: number;
+  costIncurred?: number;
+  costIncurredNote?: string;
   assignedTo?: string;
   dueDate?: string;
 }
@@ -114,6 +118,7 @@ export interface UpdateRfiInput extends RfiImpactInput {
   status?: 'void';
   discipline?: RfiDiscipline;
   disciplineOther?: string;
+  originReference?: string;
 }
 
 // ── Snags ────────────────────────────────────────────────────────────────────

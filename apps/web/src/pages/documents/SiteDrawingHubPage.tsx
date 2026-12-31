@@ -426,14 +426,15 @@ export default function SiteDrawingHubPage() {
                 screen (phone check after PR 420, 24 Dec 2026: the tiles and tabs filled the whole first screen). */}
             <p className="md:hidden flex flex-wrap gap-x-4 gap-y-2 text-row-meta text-ink-300" data-testid="overview-compact">
               <span><strong className="text-ink-100 tabular-nums">{dashboardStatsQuery.data.total}</strong> total</span>
-              <span><strong className="text-ok tabular-nums">{dashboardStatsQuery.data.currentAuthorized}</strong> current</span>
+              <span><strong className="text-ok tabular-nums">{dashboardStatsQuery.data.currentAuthorized}</strong> {isDrawings ? 'consultant approved' : 'current'}</span>
               <span><strong className="text-warn tabular-nums">{dashboardStatsQuery.data.underReview}</strong> under review</span>
               <span><strong className={`tabular-nums ${dashboardStatsQuery.data.requiringAttention > 0 ? 'text-danger' : 'text-ink-100'}`}>{dashboardStatsQuery.data.requiringAttention}</strong> need attention</span>
               <span><strong className="text-ink-100 tabular-nums">{dashboardStatsQuery.data.superseded}</strong> superseded</span>
             </p>
             <div className="stat-strip hidden md:flex">
               <StatTile label={`Total ${noun.many}`} value={dashboardStatsQuery.data.total} />
-              <StatTile label="Current authorized" value={dashboardStatsQuery.data.currentAuthorized} tone="ok" />
+              {/* Site Drawings: this counts Code A/B, not the M4 Engineering release, so it never says "authorized". */}
+              <StatTile label={isDrawings ? 'Consultant approved' : 'Current authorized'} value={dashboardStatsQuery.data.currentAuthorized} tone="ok" />
               <StatTile label="Superseded" value={dashboardStatsQuery.data.superseded} />
               <StatTile label="Under review" value={dashboardStatsQuery.data.underReview} tone="warn" />
               <StatTile label="Requiring attention" value={dashboardStatsQuery.data.requiringAttention} tone="danger" />

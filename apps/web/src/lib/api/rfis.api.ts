@@ -1,3 +1,4 @@
+import type { RfiDiscipline } from '@engineeringos/types';
 import type {
   Rfi, RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiSummary, RfiListQuery,
   CreateRfiInput, UpdateRfiInput,
@@ -197,5 +198,22 @@ export async function uploadRfiAttachment(
   return presignedUpload(file, {
     requestUrl: () => getRfiAttachmentUploadUrl(projectId, rfiId, file.name, file.size),
     register: (storageKey) => addRfiAttachment(projectId, rfiId, { storageKey, filename: file.name, sizeBytes: file.size, ...extra }),
+  });
+}
+
+export interface RfiFileFields {
+  reference?: string;
+  subject?: string;
+  question?: string;
+  discipline?: RfiDiscipline;
+  answer?: string;
+  dueDate?: string;
+}
+
+/** Uploads an RFI or reply file for reading only; answers with the fields found in it. */
+export function readRfiFile(projectId: string, file: File, kind: 'query' | 'reply'): Promise<RfiFileFields> {
+  return presignedUpload(file, {
+    requestUrl: () => apiPost<{ uploadUrl: string; storageKey: string }>(`/projects/${projectId}/rfis/read-file/upload-url`, { filename: file.name, sizeBytes: file.size }),
+    register: (storageKey) => apiPost<RfiFileFields>(`/projects/${projectId}/rfis/read-file`, { storageKey, filename: file.name, kind }),
   });
 }

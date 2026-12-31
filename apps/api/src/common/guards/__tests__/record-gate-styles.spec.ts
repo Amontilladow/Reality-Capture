@@ -58,10 +58,10 @@ describe('record DELETE gates', () => {
 });
 
 describe('RFI edit-type routes still on @RequireProjectPermission', () => {
-  // Moving these to @RequireCategoryAction('rfis', 'edit', ...) would also admit engineering_manager, the Construction
-  // Team and subcontractor members, who get 403 today; held for the owner's decision.
-  it.each(['upsertNoticeLetter', 'shareNoticeLetter'])('RfisController.%s: manage_project_records only', (m) => {
-    expect(gatesOf(RfisController, m)).toEqual(only({ projectPermission: ['manage_project_records'] }));
+  // Notice letters take manage_rfis too since the owner gave the engineering team and document control full RFI
+  // access (31 Dec 2026); still not on the category gate, which would also admit the Construction Team.
+  it.each(['upsertNoticeLetter', 'shareNoticeLetter'])('RfisController.%s: manage_project_records or manage_rfis', (m) => {
+    expect(gatesOf(RfisController, m)).toEqual(only({ projectPermission: ['manage_project_records', 'manage_rfis'] }));
   });
 
   it.each(['getAttachmentUploadUrl', 'addAttachment', 'deleteAttachment'])('RfisController.%s: manage_project_records or raise_rfis', (m) => {

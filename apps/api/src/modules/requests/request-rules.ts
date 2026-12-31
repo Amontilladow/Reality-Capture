@@ -14,21 +14,28 @@ export const COMPANY_ROLES: Record<string, string> = {
   it_manager: 'IT manager',
 };
 /** Resolved per request: the requester's line manager (reporting line) and the project's Projects Director (optional). */
-export const DYNAMIC_ROLES = ['direct_manager', 'projects_director'] as const;
+export const DYNAMIC_ROLES = ['direct_manager', 'projects_director', 'engineering_manager'] as const;
+
+/**
+ * Approval roles a person holds through their company role, without being named under Requests > Settings.
+ * The Engineering Manager step also belongs to the Super Admin (Moe, 27 Dec 2026).
+ */
+export const ROLES_BY_COMPANY_ROLE: Record<string, readonly string[]> = {
+  engineering_manager: ['engineering_manager', 'super_admin'],
+  operations_manager: ['operations_manager', 'civil_operations_manager', 'mep_operations_manager'],
+};
 export const ALL_ROLE_KEYS = [...Object.keys(COMPANY_ROLES), ...DYNAMIC_ROLES];
 
 export const LEAVE_CHAIN: ChainEntry[] = [
-  { role: 'department_head', label: 'Department head', action: 'approve' },
+  { role: 'direct_manager', label: 'Direct Manager', action: 'approve' },
   { role: 'projects_director', label: 'Projects Director', action: 'approve', optional: true },
   { role: 'operations_manager', label: 'Operations Director', action: 'approve' },
   { role: 'hr_admin_manager', label: 'HR & Administration Manager', action: 'hr_review' },
   { role: 'general_manager', label: 'General Manager', action: 'approve' },
 ];
 export const IT_CHAIN: ChainEntry[] = [
-  { role: 'direct_manager', label: 'Direct Manager', action: 'approve' },
-  { role: 'hr_manager', label: 'HR Manager', action: 'approve' },
-  { role: 'general_manager', label: 'General Manager', action: 'approve' },
-  { role: 'it_manager', label: 'IT Department', action: 'fulfil' },
+  { role: 'engineering_manager', label: 'Engineering Manager', action: 'approve' },
+  { role: 'operations_manager', label: 'Operations Manager', action: 'approve' },
 ];
 
 export const LEAVE_TYPES = ['annual', 'sick', 'unpaid', 'emergency', 'other'] as const satisfies readonly RequestLeaveType[];
@@ -137,7 +144,14 @@ export function validateItData(raw: Record<string, unknown>): ItRequestData {
   if (!TEAMS[team]) fail('Choose the responsible team: Civil or MEP.');
   if (items.includes('other_software') && !str(raw.otherSoftware, 300)) fail('Describe the other software request.');
   if (items.includes('other_hardware') && !str(raw.otherHardware, 300)) fail('Describe the other hardware request.');
+  const employeeNo = str(raw.employeeNo, 40) ?? fail('Enter your employee number.');
+  const email = str(raw.email, 255);
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('Enter a valid email address.');
   return {
+    employeeNo,
+    email: email as string,
+    designation: str(raw.designation, 120),
+    mobile: str(raw.mobile, 50),
     items,
     team,
     reason: str(raw.reason, 200),
@@ -173,7 +187,7 @@ export interface ResolvedStep { seq: number; role: string; label: string; action
  * Turns a type's chain into the steps of one request. `direct` is the requester's line manager (or null) and
  * `projectDirectors` the Projects Directors set for the project. An optional step with nobody assigned is
  * dropped; a step in the chain that has no named person yet is kept and filled by the company role holders.
- * A direct_manager step with no reporting line falls back to the department head's role.
+ * A direct_manager step with no reporting line goes to the Engineering Manager / Super Admin.
  */
 export function buildSteps(chain: ChainEntry[], ctx: { direct: string | null; projectDirectors: string[] }): ResolvedStep[] {
   const steps: ResolvedStep[] = [];
@@ -184,7 +198,7 @@ export function buildSteps(chain: ChainEntry[], ctx: { direct: string | null; pr
     let role = c.role;
     let userId: string | null = null;
     if (c.role === 'direct_manager') {
-      if (ctx.direct) userId = ctx.direct; else role = 'department_head';
+      if (ctx.direct) userId = ctx.direct; else role = 'engineering_manager';
     }
     steps.push({ seq: steps.length + 1, role, label: c.label, action: c.action, userId });
   }

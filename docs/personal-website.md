@@ -86,13 +86,15 @@ Cloudflare's record list could not be read from this session (blocked), so check
    - Publish directory: `apps/web/dist-personal`
    - Environment: `VITE_API_BASE=https://api.m4os.com/api/v1`, plus `PERSONAL_SITE_TITLE`,
      `PERSONAL_SITE_DESCRIPTION` and `PERSONAL_SITE_NAME` with the wording the owner approves
-   - Redirects/Rewrites: rewrite `/*` → `/index.html`
+   - Redirects/Rewrites: redirect `/login` → `https://www.m4os.com/login` (302), then rewrite `/*` → `/index.html`
+     (optional: the build also writes `experience/`, `expertise/`, `m4os/`, `portfolio/` and `contact/` copies of
+     `index.html`, so direct links to those pages open even without the rewrite)
    - Headers: `/assets/*` `Cache-Control: public, max-age=31536000, immutable`; `/*` `X-Frame-Options: DENY`,
      `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`
 2. Render > `engineeringos-personal` > Custom Domains > add `moe.m4os.com`.
 3. Cloudflare > m4os.com > DNS > add `CNAME moe → engineeringos-personal.onrender.com`, **DNS only (grey cloud)**
    until Render shows the certificate; then optionally proxy with SSL Full (strict).
-4. Render > `engineeringos-api` > `ALLOWED_ORIGINS`: append `,https://moe.m4os.com`.
+4. Nothing to add to `ALLOWED_ORIGINS`: the API lets `https://moe.m4os.com` read the public owner-profile routes only, without credentials (`corsDecision` in `apps/api/src/config/allowed-origins.ts`).
 5. Release migration 141 (reviewed change), fill and publish the profile, then `OWNER_PROFILE_PUBLIC=true` on the API.
 
 Rollback: delete the CNAME (or suspend the static site). Nothing on www.m4os.com depends on it.
@@ -105,7 +107,9 @@ The service is deliberately **not** added to `render.yaml` in this change, so me
   noindex) while unpublished or switched off.
 - Portfolio confidentiality: items are hidden unless explicitly authorised; enforced on the server.
 - Starting draft: not in the repository, the bundle or any API; a private file read in the owner's browser.
-- No owner, sign-in, app or edit link on any public page (tested on all six pages).
+- No owner, app or edit link on any public page (tested on all six pages). The one way into M4OS is the footer link
+  "Enter M4OS" to the ordinary sign-in page `https://www.m4os.com/login` (owner's word, 30 Dec 2026). Signing in
+  happens on www.m4os.com with the same account, so owner and super admin rights stay server-verified.
 - The public repository holds no career fact; the starting draft leaves out personal details and project budgets.
 - External links use `rel="noopener noreferrer"`; links must be https (LinkedIn only on linkedin.com).
 - JSON-LD is written with `textContent`, so published text can't inject markup.

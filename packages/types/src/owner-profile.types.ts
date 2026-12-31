@@ -82,6 +82,10 @@ export interface OwnerPortfolioItem {
   period: string;
   role: string;
   summary: string;
+  /** Optional https link to the project's own official public page. */
+  url: string;
+  /** Optional picture of the project, uploaded by the owner (a random id; '' for none). */
+  imageId: string;
   /**
    * Client or project details may be confidential. An item reaches the public site ONLY when the owner has ticked
    * that he is authorised to publish it. Unticked items stay in the draft and the owner's preview.
@@ -110,6 +114,8 @@ export interface OwnerPersonalSite {
   languages: string[];
   tools: string[];
   portfolio: OwnerPortfolioItem[];
+  /** Optional second portrait for lower on the home page, uploaded by the owner (a random id; '' for none). */
+  secondPhotoId: string;
   seoTitle: string;
   seoDescription: string;
 }
@@ -246,6 +252,7 @@ export function emptyPersonalSite(): OwnerPersonalSite {
     languages: [],
     tools: [],
     portfolio: [],
+    secondPhotoId: '',
     seoTitle: '',
     seoDescription: '',
   };
@@ -277,6 +284,11 @@ const cvName = (v: unknown) => {
   if (!s) return 'CV.pdf';
   return /\.pdf$/i.test(s) ? s : `${s}.pdf`;
 };
+
+/** Site picture ids are random UUIDs made by the server; anything else is dropped. */
+const OWNER_IMAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const isOwnerImageId = (v: unknown): v is string => typeof v === 'string' && OWNER_IMAGE_ID.test(v);
+const imageId = (v: unknown) => (typeof v === 'string' && OWNER_IMAGE_ID.test(v.trim().toLowerCase()) ? v.trim().toLowerCase() : '');
 
 const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
 const items = (v: unknown, max: number) =>
@@ -327,10 +339,13 @@ export function normalisePersonalSite(raw: unknown): OwnerPersonalSite {
           period: str(o.period, 60),
           role: str(o.role, L.short),
           summary: str(o.summary, L.text),
+          url: httpsUrl(o.url),
+          imageId: imageId(o.imageId),
           authorised: o.authorised === true,
         };
       }).filter((p) => p.title)
       : [],
+    secondPhotoId: imageId(r.secondPhotoId),
     seoTitle: str(r.seoTitle, 70),
     seoDescription: str(r.seoDescription, 170),
   };
@@ -423,4 +438,11 @@ export function toPublicOwnerProfile(
         .map(({ id: _id, authorised: _a, ...p }) => p),
     },
   };
+}
+
+/** Every site picture a profile refers to. publicOnly: only those the public page shows (authorised items). */
+export function ownerProfileImageIds(content: unknown, publicOnly = false): string[] {
+  const site = normaliseOwnerProfile(content).personalSite;
+  const ids = site.portfolio.filter((p) => !publicOnly || p.authorised).map((p) => p.imageId);
+  return [...new Set([...ids, site.secondPhotoId].filter(Boolean))];
 }

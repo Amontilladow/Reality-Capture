@@ -95,9 +95,9 @@ describe('Reality Capture switch', () => {
   class Area {}
   RealityCapture()(Area);
   const can = (owner: boolean, pub: boolean) => new PlatformOwnerGuard({ isPlatformOwner: async () => owner, realityCapturePublic: pub } as any)
-    .canActivate({ getHandler: () => () => null, getClass: () => Area, switchToHttp: () => ({ getRequest: () => ({ user: { companyRole: 'bim_manager' } }) }) } as any);
+    .canActivate({ getHandler: () => () => null, getClass: () => Area, switchToHttp: () => ({ getRequest: () => ({ user: { companyRole: 'project_manager' } }) }) } as any);
 
-  it('is owner-only by default: a BIM role does not open it, and others get 404', async () => {
+  it('is owner-only by default for roles outside engineering and document control, who get 404', async () => {
     expect(svc({}).s.realityCapturePublic).toBe(false);
     await expect(can(true, false)).resolves.toBe(true);
     await expect(can(false, false)).rejects.toMatchObject({ status: 404 });

@@ -372,6 +372,7 @@ export interface EdarDrawingReview {
   events: EdarEvent[];
   activeRelease: EdarReleaseRecord | null;
   canReview: boolean;
+  canAssignReviewer: boolean;
   canSubmit: boolean;
   settings: EdarProjectSettings;
 }
@@ -416,3 +417,7 @@ export const EDAR_REGISTER_FILTER_STATUSES: Record<Exclude<EdarRegisterFilter, '
   on_hold: ['ON_HOLD'],
   released: ['RELEASED'],
 };
+
+// Nobody picks a reviewer in normal work: it is whoever reviews. Only these roles may name one, for when the person
+// responsible for a document is not available.
+export const EDAR_ASSIGN_REVIEWER_ROLES = ['technical_manager', 'super_admin'] as const;

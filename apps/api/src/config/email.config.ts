@@ -15,4 +15,7 @@ export default registerAs('email', () => ({
   smtpFrom: process.env.SMTP_FROM ?? '',
   // Inbox for the public "Contact us" form (landing page and in-app page).
   contactTo: process.env.CONTACT_TO ?? 'mail@m4os.com',
+  // Inboxes for the message form on the owner's personal site (moe.m4os.com), comma separated. Kept out of the code
+  // and never sent to the page, because the owner publishes no email address. Empty means the form is switched off.
+  ownerContactTo: process.env.OWNER_CONTACT_TO ?? '',
 }));

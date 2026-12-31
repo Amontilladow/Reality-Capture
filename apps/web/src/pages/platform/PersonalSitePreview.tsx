@@ -4,7 +4,8 @@ import type { OwnerProfileContent } from '@engineeringos/types';
 import { Alert } from '../../components/ui/Alert';
 import { Tabs } from '../../components/ui/Tabs';
 import { apiErrorMessage } from '../../lib/api/client';
-import { getOwnerProfile, saveOwnerProfile } from '../../lib/api/owner-profile.api';
+import { getOwnerProfile, ownerProfileFileUrl, ownerProfileImageUrls, saveOwnerProfile } from '../../lib/api/owner-profile.api';
+import { SitePicturesPanel } from './SitePicturesPanel';
 import { PersonalSiteView } from '../../components/personal-site/PersonalSiteView';
 import {
   isEmptyDraft, PERSONAL_SITE_PAGES, previewDataFromDraft, readStartingDraft, type PersonalSitePage,
@@ -25,6 +26,10 @@ type Width = 'desktop' | 'mobile';
 export default function PersonalSitePreview() {
   const qc = useQueryClient();
   const admin = useQuery({ queryKey: ['owner-profile'], queryFn: getOwnerProfile, retry: false });
+  const ready = !!admin.data?.storageReady;
+  // Short-lived owner-only links, so the preview shows the real photo and pictures from the saved draft.
+  const photo = useQuery({ queryKey: ['owner-profile', 'photo-url', admin.data?.updatedAt], queryFn: () => ownerProfileFileUrl('photo'), enabled: ready && !!admin.data?.hasPhoto, retry: false, staleTime: 240_000 });
+  const images = useQuery({ queryKey: ['owner-profile', 'images', admin.data?.updatedAt], queryFn: ownerProfileImageUrls, enabled: ready, retry: false, staleTime: 240_000 });
   const [page, setPage] = useState<PersonalSitePage>('home');
   const [width, setWidth] = useState<Width>('desktop');
   const [loaded, setLoaded] = useState<{ name: string; content: OwnerProfileContent } | null>(null);
@@ -72,7 +77,7 @@ export default function PersonalSitePreview() {
         <ul className="list-disc pl-6 text-sm text-ink-300 space-y-2">
           <li>Content comes from the same draft as About the Developer, so a fact is written once.</li>
           <li>Portfolio items stay hidden on the public site until you mark each one as authorised.</li>
-          <li>The public site has no sign-in or owner controls; editing stays here, behind your owner identity.</li>
+          <li>The public site has no owner controls, only an Enter M4OS link to the normal sign-in page; editing stays here, behind your owner identity.</li>
         </ul>
         <div className="flex flex-wrap items-center gap-4">
           <label className="btn-secondary cursor-pointer">
@@ -112,6 +117,8 @@ export default function PersonalSitePreview() {
         )}
       </div>
 
+      {source === 'draft' && !draftEmpty && <SitePicturesPanel view={view} urls={images.data ?? {}} />}
+
       <nav aria-label="Preview pages" className="flex flex-wrap gap-2">
         {PERSONAL_SITE_PAGES.map((p) => (
           <button key={p.key} type="button" onClick={() => setPage(p.key)} aria-pressed={page === p.key}
@@ -120,7 +127,8 @@ export default function PersonalSitePreview() {
       </nav>
 
       <div className={`mx-auto overflow-hidden rounded-xl border border-ink-100/10 ${width === 'mobile' ? 'max-w-[390px]' : 'w-full'}`} data-testid="personal-site-frame">
-        <PersonalSiteView data={data} mode="preview" page={page} renderLink={renderLink} />
+        <PersonalSiteView data={data} mode="preview" page={page} renderLink={renderLink}
+          photoUrl={photo.data?.url ?? null} imageUrl={(id) => images.data?.[id] ?? null} />
       </div>
     </div>
   );

@@ -7,7 +7,8 @@ Nothing was disabled. Data classification beyond this is in `docs/DATA_INVENTORY
 ## Flows found in the code
 | Flow | Where | Data that can leave the platform | Destination |
 |---|---|---|---|
-| Assistant chat | `apps/api/src/modules/ai/*` | The user's question plus tool results the assistant fetches (issues, RFIs, NCRs, project records), wrapped as `<context>` blocks in the prompt | Provider chosen by `AI_PROVIDER` (Anthropic, OpenAI-compatible gateway via `CUSTOM_OPENAI_*`, Gemini) |
+| Assistant chat | `apps/api/src/modules/ai/*` | The user's question plus tool results the assistant fetches (issues, RFIs, NCRs, project records), wrapped as `<context>` blocks in the prompt | Cloudflare Workers AI when `CLOUDFLARE_*` is set (off with `ASSISTANT_AI_PROVIDER=platform`), otherwise or on failure the provider chosen by `AI_PROVIDER` (Anthropic, OpenAI-compatible gateway via `CUSTOM_OPENAI_*`, Gemini) |
+| Mujax guide | `apps/api/src/modules/mujax/*` | What the user typed, their last three questions and answers in Mujax, and M4OS help text. A live task count Mujax just showed can be among those answers. No project records are looked up | Cloudflare Workers AI when `CLOUDFLARE_*` is set, otherwise or on failure the `AI_PROVIDER` provider |
 | Bring-your-own provider | `ai-connections` | Same as above, using the customer's own key/base URL. Keys are AES-256-GCM encrypted at rest (`ENCRYPTION_KEY`) | Customer-chosen endpoint, including `ollama`/custom URLs |
 | Document / drawing extraction | `ai-client` -> `ai-service` `/drawings/extract-structured` | Drawing text/OCR content, and a time-limited signed read URL for the file | `ai-service`, then its configured LLM |
 | Search / briefings / risk / reports | `ai-client` -> `ai-service` `/search`, `/risk/*`, `/report/briefing` | Project text content used as retrieval context, company/project ids | `ai-service`, Qdrant, then LLM |

@@ -152,14 +152,16 @@ def _too_big_or_busy(watch: _Watch) -> str:
     return 'busy' if watch.other_jobs_mb >= settings.drawing_extraction_busy_threshold_mb else 'too_big'
 
 
-async def run_worker(pdf_path: Path, page: int, deep_ocr: bool, workdir: Path, timeout_s: float) -> WorkerResult:
+async def run_worker(pdf_path: Path, page: int, deep_ocr: bool, workdir: Path, timeout_s: float,
+                     module: str = WORKER_MODULE, args: list[str] | None = None) -> WorkerResult:
     """Reads one page in a fresh process and returns what happened; never raises for the reader's own failure."""
     import json
 
     started = time.monotonic()
     env = dict(os.environ, TMPDIR=str(workdir), PYTHONDONTWRITEBYTECODE="1")
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", WORKER_MODULE, str(pdf_path.resolve()), str(page), "1" if deep_ocr else "0",
+        sys.executable, "-m", module, str(pdf_path.resolve()),
+        *(args if args is not None else [str(page), "1" if deep_ocr else "0"]),
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         cwd=str(APP_ROOT), env=env, start_new_session=True,
     )

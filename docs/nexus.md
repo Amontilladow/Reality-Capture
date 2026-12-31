@@ -1,6 +1,6 @@
 # M4OS NEXUS
 
-Project tab for planning, BIM quantities, quantity surveying, cost and 4D. API: `apps/api/src/modules/nexus`; web: `apps/web/src/pages/nexus`; tables: `nexus_*` (migration 142).
+Project tab for planning, BIM quantities, quantity surveying, cost and 4D. API: `apps/api/src/modules/nexus`; web: `apps/web/src/pages/nexus`; tables: `nexus_*` (migration 147).
 
 ## Decisions
 - **IFC data** comes from the tables `apps/ifc-service` already fills. There is no second IFC pipeline or viewer.

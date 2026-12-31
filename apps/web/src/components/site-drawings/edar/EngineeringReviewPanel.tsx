@@ -5,8 +5,8 @@ import {
 } from '@engineeringos/types';
 import { apiErrorMessage } from '../../../lib/api/client';
 import {
-  assignEdarActions, closeEdarActionNoChange, getDrawingReview, getEdarEvidenceUrl, getEdarPeople, holdDrawing, registerEdarComments,
-  releaseDrawing, reopenDrawing, respondToEdarAction, resumeDrawing, setEdarExternalApproval, setEdarReviewer, startEngineeringReview,
+  assignEdarActions, assignEdarReviewer, closeEdarActionNoChange, getDrawingReview, getEdarEvidenceUrl, getEdarPeople, holdDrawing, registerEdarComments,
+  releaseDrawing, reopenDrawing, respondToEdarAction, resumeDrawing, setEdarExternalApproval, startEngineeringReview,
   uploadEdarEvidence, verifyEdarAction,
 } from '../../../lib/api/edar.api';
 import { edarKeys, siteDrawingKeys } from '../../../lib/query-keys';
@@ -70,11 +70,20 @@ export function EngineeringReviewPanel({ projectId, drawingId, drawingNumber, re
           <span className="text-xs text-ink-500">Consultant: {consultantCode ? (consultantCode === 'A' ? r.settings.codeALabel : r.settings.codeBLabel) : (c?.consultantStatus ?? 'not approved')}</span>
         </div>
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div><dt className="text-ink-500">Reviewer</dt><dd className="text-ink-100">{c?.responsibleReviewerName ?? 'Not assigned'}</dd></div>
+          <div><dt className="text-ink-500">Reviewer</dt><dd className="text-ink-100">{r.activeRelease?.reviewerName ?? c?.responsibleReviewerName ?? 'Set automatically when reviewed'}</dd></div>
           <div><dt className="text-ink-500">Submitted</dt><dd className="text-ink-100">{c?.submittedAt ? `${formatDateTime(c.submittedAt)}${c.submittedByName ? ` by ${c.submittedByName}` : ''}` : c?.origin === 'backfill' ? 'Existing drawing (no submission)' : 'Not submitted'}</dd></div>
           <div><dt className="text-ink-500">24-hour SLA</dt><dd><SlaCell slaDueAt={c?.slaDueAt} disposed={Boolean(c?.firstDispositionAt)} released={released} /></dd></div>
           <div><dt className="text-ink-500">Open actions</dt><dd className="text-ink-100 tabular-nums">{openActions.length}</dd></div>
         </dl>
+        {r.canAssignReviewer && !released && (
+          <label className="flex flex-wrap items-center gap-2 text-xs text-ink-500">Reviewer unavailable? Assign
+            <Listbox aria-label="Assign reviewer" className="field-input w-auto text-xs !py-2" value="" disabled={act.isPending}
+              onChange={(e) => { const id = e.target.value; if (id) act.mutate(() => assignEdarReviewer(projectId, drawingId, id)); }}>
+              <option value="">Choose reviewer…</option>
+              {(peopleQuery.data?.reviewers ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Listbox>
+          </label>
+        )}
         {r.activeRelease && (
           <p className="text-xs text-ok">Released for construction by {r.activeRelease.reviewerName} on {formatDateTime(r.activeRelease.releasedAt)} · {r.activeRelease.releaseRef} · Rev {r.activeRelease.revisionNumber}</p>
         )}
@@ -120,12 +129,8 @@ export function EngineeringReviewPanel({ projectId, drawingId, drawingNumber, re
               if (reason) act.mutate(() => reopenDrawing(projectId, drawingId, reason));
             }}>Withdraw release</button>
           )}
-          {r.canReview && !released && (peopleQuery.data?.reviewers.length ?? 0) > 0 && (
-            <Listbox aria-label="Responsible reviewer" className="field-input w-auto text-xs !py-2" value={c?.responsibleReviewerId ?? ''}
-              onChange={(e) => { if (e.target.value) act.mutate(() => setEdarReviewer(projectId, drawingId, e.target.value)); }}>
-              <option value="" hidden>Assign reviewer…</option>
-              {peopleQuery.data!.reviewers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Listbox>
+          {c?.responsibleReviewerName && !released && (
+            <span className="text-xs text-ink-300">Reviewer: {c.responsibleReviewerName}</span>
           )}
         </div>
         {error && <p className="field-error">{error}</p>}

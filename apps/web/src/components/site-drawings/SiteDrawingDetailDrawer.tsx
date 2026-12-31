@@ -30,7 +30,7 @@ import {
 import { useAuthStore } from '../../store/auth.store';
 import { FileViewerModal, type FileViewerSource } from '../file-viewer/FileViewerModal';
 import { isPdfName } from '../../lib/document-upload';
-import { canDownloadDrawingPdfByRole, documentDownloadBlockReason, downloadsApprovedOnlyByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf, isEdarGoverned } from '@engineeringos/types';
+import { canDownloadDrawingPdfByRole, documentDownloadBlockReason, downloadsApprovedOnlyByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf, isEdarGoverned, isEdarReleased } from '@engineeringos/types';
 import { EngineeringReviewPanel } from './edar/EngineeringReviewPanel';
 import { SubmitForReviewModal } from './edar/SubmitForReviewModal';
 import { M4ReleaseBadge, edarOverlay } from './edar/edarDisplay';
@@ -475,7 +475,8 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                         {r.isSuperseded
                           ? <StatusBadge tone="neutral" label="Superseded" />
                           : r.id === drawing?.currentRevisionId && <StatusBadge tone="info" label="Current revision" />}
-                        {isConfirmedCurrent(r.workflowStatus, r.isSuperseded, r.documentClassification) && <StatusBadge tone="success" label="Valid for site use" />}
+                        {/* A Site Drawing also needs the M4 Engineering release: the consultant's Code A/B alone never clears it for site. */}
+                        {isConfirmedCurrent(r.workflowStatus, r.isSuperseded, r.documentClassification) && (!governed || isEdarReleased(r)) && <StatusBadge tone="success" label="Valid for site use" />}
                         {r.documentClassification !== 'CONSTRUCTION' && <StatusBadge tone="neutral" label={DOCUMENT_CLASSIFICATION_LABELS[r.documentClassification]} />}
                         {r.extractionStatus === 'CONFLICT' && <StatusBadge tone="warning" label="Needs review" />}
                       </div>

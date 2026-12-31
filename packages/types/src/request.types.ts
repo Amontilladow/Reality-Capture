@@ -32,6 +32,7 @@ export type LeaveRequestData = {
 };
 /** An IT service request's own data, as validated by the API. `team` is a key of the API's TEAMS catalogue. */
 export type ItRequestData = {
+  employeeNo: string; email: string; designation: string | null; mobile: string | null;
   items: string[]; team: string; reason: string | null; softwarePurpose: string | null; hardwarePurpose: string | null;
   otherSoftware: string | null; otherHardware: string | null;
 };

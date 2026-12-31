@@ -129,6 +129,7 @@ const ScriptReaderPage = lazy(() => import('./pages/ScriptReaderPage'));
 const MeetingsPage = lazy(() => import('./pages/meetings/MeetingsPage'));
 const MeetingDetailPage = lazy(() => import('./pages/meetings/MeetingDetailPage'));
 const GuestMeetingPage = lazy(() => import('./pages/external/GuestMeetingPage'));
+const ReclaimPage = lazy(() => import('./pages/ReclaimPage'));
 const RemoteDesktopPage = lazy(() => import('./pages/RemoteDesktopPage'));
 
 
@@ -251,6 +252,7 @@ export default function App() {
             <Route path="/projects/contact" element={<ContactSupportPage />} />
             <Route path="/projects/share" element={<SharePage embedded />} />
             <Route path="/projects/converter" element={<ConverterPage />} />
+            <Route path="/projects/reclaim" element={<ReclaimPage />} />
             <Route path="/projects/peditor" element={<PdfForgePage />} />
             {/* My workspace: personal, so reachable with or without a project
                 in view; inside one, the calendar adds that project's deadlines. */}

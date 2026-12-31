@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { EDAR_REVIEWER_COMPANY_ROLES, type AuthenticatedUser, type CompanyRole } from '@engineeringos/types';
+import { EDAR_ASSIGN_REVIEWER_ROLES, EDAR_REVIEWER_COMPANY_ROLES, type AuthenticatedUser, type CompanyRole } from '@engineeringos/types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../../common/decorators/require-category-action.decorator';
 import { RequireExactRoles } from '../../../common/decorators/require-exact-roles.decorator';
@@ -9,7 +9,7 @@ import { EdarService } from './edar.service';
 import {
   EdarBulkDto,
   EdarAssignDto, EdarEvidenceAttachDto, EdarEvidenceUploadDto, EdarExternalApprovalDto, EdarJustificationDto, EdarNoteDto,
-  EdarReasonDto, EdarRegisterCommentsDto, EdarRespondDto, EdarReviewerDto, EdarSettingsDto, EdarSubmitDto, EdarVerifyDto,
+  EdarReasonDto, EdarAssignReviewerDto, EdarRegisterCommentsDto, EdarRespondDto, EdarSettingsDto, EdarSubmitDto, EdarVerifyDto,
 } from './edar.dto';
 
 // Who may change the engineering review settings: the engineering reviewers plus company administrators and above by
@@ -91,11 +91,11 @@ export class EdarController {
     return ok(await this.edar.startReview(u, pid, id));
   }
 
-  @Patch('drawings/:drawingId/reviewer')
-  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
-  @ApiOperation({ summary: 'Reassign the responsible reviewer (the SLA clock is not reset)' })
-  async reviewer(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarReviewerDto) {
-    return ok(await this.edar.setReviewer(u, pid, id, dto.reviewerId));
+  @Post('drawings/:drawingId/reviewer')
+  @RequireExactRoles(...EDAR_ASSIGN_REVIEWER_ROLES)
+  @ApiOperation({ summary: 'Name a cover reviewer when the responsible person is unavailable (Technical Manager, super admin)' })
+  async assignReviewer(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarAssignReviewerDto) {
+    return ok(await this.edar.assignReviewer(u, pid, id, dto.reviewerId));
   }
 
   @Post('drawings/:drawingId/release')

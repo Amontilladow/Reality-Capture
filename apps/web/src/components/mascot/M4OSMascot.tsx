@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
@@ -65,6 +65,20 @@ function BoltArt({ expression, outfit, move }: { expression: Expression; outfit:
   );
 }
 
+type Turn = { role: 'user' | 'assistant'; content: string };
+
+/** The server's AI answer (Cloudflare first, then the platform's own provider), or null when there is none.
+ *  Never throws: Mujax then shows its built-in answer, as it always has. */
+async function askAi(question: string, entryIds: string[], history: Turn[]): Promise<string | null> {
+  if (question.length > 500) return null;
+  try {
+    const response = await http.post<{ data: { answer: string | null } }>('/mujax/ask', { question, entryIds, history }, { timeout: 35_000 });
+    return response.data.data.answer;
+  } catch {
+    return null;
+  }
+}
+
 /** Docked in the left menu: it is shown with the menu and goes away with it.
  *  On phones the menu is a drawer, so `navOpen` closes the panel when the drawer closes. */
 export function M4OSMascot({ navOpen = true }: { navOpen?: boolean }) {
@@ -80,6 +94,8 @@ export function M4OSMascot({ navOpen = true }: { navOpen?: boolean }) {
   const [message, setMessage] = useState(stateCopy.idle);
   const [expression, setExpression] = useState<Expression>('idle');
   const [open, setOpen] = useState(false);
+  // The last three questions and answers, so a follow-up is understood. Kept only while the app is open.
+  const history = useRef<Turn[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -121,7 +137,15 @@ export function M4OSMascot({ navOpen = true }: { navOpen?: boolean }) {
     if (!text || !mascot) return;
     setAsking(true); setAnswer(null); setState('thinking'); setExpression('think');
     try {
-      const result = await mascot.ask(text, { projectId, isAdmin: user?.companyRole === 'super_admin', page: location.pathname });
+      const context = { projectId, isAdmin: user?.companyRole === 'super_admin', page: location.pathname };
+      let result = await mascot.ask(text, context);
+      if (result.needsAi) {
+        const lastQuestion = history.current[history.current.length - 2]?.content ?? '';
+        const entryIds = [...new Set([...mascot.retrieve(text, 4), ...mascot.retrieve(`${lastQuestion} ${text}`, 4)])].slice(0, 6);
+        const reply = await askAi(text, entryIds, history.current);
+        if (reply) result = mascot.aiResult(reply, context);
+      }
+      history.current = [...history.current, { role: 'user' as const, content: text.slice(0, 600) }, { role: 'assistant' as const, content: result.text.slice(0, 600) }].slice(-6);
       setAnswer(result); setState('done'); setExpression('happy');
     } catch {
       setAnswer({ kind: 'fallback', text: 'I could not answer just now. Please try again.' });
