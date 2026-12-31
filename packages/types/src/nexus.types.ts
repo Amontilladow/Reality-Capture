@@ -139,7 +139,9 @@ export interface NexusCostLine {
   exceptions: number;
   pendingAdjustments: number;
   unitWarning: string | null;
-  rule: { quantityName: string; factor: number; deduction: number; addition: number; note: string | null } | null;
+  rule: { quantityName: string; factor: number; deduction: number; addition: number; note: string | null; stage: NexusStage | null } | null;
+  /** Part of executedQty earned by verified stage marks on the model. */
+  stageQty: number;
 }
 
 export interface NexusCostSummary {
@@ -166,3 +168,16 @@ export interface NexusSimulationActivity {
 }
 
 export interface NexusSimulation { dataDate: string | null; activities: NexusSimulationActivity[] }
+
+/** Construction stages marked on model elements, in the order they are offered. */
+export const NEXUS_CONCRETE_STAGES = ['formwork', 'rebar', 'concrete', 'stripped'] as const;
+export const NEXUS_STEEL_STAGES = ['delivered', 'erected', 'bolted'] as const;
+export const NEXUS_STAGES = [...NEXUS_CONCRETE_STAGES, ...NEXUS_STEEL_STAGES] as const;
+export type NexusStage = (typeof NEXUS_STAGES)[number];
+export const NEXUS_SHARE_GROUPS = ['slab', 'foundation', 'column', 'wall', 'beam', 'other', 'steel'] as const;
+export type NexusShareGroup = (typeof NEXUS_SHARE_GROUPS)[number];
+export type NexusShareTable = Record<NexusShareGroup, Partial<Record<NexusStage, number>>>;
+
+export interface NexusStageMark { ifcGuid: string; stage: NexusStage; doneOn: string; partPct: number; verified: boolean }
+export interface NexusStageActivity { code: string; name: string; elements: number; marked: number; pct: number; startedOn: string | null; lastOn: string | null }
+export interface NexusStages { marks: NexusStageMark[]; activities: NexusStageActivity[] }

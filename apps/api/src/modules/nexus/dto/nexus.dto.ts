@@ -1,5 +1,6 @@
+import { NEXUS_SHARE_GROUPS, NEXUS_STAGES, type NexusShareGroup, type NexusStage } from '@engineeringos/types';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const GUID = /^[0-9A-Za-z_$]{22}$/;
@@ -47,6 +48,7 @@ export class NexusRuleDto {
   @IsOptional() @IsNumber() @Min(0) deduction?: number;
   @IsOptional() @IsNumber() @Min(0) addition?: number;
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  @IsOptional() @IsIn(NEXUS_STAGES) stage?: NexusStage;
 }
 export class NexusAdjustmentDto {
   @IsString() @Length(1, 100) itemNo!: string;
@@ -63,4 +65,15 @@ export class NexusExecutedDto {
 export class NexusReviewDto {
   @IsBoolean() approve!: boolean;
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
+export class NexusMarkStageDto extends NexusLinkDto {
+  @IsIn(NEXUS_STAGES) stage!: NexusStage;
+  @Matches(DATE) doneOn!: string;
+  @IsOptional() @IsInt() @Min(1) @Max(100) partPct?: number;
+  @IsOptional() @IsBoolean() remove?: boolean;
+}
+export class NexusModelRefDto { @IsUUID() modelId!: string }
+export class NexusStageSharesDto {
+  @IsIn(NEXUS_SHARE_GROUPS) group!: NexusShareGroup;
+  @IsObject() shares!: Partial<Record<NexusStage, number>>;
 }
