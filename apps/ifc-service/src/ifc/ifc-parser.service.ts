@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as WebIFC from 'web-ifc';
-import { unwrapIfcValue, unwrapIfcRef, unwrapIfcRefList, extractQuantityValue } from './ifc-value.util';
+import { unwrapIfcValue, unwrapIfcRef, unwrapIfcRefList, extractQuantityValue, projectUnitLabels } from './ifc-value.util';
 import type {
   IfcSpatialNodeInput,
   IfcElementInput,
@@ -235,6 +235,26 @@ export class IfcParserService {
     return results;
   }
 
+  private readonly unitsByModel = new WeakMap<WebIFC.IfcAPI, Map<number, Record<string, string>>>();
+
+  private projectUnits(api: WebIFC.IfcAPI, modelId: number): Record<string, string> {
+    const models = this.unitsByModel.get(api) ?? new Map<number, Record<string, string>>();
+    this.unitsByModel.set(api, models);
+    let units = models.get(modelId);
+    if (units) return units;
+    try {
+      const ids = api.GetLineIDsWithType(modelId, WebIFC.IFCUNITASSIGNMENT);
+      const assignment = ids.size() ? (api.GetLine(modelId, ids.get(0), false) as Record<string, unknown>) : null;
+      const members = unwrapIfcRefList(assignment?.Units).map((id) => api.GetLine(modelId, id, false) as Record<string, unknown>);
+      units = projectUnitLabels(members);
+    } catch (error) {
+      this.logger.warn(`Failed to read the model's units: ${errorMessage(error)}`);
+      units = {};
+    }
+    models.set(modelId, units);
+    return units;
+  }
+
   // Extracts everything for ONE element: basic attrs, property sets,
   // quantities, and materials. Called per-element inside the batch loop;
   // never accumulated for the whole model at once.
@@ -267,12 +287,15 @@ export class IfcParserService {
         if (Array.isArray(set.Quantities)) {
           for (const q of set.Quantities as Array<Record<string, unknown>>) {
             const { quantityType, value } = extractQuantityValue(q);
+            // A quantity with its own Unit overrides the project's; that unit is not read, so none is claimed.
+            const unit = quantityType && !q.Unit ? this.projectUnits(api, modelId)[quantityType] : undefined;
             quantities.push({
               elementGuid: guid,
               quantitySet: setName,
               name: (unwrapIfcValue(q.Name) as string) ?? 'Unnamed',
               quantityType: quantityType ?? undefined,
               value: value ?? undefined,
+              unit,
             });
           }
         } else if (Array.isArray(set.HasProperties)) {

@@ -222,13 +222,13 @@ export class IfcRepositoryService {
 
   async insertQuantitiesBatch(sql: TransactionSql, companyId: string, quantities: IfcQuantityInput[], elementIdByGuid: Map<string, string>): Promise<number> {
     const rows = quantities
-      .map((q) => ({ elementId: elementIdByGuid.get(q.elementGuid), quantitySet: q.quantitySet ?? null, name: q.name, quantityType: q.quantityType ?? null, value: q.value ?? null }))
-      .filter((r): r is { elementId: string; quantitySet: string | null; name: string; quantityType: string | null; value: number | null } => !!r.elementId);
+      .map((q) => ({ elementId: elementIdByGuid.get(q.elementGuid), quantitySet: q.quantitySet ?? null, name: q.name, quantityType: q.quantityType ?? null, value: q.value ?? null, unit: q.unit ?? null }))
+      .filter((r): r is { elementId: string; quantitySet: string | null; name: string; quantityType: string | null; value: number | null; unit: string | null } => !!r.elementId);
     if (rows.length === 0) return 0;
     const withCompany = rows.map((r) => ({ ...r, companyId }));
-    for (const chunk of chunkRows(withCompany, 6)) {
+    for (const chunk of chunkRows(withCompany, 7)) {
       await sql`
-        INSERT INTO bim_element_quantities ${sql(chunk, 'elementId', 'companyId', 'quantitySet', 'name', 'quantityType', 'value')}
+        INSERT INTO bim_element_quantities ${sql(chunk, 'elementId', 'companyId', 'quantitySet', 'name', 'quantityType', 'value', 'unit')}
       `;
     }
     return rows.length;

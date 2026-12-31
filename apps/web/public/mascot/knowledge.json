@@ -787,6 +787,28 @@
       ]
     },
     {
+      "id": "nexus",
+      "name": "M4OS NEXUS",
+      "path": "/projects/:projectId/nexus",
+      "group": "Reporting & insights",
+      "needs_project": true,
+      "purpose": "Planning, BIM quantities, quantity surveying and cost: import a P6 or MS Project schedule, link model elements to activities and BOQ items, and run the 4D sequence.",
+      "keywords": [
+        "nexus",
+        "planning",
+        "schedule",
+        "primavera",
+        "p6",
+        "gantt",
+        "critical path",
+        "boq",
+        "quantities",
+        "quantity surveying",
+        "cost",
+        "4d"
+      ]
+    },
+    {
       "id": "risk",
       "name": "Risk",
       "path": "/projects/:projectId/risk",

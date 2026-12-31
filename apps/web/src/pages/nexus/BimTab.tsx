@@ -1,0 +1,219 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { BimViewer, type BimViewerHandle } from '../../components/bim-viewer/BimViewer';
+import { getModelViewerData } from '../../lib/api/bim.api';
+import { nexus, nexusKeys } from '../../lib/api/nexus.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { addDays, elementStates, simulationRange, STATE_COLORS, STATE_LABELS, type ElementState, type SimulationMode } from './simulation';
+import { fmtDate, Note, Pager, Section, Table, useInput, useNexusAction } from './common';
+
+export default function BimTab({ projectId }: { projectId: string }) {
+  const models = useQuery({ queryKey: nexusKeys.of(projectId, 'models'), queryFn: () => nexus.models(projectId) });
+  const [chosen, setChosen] = useState('');
+  const model = models.data?.find((m) => m.id === chosen) ?? models.data?.find((m) => m.isCurrent) ?? models.data?.[0];
+  const modelId = model?.id ?? '';
+  const viewer = useRef<BimViewerHandle>(null);
+  const [ready, setReady] = useState(false);
+  const viewerData = useQuery({
+    queryKey: nexusKeys.of(projectId, 'viewer', modelId), queryFn: () => getModelViewerData(projectId, modelId),
+    // The link is signed; refetching would reload the whole model.
+    enabled: !!modelId, staleTime: Infinity, refetchOnWindowFocus: false,
+  });
+  useEffect(() => { setReady(false); setSelected([]); setPicked(null); setPage(1); }, [modelId]);
+
+  const search = useInput();
+  const [ifcType, setIfcType] = useState('');
+  const [storey, setStorey] = useState('');
+  const [mapped, setMapped] = useState('');
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const filters = { search: search.value, ifcType, storey, mapped };
+  const elements = useQuery({
+    queryKey: nexusKeys.of(projectId, 'elements', modelId, search.value, ifcType, storey, mapped, page),
+    queryFn: () => nexus.elements(projectId, modelId, { ...filters, page }), enabled: !!modelId, placeholderData: (p) => p,
+  });
+  const element = useQuery({ queryKey: nexusKeys.of(projectId, 'element', modelId, picked ?? ''), queryFn: () => nexus.element(projectId, modelId, picked!), enabled: !!modelId && !!picked, retry: false });
+
+  const itemNo = useInput();
+  const quantityName = useInput('NetVolume');
+  const activityCode = useInput();
+  const linkBoq = useNexusAction(projectId,
+    () => nexus.linkBoq(projectId, { modelId, guids: selected, itemNo: itemNo.value.trim(), quantityName: quantityName.value.trim() }),
+    (r) => `${r.linked} mapped.${r.alreadyMeasured.length ? ` ${r.alreadyMeasured.length} skipped: already measured by item ${[...new Set(r.alreadyMeasured.map((a) => a.itemNo))].join(', ')}.` : ''}`);
+  const linkActivity = useNexusAction(projectId, () => nexus.linkActivity(projectId, { modelId, guids: selected, activityCode: activityCode.value.trim() }), (r) => `${r.linked} element(s) linked.`);
+  const unlink = useNexusAction(projectId, (v: { kind: 'boq' | 'activity'; id: string }) => nexus.unlink(projectId, v.kind, v.id), () => 'Mapping removed.');
+  const selectAll = useNexusAction(projectId, () => nexus.matchingGuids(projectId, modelId, filters), (r) => { setSelected(r.guids); return `${r.guids.length} elements selected.`; });
+  const series = useNexusAction(projectId, (previous: string) => nexus.setSeries(projectId, modelId, previous), () => 'Model recorded as a revision.');
+  const [compareWith, setCompareWith] = useState('');
+  const diff = useQuery({ queryKey: nexusKeys.of(projectId, 'model-diff', compareWith, modelId), queryFn: () => nexus.compareModels(projectId, compareWith, modelId), enabled: !!compareWith && !!modelId && compareWith !== modelId });
+
+  // ── 4D ──
+  const simulation = useQuery({ queryKey: nexusKeys.of(projectId, 'simulation', model?.seriesId), queryFn: () => nexus.simulation(projectId, model!.seriesId), enabled: !!model });
+  const range = useMemo(() => simulationRange(simulation.data?.activities ?? []), [simulation.data]);
+  const [view, setView] = useState<'select' | SimulationMode>('select');
+  const [date, setDate] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const [hideFuture, setHideFuture] = useState(false);
+  const day = date || simulation.data?.dataDate?.slice(0, 10) || range?.from || new Date().toISOString().slice(0, 10);
+  const states = useMemo(
+    () => (view === 'select' || !simulation.data ? null : elementStates(simulation.data.activities, day, view, simulation.data.dataDate)),
+    [view, simulation.data, day],
+  );
+  useEffect(() => {
+    if (!playing || !range) return;
+    const timer = window.setTimeout(() => {
+      if (day >= range.to) setPlaying(false);
+      else setDate(day < range.from ? range.from : addDays(day, 7));
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [playing, day, range]);
+
+  useEffect(() => {
+    const v = viewer.current;
+    if (!ready || !v) return;
+    if (!states) {
+      void v.setHiddenGuids([]);
+      void v.applyStatusOverlay(selected.length ? [{ guids: selected, color: '#3b82f6' }] : []);
+      return;
+    }
+    const groups = (Object.keys(STATE_COLORS) as ElementState[]).map((s) => ({ color: STATE_COLORS[s], guids: [...states].filter(([, x]) => x === s).map(([g]) => g) }));
+    void v.setHiddenGuids(hideFuture ? groups[0].guids : []).then(() => v.applyStatusOverlay(hideFuture ? groups.slice(1) : groups));
+  }, [ready, states, selected, hideFuture]);
+
+  if (models.isError) return <Note>{apiErrorMessage(models.error)}</Note>;
+  if (!models.data) return <Note>Loading…</Note>;
+  if (!model) return <Note>No processed IFC model yet. Upload one under Reality Capture, BIM Models.</Note>;
+
+  const toggle = (guid: string) => setSelected((s) => (s.includes(guid) ? s.filter((g) => g !== guid) : [...s, guid]));
+  const show = (guid: string) => { setPicked(guid); void viewer.current?.selectByGuid(guid); };
+  const linkedTo = (code: string) => simulation.data?.activities.find((a) => a.code === code)?.guids ?? [];
+  const older = models.data.filter((m) => m.id !== modelId);
+
+  return (
+    <div className="space-y-4">
+      <Section title="Model" actions={(
+        <select aria-label="Model" className="field-input w-80" value={modelId} onChange={(e) => setChosen(e.target.value)}>
+          {models.data.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}{m.isCurrent ? ' (current)' : ' (superseded)'} · {m.elementCount} elements</option>)}
+        </select>
+      )}>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="This model is a new revision of" className="field-input w-80" value="" onChange={(e) => e.target.value && series.mutate(e.target.value)}>
+            <option value="">This is a new revision of…</option>
+            {older.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}</option>)}
+          </select>
+          <select aria-label="Compare model with" className="field-input w-80" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
+            <option value="">Compare with…</option>
+            {older.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}</option>)}
+          </select>
+        </div>
+        {diff.data && compareWith !== modelId && (
+          <p className="text-sm mt-4">
+            {diff.data.added.length} new, {diff.data.modified.length} modified, {diff.data.removed.length} removed, {diff.data.unchanged} unchanged.
+            {diff.data.added.length + diff.data.modified.length > 0 && <> <button type="button" className="underline" onClick={() => { setView('select'); setSelected([...diff.data.added, ...diff.data.modified].slice(0, 2000)); }}>Highlight new and modified</button></>}
+          </p>
+        )}
+      </Section>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className="xl:col-span-2 min-w-0 space-y-4">
+          <div className="panel relative h-[560px] overflow-hidden">
+            {viewerData.data?.fragmentsUrl
+              ? <BimViewer key={modelId} ref={viewer} fragmentsUrl={viewerData.data.fragmentsUrl} onModelReady={() => setReady(true)} onSelect={setPicked} />
+              : <p className="p-4 text-sm text-ink-500">{viewerData.isError ? apiErrorMessage(viewerData.error) : 'Loading model…'}</p>}
+          </div>
+          <Section title="4D sequence" actions={(
+            <select aria-label="4D view" className="field-input w-64" value={view} onChange={(e) => { setView(e.target.value as typeof view); setPlaying(false); }}>
+              <option value="select">Off (show selection)</option>
+              <option value="planned">Planned sequence</option>
+              <option value="actual">Actual progress</option>
+              <option value="variance">Planned against actual</option>
+            </select>
+          )}>
+            {!range ? <Note>Link activities to elements to run the simulation.</Note> : view === 'select' ? <Note>{simulation.data!.activities.length} activities are linked to this model. Choose a view to colour it by date.</Note> : (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className="btn btn-secondary" onClick={() => { if (!playing && day >= range.to) setDate(range.from); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</button>
+                  <input type="date" aria-label="Simulation date" className="field-input w-48" value={day} onChange={(e) => setDate(e.target.value)} />
+                  <input type="range" aria-label="Timeline" className="min-w-0 flex-1" min={0} step={1}
+                    max={Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000)}
+                    value={Math.max(0, Math.round((Date.parse(day) - Date.parse(range.from)) / 86_400_000))}
+                    onChange={(e) => setDate(addDays(range.from, Number(e.target.value)))} />
+                  <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={hideFuture} onChange={(e) => setHideFuture(e.target.checked)} /> Hide not started</label>
+                </div>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  {(Object.keys(STATE_COLORS) as ElementState[]).filter((s) => view === 'variance' || s !== 'delayed').map((s) => (
+                    <span key={s} className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: STATE_COLORS[s] }} />{STATE_LABELS[s]} {[...(states?.values() ?? [])].filter((x) => x === s).length}</span>
+                  ))}
+                </div>
+                {view !== 'planned' && <Note>Actuals are known to the status date, {fmtDate(simulation.data!.dataDate)}.</Note>}
+              </div>
+            )}
+          </Section>
+        </div>
+
+        <div className="space-y-4 min-w-0">
+          <Section title="Selected element">
+            {!picked ? <Note>Click an element in the model or the list.</Note> : element.isError ? <Note>{apiErrorMessage(element.error)}</Note> : !element.data ? <Note>Loading…</Note> : (
+              <div className="space-y-2 text-sm">
+                <p className="font-semibold">{element.data.name ?? element.data.ifcType}</p>
+                <p className="text-ink-500 break-all">{element.data.ifcType} · {element.data.storey ?? 'No storey'} · {element.data.ifcGuid}</p>
+                <p>{element.data.materials.join(', ')}</p>
+                <ul>{element.data.quantities.map((q, i) => <li key={i} className="flex justify-between gap-2"><span>{q.name}</span><span className="tabular-nums">{q.value ?? '—'} {q.unit ?? ''}</span></li>)}</ul>
+                {element.data.activityLinks.map((l) => (
+                  <p key={l.linkId} className="flex justify-between gap-2"><button type="button" className="underline" onClick={() => { setView('select'); setSelected(linkedTo(l.activityCode)); }}>Activity {l.activityCode}</button>
+                    <button type="button" className="underline text-ink-500" onClick={() => unlink.mutate({ kind: 'activity', id: l.linkId })}>Remove</button></p>
+                ))}
+                {element.data.boqLinks.map((l) => (
+                  <p key={l.linkId} className="flex justify-between gap-2"><span>BOQ {l.itemNo} ({l.quantityName})</span>
+                    <button type="button" className="underline text-ink-500" onClick={() => unlink.mutate({ kind: 'boq', id: l.linkId })}>Remove</button></p>
+                ))}
+                <button type="button" className="btn btn-secondary" onClick={() => toggle(element.data!.ifcGuid)}>{selected.includes(element.data.ifcGuid) ? 'Remove from selection' : 'Add to selection'}</button>
+              </div>
+            )}
+          </Section>
+          <Section title={`Map ${selected.length} selected`} actions={selected.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => setSelected([])}>Clear</button>}>
+            <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); linkActivity.mutate(undefined); }}>
+              <label className="text-xs">Activity ID<input required list="nexus-activities" className="field-input w-48" {...activityCode.bind} /></label>
+              <datalist id="nexus-activities">{simulation.data?.activities.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}</datalist>
+              <button type="submit" className="btn btn-secondary" disabled={!selected.length || linkActivity.isPending}>Link activity</button>
+              {linkedTo(activityCode.value.trim()).length > 0 && <button type="button" className="underline text-sm" onClick={() => { setView('select'); setSelected(linkedTo(activityCode.value.trim())); }}>Show its elements</button>}
+            </form>
+            <form className="flex flex-wrap items-end gap-2 mt-4" onSubmit={(e) => { e.preventDefault(); linkBoq.mutate(undefined); }}>
+              <label className="text-xs">BOQ item<input required className="field-input w-32" {...itemNo.bind} /></label>
+              <label className="text-xs">Quantity property<input required list="nexus-quantities" className="field-input w-48" {...quantityName.bind} /></label>
+              <datalist id="nexus-quantities">{[...new Set(['Count', ...(elements.data?.elements.flatMap((e) => e.quantities.map((q) => q.name)) ?? [])])].map((n) => <option key={n} value={n} />)}</datalist>
+              <button type="submit" className="btn btn-secondary" disabled={!selected.length || linkBoq.isPending}>Map to BOQ</button>
+            </form>
+          </Section>
+        </div>
+      </div>
+
+      <Section title="Model quantities" actions={(
+        <>
+          <input aria-label="Search elements" placeholder="Name, type or GlobalId" className="field-input w-64" value={search.value} onChange={(e) => { search.set(e.target.value); setPage(1); }} />
+          <select aria-label="Element type" className="field-input w-48" value={ifcType} onChange={(e) => { setIfcType(e.target.value); setPage(1); }}><option value="">All types</option>{elements.data?.ifcTypes.map((t) => <option key={t}>{t}</option>)}</select>
+          <select aria-label="Level" className="field-input w-48" value={storey} onChange={(e) => { setStorey(e.target.value); setPage(1); }}><option value="">All levels</option>{elements.data?.storeys.map((t) => <option key={t}>{t}</option>)}</select>
+          <select aria-label="Mapping status" className="field-input w-48" value={mapped} onChange={(e) => { setMapped(e.target.value); setPage(1); }}><option value="">Any mapping</option><option value="unmapped">Unmapped</option><option value="mapped">Mapped to BOQ</option></select>
+          <button type="button" className="btn btn-secondary" disabled={selectAll.isPending} onClick={() => selectAll.mutate(undefined)}>Select all matching</button>
+        </>
+      )}>
+        {elements.isError ? <Note>{apiErrorMessage(elements.error)}</Note> : (
+          <Table head={['', 'Element', 'Type', 'Level', 'Material', 'Quantities', 'BOQ', 'Activities']}>
+            {elements.data?.elements.map((e) => (
+              <tr key={e.ifcGuid}>
+                <td><input type="checkbox" aria-label={`Select ${e.name ?? e.ifcGuid}`} checked={selected.includes(e.ifcGuid)} onChange={() => toggle(e.ifcGuid)} /></td>
+                <td><button type="button" className="underline text-left" onClick={() => show(e.ifcGuid)}>{e.name ?? e.ifcGuid}</button></td>
+                <td>{e.ifcType}</td><td>{e.storey ?? '—'}</td><td>{e.materials.join(', ') || '—'}</td>
+                <td>{e.quantities.map((q, i) => <div key={i} className="whitespace-nowrap">{q.name}: {q.value ?? '—'} {q.unit ?? ''}</div>)}</td>
+                <td>{e.boqLinks.map((l) => l.itemNo).join(', ') || <span className="text-warn">Unmapped</span>}</td>
+                <td>{e.activityLinks.map((l) => l.activityCode).join(', ') || '—'}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        <Pager page={page} pages={Math.ceil((elements.data?.total ?? 0) / 100)} onPage={setPage} />
+      </Section>
+    </div>
+  );
+}

@@ -55,3 +55,26 @@ export function extractQuantityValue(line: Record<string, unknown>): { quantityT
   }
   return { quantityType: null, value: null };
 }
+
+const UNIT_TYPES: Record<string, string> = { LENGTHUNIT: 'length', AREAUNIT: 'area', VOLUMEUNIT: 'volume', MASSUNIT: 'weight', TIMEUNIT: 'time' };
+const UNIT_NAMES: Record<string, string> = {
+  METRE: 'm', SQUARE_METRE: 'm2', CUBIC_METRE: 'm3', GRAM: 'g', SECOND: 's',
+  FOOT: 'ft', 'SQUARE FOOT': 'ft2', 'CUBIC FOOT': 'ft3', INCH: 'in', POUND: 'lb',
+};
+const UNIT_PREFIXES: Record<string, string> = { MILLI: 'm', CENTI: 'c', DECI: 'd', KILO: 'k' };
+
+/**
+ * Unit labels by quantity type from the IfcUnitAssignment members. IFC quantities are written in the project's
+ * units, so a volume may be m3 or mm3; a unit that is not recognised is left out rather than assumed.
+ */
+export function projectUnitLabels(units: Array<Record<string, unknown>>): Record<string, string> {
+  const out: Record<string, string> = { count: 'nr' };
+  for (const unit of units) {
+    const type = UNIT_TYPES[String(unwrapIfcValue(unit.UnitType))];
+    const name = UNIT_NAMES[String(unwrapIfcValue(unit.Name) ?? '').toUpperCase()];
+    if (!type || !name) continue;
+    const prefix = unit.Prefix ? UNIT_PREFIXES[String(unwrapIfcValue(unit.Prefix))] : '';
+    if (prefix !== undefined) out[type] = `${prefix}${name}`;
+  }
+  return out;
+}
