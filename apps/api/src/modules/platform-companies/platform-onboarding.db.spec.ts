@@ -57,6 +57,8 @@ d('Owner-led onboarding (real database)', () => {
     resetJoinLinkReadyCache();
     sql = postgres(URL!, { transform: postgres.camel, max: 10, onnotice: () => undefined });
     await sql.unsafe(readFileSync(join(__dirname, '../../database/migrations/134_project_join_link.sql'), 'utf8'));
+    // Re-running 134 restores its original policy, so put back the empty-setting guard of 145.
+    await sql.unsafe(readFileSync(join(__dirname, '../../database/migrations/145_tenant_policy_empty_guard.sql'), 'utf8'));
     await sql`INSERT INTO companies (id, name, slug, signup_code) VALUES (${legacy}, 'Legacy Co', ${'legacy-' + legacy.slice(0, 8)}, 'LEGACY12')`;
     await sql`INSERT INTO users (id, company_id, email, first_name, last_name, company_role) VALUES (${legacyAdmin}, ${legacy}, ${legacyAdmin + '@l.co'}, 'Old', 'Admin', 'super_admin')`;
     await sql`INSERT INTO users (id, company_id, email, first_name, last_name, company_role) VALUES (${legacyMember}, ${legacy}, ${legacyMember + '@l.co'}, 'Old', 'Member', 'bim_coordinator')`;

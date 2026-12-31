@@ -11,8 +11,8 @@ describe('released migrations 114 and 115', () => {
   const files = ['114_site_drawing_number_uniqueness.sql', '115_drawing_change_notifications.sql'];
   const code = (f: string) => readFileSync(join(live, f), 'utf8').replace(/^\s*--.*$/gm, '');
 
-  it('the approved migration ceiling is 144 (129 = CAD Agent, 130 = Workforce Agent enrollment, 131 = Projects Documents Hub, 132 = Documents Hub import scope, 133 = Site Drawing submitted by, 134 = project join link, 135 = task updates, 136 = BIM model versions, 137 = engineering drawing release, 138 = reality capture, 140 = website status and demo requests, 141 = owner profile, 142 = request approval routing, 143 = RFI consumed time and cost and combined letters, 144 = CAD policy empty tenant guard; 127, 128 and 139 held)', () => {
-    expect(APPROVED_MIGRATION_CEILING).toBe(144);
+  it('the approved migration ceiling is 145 (129 = CAD Agent, 130 = Workforce Agent enrollment, 131 = Projects Documents Hub, 132 = Documents Hub import scope, 133 = Site Drawing submitted by, 134 = project join link, 135 = task updates, 136 = BIM model versions, 137 = engineering drawing release, 138 = reality capture, 140 = website status and demo requests, 141 = owner profile, 142 = request approval routing, 143 = RFI consumed time and cost and combined letters, 144 = CAD policy empty tenant guard, 145 = empty tenant guard on the other policies; 127, 128 and 139 held)', () => {
+    expect(APPROVED_MIGRATION_CEILING).toBe(145);
   });
 
   it('both files live in migrations/ and nowhere in pending-migrations/', () => {
@@ -20,7 +20,7 @@ describe('released migrations 114 and 115', () => {
       expect(existsSync(join(live, f))).toBe(true);
       expect(existsSync(join(pending, f))).toBe(false);
     }
-    expect(readdirSync(live).filter((f) => /^1(2[7-9]|[3-9][0-9])_/.test(f))).toEqual(['129_cad_agents.sql', '130_workforce_agent_enrollment.sql', '131_projects_documents_hub.sql', '132_documents_hub_import_scope.sql', '133_site_drawing_submitted_by.sql', '134_project_join_link.sql', '135_task_updates.sql', '136_bim_model_versions.sql', '137_engineering_drawing_release.sql', '138_reality_capture.sql', '140_website_status_and_demo_requests.sql', '141_owner_profile.sql', '142_request_approval_routing.sql', '143_rfi_consumed_and_combined_letters.sql', '144_cad_policy_empty_tenant_guard.sql']);
+    expect(readdirSync(live).filter((f) => /^1(2[7-9]|[3-9][0-9])_/.test(f))).toEqual(['129_cad_agents.sql', '130_workforce_agent_enrollment.sql', '131_projects_documents_hub.sql', '132_documents_hub_import_scope.sql', '133_site_drawing_submitted_by.sql', '134_project_join_link.sql', '135_task_updates.sql', '136_bim_model_versions.sql', '137_engineering_drawing_release.sql', '138_reality_capture.sql', '140_website_status_and_demo_requests.sql', '141_owner_profile.sql', '142_request_approval_routing.sql', '143_rfi_consumed_and_combined_letters.sql', '144_cad_policy_empty_tenant_guard.sql', '145_tenant_policy_empty_guard.sql']);
   });
 
   it('the runner selects both when unapplied and skips both once applied', () => {
