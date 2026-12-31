@@ -10,7 +10,7 @@ configure({ asyncUtilTimeout: 8000 });
 const api = vi.hoisted(() => ({
   listSiteDrawings: vi.fn(), getSiteDrawingFilterOptions: vi.fn(), getSiteDrawingSourceHealth: vi.fn(), getSiteDrawingDashboardStats: vi.fn(),
   listOfflinePackages: vi.fn(), revalidateOfflinePackage: vi.fn(), listReviewQueue: vi.fn(), getDocumentHubCounts: vi.fn(),
-  getSiteDrawing: vi.fn(), listSiteDrawingRevisions: vi.fn(), getSiteDrawingNotifyMe: vi.fn(),
+  getSiteDrawing: vi.fn(), listSiteDrawingRevisions: vi.fn(), getSiteDrawingNotifyMe: vi.fn(), getCanAddDocuments: vi.fn(),
 }));
 vi.mock('../../lib/api/project-contractors.api', () => ({
   listProjectContractors: vi.fn().mockResolvedValue([{ id: 'c1', name: 'Al Shams Contracting', partyType: 'main_contractor', isActive: true }]),
@@ -48,6 +48,7 @@ describe('Site Drawing Hub: register first, packages one tap away', () => {
     api.listOfflinePackages.mockResolvedValue([]);
     api.listReviewQueue.mockResolvedValue([]);
     api.getDocumentHubCounts.mockResolvedValue(undefined);
+    api.getCanAddDocuments.mockResolvedValue({ canAdd: true });
   });
 
   it('opens on the register, with its search, selection and the drawing rows', async () => {
@@ -67,6 +68,26 @@ describe('Site Drawing Hub: register first, packages one tap away', () => {
     expect(screen.queryByRole('button', { name: /Export to Excel/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More drawing actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Register a drawing' })).toBeInTheDocument();
+  });
+
+  it.each([['/projects/p1/site-drawings?new=1'], ['/projects/p1/site-drawings?category=METHOD_STATEMENT&new=1']])('offers no way to add to someone the server would refuse: %s', async (path) => {
+    api.getCanAddDocuments.mockResolvedValue({ canAdd: false });
+    renderHub(path);
+    await screen.findAllByText('COL-001');
+    await vi.waitFor(() => expect(api.getCanAddDocuments).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'More drawing actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Export to Excel' })).toBeInTheDocument();
+    for (const name of ['Import package', 'Register a drawing', 'Upload document']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the actions when the server cannot be asked', async () => {
+    api.getCanAddDocuments.mockRejectedValue(new Error('offline'));
+    renderHub();
+    expect(await screen.findByRole('button', { name: 'Import package' })).toBeInTheDocument();
   });
 
   it('remembers "By package", and can switch back to the register', async () => {
@@ -94,6 +115,7 @@ describe('Projects Documents Hub: category and discipline tabs', () => {
     api.listOfflinePackages.mockResolvedValue([]);
     api.listReviewQueue.mockResolvedValue([]);
     api.getDocumentHubCounts.mockResolvedValue(undefined);
+    api.getCanAddDocuments.mockResolvedValue({ canAdd: true });
   });
 
   it('opens on Site Drawings, named Projects Documents Hub, with the six category tabs', async () => {
@@ -107,7 +129,7 @@ describe('Projects Documents Hub: category and discipline tabs', () => {
     renderHub('/projects/p1/site-drawings?category=METHOD_STATEMENT&discipline=CIVIL');
     expect((await screen.findAllByText('MS-CIV-001'))[0]).toBeInTheDocument();
     expect(api.listSiteDrawings).toHaveBeenCalledWith('p1', expect.objectContaining({ documentCategory: 'METHOD_STATEMENT', disciplineTab: 'CIVIL' }));
-    expect(screen.getByRole('button', { name: 'Upload document' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Upload document' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'By package' })).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText('Search document number, title…')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^Civil/ })).toHaveAttribute('aria-selected', 'true');

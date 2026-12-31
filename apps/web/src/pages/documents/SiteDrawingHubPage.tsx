@@ -43,6 +43,7 @@ import { SubmitForReviewModal } from '../../components/site-drawings/edar/Submit
 import { M4ReleaseBadge, SlaCell } from '../../components/site-drawings/edar/edarDisplay';
 import { projectKeys } from '../../lib/query-keys';
 import { usePage } from '../../lib/hooks/use-page';
+import { useCanAddDocuments } from '../../lib/hooks/use-can-add-documents';
 
 const PER_PAGE = 25;
 const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage' | 'documentCategory' | 'disciplineTab'> = {
@@ -160,6 +161,7 @@ export default function SiteDrawingHubPage() {
   const projectQuery = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
   const dashboardStatsQuery = useQuery({ queryKey: siteDrawingKeys.dashboardStats(projectId, category), queryFn: () => getSiteDrawingDashboardStats(projectId!, category), enabled: Boolean(projectId) });
   const filterOptionsQuery = useQuery({ queryKey: siteDrawingKeys.filterOptions(projectId, category), queryFn: () => getSiteDrawingFilterOptions(projectId!, category), enabled: Boolean(projectId) });
+  const canAdd = useCanAddDocuments(projectId);
   const hubCountsQuery = useQuery({ queryKey: siteDrawingKeys.hubCounts(projectId), queryFn: () => getDocumentHubCounts(projectId!), enabled: Boolean(projectId) });
   const contractorsQuery = useQuery({
     queryKey: projectKeys.contractors(projectId, rule.fixedPartyType),
@@ -385,7 +387,7 @@ export default function SiteDrawingHubPage() {
                   ...(view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : `Select ${noun.many}`, onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
                   // On the drawing register the red button imports a package; registering a single drawing sits here.
                   // On the other categories the red button uploads one document; a ZIP package imports from here.
-                  ...(isDrawings ? [{ label: 'Register a drawing', onSelect: () => setPanel('register') }] : [{ label: 'Import package', onSelect: () => setPanel('import') }]),
+                  ...(canAdd ? [isDrawings ? { label: 'Register a drawing', onSelect: () => setPanel('register') } : { label: 'Import package', onSelect: () => setPanel('import') }] : []),
                   { label: `Import activity${(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length} to review)` : ''}`, onSelect: () => setPanel('activity') },
                   // Number-pattern organizations belong to the drawing register.
                   ...(isDrawings ? [
@@ -395,9 +397,9 @@ export default function SiteDrawingHubPage() {
                 ],
               }]}
             />
-            {isDrawings
+            {canAdd && (isDrawings
               ? <button onClick={() => setPanel('import')} className="btn-primary">Import package</button>
-              : <button onClick={() => setPanel('register')} className="btn-primary">Upload document</button>}
+              : <button onClick={() => setPanel('register')} className="btn-primary">Upload document</button>)}
           </div>
         }
       />
@@ -574,7 +576,7 @@ export default function SiteDrawingHubPage() {
                     </Listbox>
                   </>
                 )}
-                {isDrawings && (
+                {isDrawings && canAdd && (
                   <button type="button" onClick={() => setSubmitIds([...selectedIds])} className="btn-secondary !px-4 !py-2 text-sm" disabled={selectedIds.size > 200}>
                     Submit with consultant comments
                   </button>
@@ -627,7 +629,7 @@ export default function SiteDrawingHubPage() {
               exportable={false}
               emptyMessage={hasActiveFilters || disciplineTab
                 ? `No ${noun.many} match the current filters.`
-                : isDrawings ? 'No drawings registered yet.' : `No ${rule.label.toLowerCase()} uploaded yet. Use Upload document to add the first one.`}
+                : isDrawings ? 'No drawings registered yet.' : `No ${rule.label.toLowerCase()} uploaded yet.${canAdd ? ' Use Upload document to add the first one.' : ''}`}
               columns={drawingColumns}
               mobileRow={(d, { selected, toggle }) => {
                 const f = drawingRegisterFields(d);
@@ -658,7 +660,7 @@ export default function SiteDrawingHubPage() {
         )}
       </div>
 
-      {panel === 'register' && <RegisterSiteDrawingModal open onClose={() => closePanel('register')} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} party={party ?? 'main_contractor'} />}
+      {panel === 'register' && canAdd && <RegisterSiteDrawingModal open onClose={() => closePanel('register')} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} party={party ?? 'main_contractor'} />}
       {panel === 'import' && (
         <ImportDrawingsModal
           open

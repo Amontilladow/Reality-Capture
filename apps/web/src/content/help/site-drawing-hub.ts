@@ -67,7 +67,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     whatItDoes:
       'Registering adds one drawing and its first revision to the register. After you upload the PDF, the system tries to read the drawing number, title, revision, date and discipline from the title block and fills the form for you.',
     whenToUse: 'Use it for a single new drawing. For many drawings at once, use "Import package" instead.',
-    requiredPermissions: 'Any project member can register a drawing.',
+    requiredPermissions: 'Engineering and document control staff, the Project Lead, and anyone given the manage_project_records permission on the project. Others do not see this action.',
     prerequisites: ['A drawing as a PDF file (only PDF is accepted in this dialog).', 'The drawing number, title and revision (the form needs all three).'],
     screenshots: [
       {
@@ -111,7 +111,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     whatItDoes:
       'Import package uploads a ZIP or RAR archive (hundreds of drawings) or a single PDF. Each drawing is matched against the register: new drawings, new revisions, duplicates and conflicts are identified automatically. Nothing is auto-approved: every imported revision starts unreviewed.',
     whenToUse: 'Use it when you receive a transmittal package or an export from another document system.',
-    requiredPermissions: 'Any project member can start an import. Deleting an import log entry needs manage_project_records (it never deletes the drawings that were created).',
+    requiredPermissions: 'Engineering and document control staff, the Project Lead, and anyone given the manage_project_records permission on the project. Others do not see the button. Deleting an import log entry needs manage_project_records (it never deletes the drawings that were created).',
     prerequisites: ['A .zip, .rar or .pdf file of up to 500 MB. Other formats such as .7z are rejected: extract them and upload the PDFs, or re-save as .zip.', 'Know which source system the package came from.'],
     steps: [
       'Open the Projects Documents Hub on Site Drawings and select "Import package".',
