@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RevisionConflictsSection } from './RevisionConflictsSection';
 
-const api = vi.hoisted(() => ({ listRevisionConflicts: vi.fn(), resolveRevisionConflict: vi.fn() }));
+const api = vi.hoisted(() => ({ listRevisionConflicts: vi.fn(), resolveRevisionConflict: vi.fn(), getDocumentPermissions: vi.fn() }));
 vi.mock('../../lib/api/site-drawings.api', () => api);
 
 const conflict = {
@@ -16,7 +16,7 @@ const conflict = {
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><RevisionConflictsSection projectId="p" /></QueryClientProvider>);
 
 describe('RevisionConflictsSection', () => {
-  beforeEach(() => { api.listRevisionConflicts.mockReset(); api.resolveRevisionConflict.mockReset(); });
+  beforeEach(() => { api.listRevisionConflicts.mockReset(); api.resolveRevisionConflict.mockReset(); api.getDocumentPermissions.mockResolvedValue({ add: true, edit: true, editDetails: true, changeContractor: true, approve: true, delete: true }); });
 
   it('renders nothing when there are no open conflicts', async () => {
     api.listRevisionConflicts.mockResolvedValue([]);
@@ -30,10 +30,19 @@ describe('RevisionConflictsSection', () => {
     wrap();
     expect(await screen.findByText(/Stored file/)).toBeTruthy();
     expect(screen.getByText(/Incoming file/)).toBeTruthy();
-    const button = screen.getByRole('button', { name: /record decision/i }) as HTMLButtonElement;
+    const button = await screen.findByRole('button', { name: /record decision/i }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     await userEvent.type(screen.getByLabelText(/reason for the decision/i), 'Transmittal T-77');
     expect(button.disabled).toBe(false);
+  });
+
+  it('shows both files, but no decision, to someone who may not approve', async () => {
+    api.getDocumentPermissions.mockResolvedValue({ add: false, edit: false, editDetails: false, changeContractor: false, approve: false, delete: false });
+    api.listRevisionConflicts.mockResolvedValue([conflict]);
+    wrap();
+    expect(await screen.findByText(/Stored file/)).toBeTruthy();
+    expect(screen.getByText(/Waiting for someone who may approve/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /record decision/i })).toBeNull();
   });
 
   it('asks the reviewer for the revision number instead of inventing one', async () => {
@@ -42,7 +51,7 @@ describe('RevisionConflictsSection', () => {
     wrap();
     await userEvent.click(await screen.findByLabelText(/store the incoming file as its own revision/i));
     await userEvent.type(screen.getByLabelText(/reason for the decision/i), 'Reissue');
-    const button = screen.getByRole('button', { name: /record decision/i }) as HTMLButtonElement;
+    const button = await screen.findByRole('button', { name: /record decision/i }) as HTMLButtonElement;
     expect(button.disabled).toBe(true); // no label yet
     await userEvent.type(screen.getByLabelText(/revision number for the incoming file/i), '05');
     await userEvent.click(button);

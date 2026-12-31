@@ -25,7 +25,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
       'Open it before you issue a drawing to site, before you start work from a drawing, and whenever someone asks "is this the latest revision?".',
     whoCanUse:
       'Every project member can search, filter, open and export the register. Registering, importing and changing status are open to project members; deleting drawings requires the "manage project records" permission.',
-    requiredPermissions: 'Viewing: any project member. Deleting a drawing or an import log entry: manage_project_records.',
+    requiredPermissions: 'Viewing: any project member. Deleting a drawing or an import log entry: Technical Coordinator, Project Lead, or manage_project_records. Actions you may not use are not shown.',
     prerequisites: ['You are a member of the project.', 'At least one drawing has been registered or imported (otherwise the register is empty).'],
     screenshots: [
       {
@@ -111,7 +111,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     whatItDoes:
       'Import package uploads a ZIP or RAR archive (hundreds of drawings) or a single PDF. Each drawing is matched against the register: new drawings, new revisions, duplicates and conflicts are identified automatically. Nothing is auto-approved: every imported revision starts unreviewed.',
     whenToUse: 'Use it when you receive a transmittal package or an export from another document system.',
-    requiredPermissions: 'Engineering and document control staff, the Project Lead, and anyone given the manage_project_records permission on the project. Others do not see the button. Deleting an import log entry needs manage_project_records (it never deletes the drawings that were created).',
+    requiredPermissions: 'Engineering and document control staff, the Project Lead, and anyone given the manage_project_records permission on the project. Others do not see the button. Deleting an import log entry: Technical Coordinator, Project Lead, or manage_project_records (it never deletes the drawings that were created).',
     prerequisites: ['A .zip, .rar or .pdf file of up to 500 MB. Other formats such as .7z are rejected: extract them and upload the PDFs, or re-save as .zip.', 'Know which source system the package came from.'],
     steps: [
       'Open the Projects Documents Hub on Site Drawings and select "Import package".',
@@ -146,7 +146,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     whatItDoes:
       'When the extraction cannot read a drawing\'s number, title or revision with confidence, or a drawing conflicts with one already in the register, it is placed in a review queue. You correct the details and confirm them, with a written note.',
     whenToUse: 'After an import, whenever the "Import activity" button shows a number in brackets.',
-    requiredPermissions: 'Any project member can review.',
+    requiredPermissions: 'Engineering and document control staff, the Project Lead, and anyone given the manage_project_records permission on the project. Others can see the queue but not resolve it.',
     steps: [
       'Select "Import activity" (the number in brackets is the count of items waiting).',
       'Open the Review tab.',
@@ -194,7 +194,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     keywords: ['revision history', 'add revision', 'open pdf', 'notify me', 'audit trail', 're-extract', 'edit', 'download'],
     whatItDoes:
       'The drawing window shows the current revision and status, a Viewer tab with the PDF, and a "Revision history" tab listing every revision with its status and a "Current revision" or "Superseded" badge.',
-    requiredPermissions: 'Opening, adding a revision, setting a status and "Notify me": any project member. "Delete drawing": Technical Coordinator, or manage_project_records (or Project Lead). "Edit" (number, title, revision, discipline, originator, zone, level, subcontractor): Construction Team, Technical Coordinator, Technical Manager, Company Admin and Super Admin, or manage_project_records. Discipline is read from the drawing number (the letters after SD, e.g. CW or ST) and the originator is the user who uploaded it. "Download PDFs (ZIP)": tick up to 25 drawings in the list and download the current revision of each as one ZIP (same people as Download PDF). "Download PDF" (current revision only): Technical Coordinator, Technical Manager, Company Admin and Super Admin, any status; the Construction Team, approved copies only (Code A or B, PDF). The downloaded file carries the same status stamp as the viewer, plus the date the revision was uploaded; the original in storage is unchanged.',
+    requiredPermissions: 'Actions you may not use are not shown. Opening and "Notify me": any project member. Adding a revision and setting a status: engineering and document control staff, the Project Lead, and anyone given the manage_project_records permission on the project. "Delete drawing": Technical Coordinator, or manage_project_records (or Project Lead). "Edit" (number, title, revision, discipline, originator, zone, level, subcontractor): Construction Team, Technical Coordinator, Technical Manager, Company Admin and Super Admin, or manage_project_records. Discipline is read from the drawing number (the letters after SD, e.g. CW or ST) and the originator is the user who uploaded it. "Download PDFs (ZIP)": tick up to 25 drawings in the list and download the current revision of each as one ZIP (same people as Download PDF). "Download PDF" (current revision only): Technical Coordinator, Technical Manager, Company Admin and Super Admin, any status; the Construction Team, approved copies only (Code A or B, PDF). The downloaded file carries the same status stamp as the viewer, plus the date the revision was uploaded; the original in storage is unchanged.',
     screenshots: [
       {
         file: 'sdh-detail.jpg',
@@ -249,7 +249,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     difficulty: 'intermediate',
     keywords: ['export', 'excel', 'xlsx', 'bulk status', 'bulk delete', 'filter', 'organizations', 'originator'],
     whatItDoes: 'You can export exactly what you filtered, set one status on many drawings, and map drawing-number prefixes to organizations.',
-    requiredPermissions: 'Filtering, export and bulk status: any project member. "Delete selected": Technical Coordinator, or manage_project_records (or Project Lead).',
+    requiredPermissions: 'Filtering and export: any project member. Bulk status: engineering and document control staff, the Project Lead, and anyone given the manage_project_records permission on the project. "Delete selected": Technical Coordinator, or manage_project_records (or Project Lead).',
     steps: [
       'Set the filters you need, for example Discipline "Structural" and Workflow status "Approved for Construction".',
       'Select "Export to Excel". The file is named from the project code, for example "MHT-DEMO-drawing-register-2026-12-02.xlsx", and contains the filtered rows.',

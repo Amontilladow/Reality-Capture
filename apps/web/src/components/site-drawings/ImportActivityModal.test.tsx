@@ -7,7 +7,7 @@ import type { SiteDrawingImportBatch, SiteDrawingReviewQueueItem } from '../../l
 
 vi.mock('../../lib/api/site-drawings.api', () => ({
   listImportBatches: vi.fn(), listReviewQueue: vi.fn(), resolveReview: vi.fn(), confirmRevisionAsNew: vi.fn(),
-  splitRevisionAsNewDrawing: vi.fn(), deleteSiteDrawing: vi.fn(), deleteImportBatch: vi.fn(), clearImportActivity: vi.fn(),
+  splitRevisionAsNewDrawing: vi.fn(), deleteSiteDrawing: vi.fn(), deleteImportBatch: vi.fn(), clearImportActivity: vi.fn(), getDocumentPermissions: vi.fn(),
 }));
 vi.mock('../../store/confirm.store', () => ({ confirmDialog: vi.fn() }));
 vi.mock('./RevisionConflictsSection', () => ({ RevisionConflictsSection: () => <div>revision conflicts</div> }));
@@ -45,6 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.listImportBatches.mockResolvedValue([]);
   api.listReviewQueue.mockResolvedValue([]);
+  api.getDocumentPermissions.mockResolvedValue({ add: true, edit: true, editDetails: true, changeContractor: true, approve: true, delete: true });
 });
 
 describe('ImportActivityModal', () => {
@@ -52,6 +53,18 @@ describe('ImportActivityModal', () => {
     wrap(<ImportActivityModal open={false} onClose={vi.fn()} projectId="p1" />);
     expect(api.listImportBatches).not.toHaveBeenCalled();
     expect(api.listReviewQueue).not.toHaveBeenCalled();
+  });
+
+  it('shows the batches and the review queue, but no actions, to someone who may not use them', async () => {
+    api.getDocumentPermissions.mockResolvedValue({ add: false, edit: false, editDetails: false, changeContractor: false, approve: false, delete: false });
+    api.listImportBatches.mockResolvedValue([batch()]);
+    api.listReviewQueue.mockResolvedValue([item()]);
+    wrap(<ImportActivityModal open onClose={vi.fn()} projectId="p1" />);
+    expect(await screen.findByText('IFC package.zip')).toBeInTheDocument();
+    for (const name of ['Clear all', 'Delete']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Review Queue/ }));
+    expect(await screen.findByText(/Waiting for someone who may edit/)).toBeInTheDocument();
+    for (const name of ['Delete drawing', 'Confirm']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   });
 
   it('shows "No imports yet." for an empty batch list', async () => {
@@ -131,7 +144,7 @@ describe('ImportActivityModal', () => {
     wrap(<ImportActivityModal open onClose={vi.fn()} projectId="p1" initialTab="review" />);
     expect(await screen.findByText('· not yet applied to the register')).toBeInTheDocument();
     expect(screen.getByText('Nothing could be extracted from this file.')).toBeInTheDocument();
-    const btn = screen.getByRole('button', { name: 'Confirm as new revision' });
+    const btn = await screen.findByRole('button', { name: 'Confirm as new revision' });
     expect(btn).toBeDisabled();
     await user.type(screen.getByLabelText('Review notes (required)'), 'same sheet');
     await user.click(btn);

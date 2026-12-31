@@ -13,6 +13,7 @@ import { edarKeys, siteDrawingKeys } from '../../../lib/query-keys';
 import { useAuthStore } from '../../../store/auth.store';
 import { confirmDialog, textDialog } from '../../../store/confirm.store';
 import { Listbox } from '../../ui/Listbox';
+import { useDocumentPermissions } from '../../../lib/hooks/use-document-permissions';
 import { StatusBadge } from '../../ui/Badge';
 import { EdarActionBadge, M4ReleaseBadge, SlaCell, formatDateTime } from './edarDisplay';
 import { SubmitForReviewModal } from './SubmitForReviewModal';
@@ -40,6 +41,7 @@ export function EngineeringReviewPanel({ projectId, drawingId, drawingNumber, re
     queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
     queryClient.invalidateQueries({ queryKey: siteDrawingKeys.detail(projectId, drawingId) });
   };
+  const can = useDocumentPermissions(projectId);
   const act = useMutation({
     mutationFn: (fn: () => Promise<unknown>) => fn(),
     onMutate: () => setError(''),
@@ -91,7 +93,7 @@ export function EngineeringReviewPanel({ projectId, drawingId, drawingNumber, re
         {onHold && c?.holdReason && <p className="text-xs text-danger">On hold: {c.holdReason}{c.holdClarification ? ` · Clarification needed: ${c.holdClarification}` : ''}</p>}
 
         <div className="flex flex-wrap gap-2 pt-2">
-          {!released && (
+          {!released && can.add && (
             <button type="button" className="btn-secondary !px-2 !py-2" onClick={() => setSubmitOpen(true)}>
               {c?.submittedAt ? 'Add consultant comments' : 'Submit with consultant comments'}
             </button>

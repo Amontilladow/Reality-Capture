@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   createPackageCategory: vi.fn(), setPackageDetails: vi.fn(), previewBulkStatus: vi.fn(), applyBulkStatus: vi.fn(),
 }));
 vi.mock('../../lib/api/site-drawing-packages.api', () => api);
+const getDocumentPermissions = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), getDocumentPermissions }));
 
 const pkg = (over: Partial<SiteDrawingPackageSummary> = {}): SiteDrawingPackageSummary => ({
   key: 'b1', importBatchId: 'b1', name: 'Columns Package', nameIsDefault: true, drawingCount: 5, matchedCount: 5,
@@ -37,9 +39,21 @@ function renderIt(onOpen = vi.fn()) {
 describe('SiteDrawingPackageView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getDocumentPermissions.mockResolvedValue({ add: true, edit: true, editDetails: true, changeContractor: true, approve: true, delete: true });
     api.listPackageCategories.mockResolvedValue([{ id: 'c1', name: 'Columns', groupName: 'Structural / Civil', sortOrder: 1 }]);
     api.listSiteDrawingPackages.mockResolvedValue({ packages: [pkg()], total: 1, metadataAvailable: true });
     api.listPackageDrawings.mockResolvedValue({ drawings: [], total: 0 });
+  });
+
+  it('offers no selecting or editing to someone who may do neither', async () => {
+    getDocumentPermissions.mockResolvedValue({ add: false, edit: false, editDetails: false, changeContractor: false, approve: false, delete: false });
+    api.listPackageDrawings.mockResolvedValue({ drawings: [drawing('d1', 'COL-001', 'APPROVED')], total: 1 });
+    renderIt();
+    const card = await screen.findByRole('region', { name: 'Package Columns Package' });
+    await userEvent.click(within(card).getByRole('button', { expanded: false }));
+    expect(await within(card).findByText('COL-001')).toBeInTheDocument();
+    expect(within(card).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
   it('shows name, drawing count, uploader, date and the single shared status', async () => {
@@ -156,6 +170,7 @@ describe('statusBreakdown', () => {
 describe('SiteDrawingPackageView bulk selection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getDocumentPermissions.mockResolvedValue({ add: true, edit: true, editDetails: true, changeContractor: true, approve: true, delete: true });
     api.listPackageCategories.mockResolvedValue([]);
     api.listSiteDrawingPackages.mockResolvedValue({ packages: [pkg()], total: 1, metadataAvailable: false });
     api.listPackageDrawings.mockResolvedValue({ drawings: [drawing('d1', 'COL-001', 'UNDER_REVIEW'), drawing('d2', 'COL-002', 'UNDER_REVIEW')], total: 2 });

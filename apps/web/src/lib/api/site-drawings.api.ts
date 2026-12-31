@@ -3,7 +3,7 @@ import type {
   SiteDrawingWithCurrentRevision, SiteDrawingRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth,
   SiteDrawingImportBatch, SiteDrawingReviewQueueItem, DocSource, ExtractedDrawingFields,
-  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubCounts, EdarRegisterFilter,
+  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubCounts, DocumentHubPermissions, EdarRegisterFilter,
 } from '@engineeringos/types';
 export type {
   DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubCounts, ProjectContractor,
@@ -93,8 +93,7 @@ export const checkSiteDrawingNumberExists = (
     params: { drawingNumber, excludeDrawingId, ...(scope?.documentCategory && scope.documentCategory !== 'SITE_DRAWING' ? scope : {}) },
   });
 
-/** Whether the signed-in user may add drawings, documents and revisions to this project. */
-export const getCanAddDocuments = (projectId: string) => apiGet<{ canAdd: boolean }>(`${base(projectId)}/can-add`);
+export const getDocumentPermissions = (projectId: string) => apiGet<DocumentHubPermissions>(`${base(projectId)}/my-permissions`);
 
 // Projects Documents Hub tab badges: documents per category and discipline tab.
 export const getDocumentHubCounts = (projectId: string) => apiGet<DocumentHubCounts>(`${base(projectId)}/hub-counts`);
