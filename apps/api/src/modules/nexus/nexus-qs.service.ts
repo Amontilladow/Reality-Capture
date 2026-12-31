@@ -216,12 +216,34 @@ export class NexusQsService {
 
   async setRule(companyId: string, projectId: string, userId: string, dto: { itemNo: string; quantityName: string; factor?: number; deduction?: number; addition?: number; note?: string }) {
     await assertProjectInCompany(this.db, companyId, projectId);
-    await this.db.withTenant(companyId, (sql) => sql`
-      INSERT INTO nexus_measurement_rules (company_id, project_id, item_no, quantity_name, factor, deduction, addition, note, updated_by)
-      VALUES (${companyId}, ${projectId}, ${dto.itemNo}, ${dto.quantityName}, ${dto.factor ?? 1}, ${dto.deduction ?? 0}, ${dto.addition ?? 0}, ${dto.note ?? null}, ${userId})
-      ON CONFLICT (project_id, item_no) DO UPDATE SET quantity_name = EXCLUDED.quantity_name, factor = EXCLUDED.factor,
-        deduction = EXCLUDED.deduction, addition = EXCLUDED.addition, note = EXCLUDED.note, updated_by = EXCLUDED.updated_by, updated_at = NOW()`);
-    return { saved: true };
+    return this.db.withTenant(companyId, async (sql) => {
+      await lockProject(sql, projectId);
+      const [{ n }] = await sql`
+        SELECT COUNT(*)::int AS n FROM nexus_element_links mine
+        JOIN nexus_element_links other ON other.project_id = mine.project_id AND other.series_id = mine.series_id AND other.ifc_guid = mine.ifc_guid
+          AND other.quantity_name = ${dto.quantityName} AND other.item_no <> mine.item_no AND other.removed_at IS NULL
+        WHERE mine.project_id = ${projectId} AND mine.item_no = ${dto.itemNo} AND mine.removed_at IS NULL`;
+      if (n > 0) throw new BadRequestException(`${n} element(s) already have "${dto.quantityName}" measured by another BOQ item. Remove those mappings first.`);
+      await sql`
+        INSERT INTO nexus_measurement_rules (company_id, project_id, item_no, quantity_name, factor, deduction, addition, note, updated_by)
+        VALUES (${companyId}, ${projectId}, ${dto.itemNo}, ${dto.quantityName}, ${dto.factor ?? 1}, ${dto.deduction ?? 0}, ${dto.addition ?? 0}, ${dto.note ?? null}, ${userId})
+        ON CONFLICT (project_id, item_no) DO UPDATE SET quantity_name = EXCLUDED.quantity_name, factor = EXCLUDED.factor,
+          deduction = EXCLUDED.deduction, addition = EXCLUDED.addition, note = EXCLUDED.note, updated_by = EXCLUDED.updated_by, updated_at = NOW()`;
+      // Mappings on another property are closed and reopened on the chosen one, so the history shows the change.
+      const moved = await sql`
+        WITH closed AS (
+          UPDATE nexus_element_links SET removed_at = NOW(), removed_by = ${userId}
+          WHERE project_id = ${projectId} AND item_no = ${dto.itemNo} AND quantity_name <> ${dto.quantityName} AND removed_at IS NULL
+          RETURNING series_id, ifc_guid
+        )
+        INSERT INTO nexus_element_links (company_id, project_id, item_no, series_id, ifc_guid, quantity_name, created_by)
+        SELECT DISTINCT ${companyId}::uuid, ${projectId}::uuid, ${dto.itemNo}::text, c.series_id, c.ifc_guid, ${dto.quantityName}::text, ${userId}::uuid
+        FROM closed c
+        WHERE NOT EXISTS (SELECT 1 FROM nexus_element_links l WHERE l.project_id = ${projectId} AND l.series_id = c.series_id
+          AND l.ifc_guid = c.ifc_guid AND l.quantity_name = ${dto.quantityName} AND l.removed_at IS NULL)
+        RETURNING id`;
+      return { saved: true, remapped: moved.length };
+    });
   }
 
   async addAdjustment(companyId: string, projectId: string, userId: string, dto: { itemNo: string; linkId: string; adjustedQty: number; reason: string }) {

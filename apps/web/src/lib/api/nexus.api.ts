@@ -52,7 +52,7 @@ export const nexus = {
   itemElements: (pid: string, itemNo: string) =>
     apiGet<Array<{ linkId: string; ifcGuid: string; ifcType: string | null; storey: string | null; modelName: string; quantityName: string; value: number | null; unit: string | null; measured: number; state: string }>>(
       `${base(pid)}/items/elements${query({ itemNo })}`),
-  setRule: (pid: string, body: { itemNo: string; quantityName: string; factor: number; deduction: number; addition: number }) => apiPut(`${base(pid)}/rules`, body),
+  setRule: (pid: string, body: { itemNo: string; quantityName: string; factor: number; deduction: number; addition: number }) => apiPut<{ saved: boolean; remapped: number }>(`${base(pid)}/rules`, body),
   adjustments: (pid: string) => apiGet<NexusAdjustment[]>(`${base(pid)}/adjustments`),
   addAdjustment: (pid: string, body: { itemNo: string; linkId: string; adjustedQty: number; reason: string }) => apiPost(`${base(pid)}/adjustments`, body),
   review: (pid: string, kind: 'adjustments' | 'executed', id: string, approve: boolean) => apiPost(`${base(pid)}/${kind}/${id}/review`, { approve }),

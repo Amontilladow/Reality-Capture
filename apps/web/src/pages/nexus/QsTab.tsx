@@ -11,7 +11,9 @@ const PAGE = 100;
 
 function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine }) {
   const elements = useQuery({ queryKey: nexusKeys.of(projectId, 'item', line.itemNo), queryFn: () => nexus.itemElements(projectId, line.itemNo) });
-  const name = useInput(line.rule?.quantityName ?? 'NetVolume');
+  const name = useInput(line.rule?.quantityName ?? '');
+  // Until a rule is saved, the item measures whatever its elements were mapped with.
+  const property = name.value || elements.data?.[0]?.quantityName || 'NetVolume';
   const factor = useInput(String(line.rule?.factor ?? 1));
   const deduction = useInput(String(line.rule?.deduction ?? 0));
   const addition = useInput(String(line.rule?.addition ?? 0));
@@ -19,14 +21,14 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
   const value = useInput();
   const reason = useInput();
   const rule = useNexusAction(projectId, () => nexus.setRule(projectId, {
-    itemNo: line.itemNo, quantityName: name.value.trim(), factor: Number(factor.value), deduction: Number(deduction.value), addition: Number(addition.value),
-  }), () => 'Measurement rule saved.');
+    itemNo: line.itemNo, quantityName: property.trim(), factor: Number(factor.value), deduction: Number(deduction.value), addition: Number(addition.value),
+  }), (r) => (r.remapped ? `Measurement rule saved; ${r.remapped} mapping(s) now use ${property}.` : 'Measurement rule saved.'));
   const adjust = useNexusAction(projectId, () => nexus.addAdjustment(projectId, { itemNo: line.itemNo, linkId: adjusting, adjustedQty: Number(value.value), reason: reason.value.trim() }),
     () => { setAdjusting(''); return 'Adjustment submitted for approval.'; });
   return (
     <Section title={`Item ${line.itemNo}: ${line.description}`}>
       <form className="flex flex-wrap items-end gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); rule.mutate(undefined); }}>
-        <label className="text-xs">Quantity property<input required className="field-input w-48" {...name.bind} /></label>
+        <label className="text-xs">Quantity property<input className="field-input w-48" {...name.bind} value={name.value || property} /></label>
         <label className="text-xs">Factor<input required type="number" step="any" min="0.000000001" className="field-input w-32" {...factor.bind} /></label>
         <label className="text-xs">Deduction<input required type="number" step="any" min="0" className="field-input w-32" {...deduction.bind} /></label>
         <label className="text-xs">Addition<input required type="number" step="any" min="0" className="field-input w-32" {...addition.bind} /></label>
