@@ -34,13 +34,13 @@ overrides:
   'undici@8': '>=8.12.2 <9'
   'qs@6': '>=6.16.1 <7'
   'engine.io@6': '>=6.6.12 <7'
-  'ws@8': '>=8.23.0 <9'
-  'ws@7': '>=7.5.14 <8'
-  'ws@6': '>=6.2.7 <7'
+  'ws@8': '>=8.23.4 <9'
+  'ws@7': '>=7.5.16 <8'
+  'ws@6': '>=6.2.9 <7'
   'follow-redirects@1': '>=1.16.2 <2'
   'lodash@4': '>=4.17.24 <5'
-  'js-yaml@3': '>=3.15.2 <4'
-  'js-yaml@4': '>=4.3.2 <5'
+  'js-yaml@3': '>=3.15.3 <4'
+  'js-yaml@4': '>=4.3.3 <5'
   'brace-expansion@1': '>=1.1.21 <2'
   'brace-expansion@2': '>=2.1.7 <3'
   'brace-expansion@5': '>=5.0.12 <6'
@@ -66,6 +66,9 @@ overrides:
   'baseline-browser-mapping@2': '>=2.11.0 <3'
   # Phase 1B: critical shell-quote command-injection (GHSA-pqg4-j6r4-53mv), same major, mobile build tooling only
   'shell-quote@1': '>=1.11.0 <2'
+  # exceljs only loads it for its streaming reader, which M4OS does not use.
+  'unzipper@0.10': '>=0.12.5 <0.13'
+  'es-toolkit@1': '>=1.53.1 <2'
   'react-router-dom@6': '>=6.30.6 <7'
   # Build fix (2026-12-10): dxf-viewer ships @types/three 0.186 as a regular dependency.
   # pnpm publicly hoists @types/*, so which copy reaches the root was install-order
