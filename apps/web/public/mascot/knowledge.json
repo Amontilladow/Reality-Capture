@@ -204,7 +204,7 @@
           "your name",
           "what are you"
         ],
-        "en": "I'm {mascot}, the M4OS guide. I answer from the M4OS Help Centre and your own task counts, so I'm quick but not a full AI."
+        "en": "I'm {mascot}, the M4OS guide. I answer from the M4OS Help Centre and your own task counts, and I can use AI for trickier questions."
       },
       {
         "id": "st-what-m4os",

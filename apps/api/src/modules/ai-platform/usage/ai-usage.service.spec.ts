@@ -10,13 +10,17 @@ const incrMock = jest.fn();
 const decrMock = jest.fn();
 const expireMock = jest.fn();
 const getMock = jest.fn();
+const incrbyMock = jest.fn();
+const decrbyMock = jest.fn();
+const setMock = jest.fn();
 
 jest.mock('ioredis', () => jest.fn().mockImplementation(() => ({
   incr: incrMock, decr: decrMock, expire: expireMock, get: getMock,
+  incrby: incrbyMock, decrby: decrbyMock, set: setMock,
   on: jest.fn(), disconnect: jest.fn(),
 })));
 
-import { AiUsageService } from './ai-usage.service';
+import { AiUsageService, NEURON_RESERVATION } from './ai-usage.service';
 
 describe('AiUsageService', () => {
   const roleLimits = { consultant: { dailyLimit: 30, perMinuteLimit: 10 }, default: { dailyLimit: 20, perMinuteLimit: 5 } };
@@ -25,6 +29,8 @@ describe('AiUsageService', () => {
     const config = {
       get: jest.fn((key: string) => {
         if (key === 'ai.roleLimits') return roleLimits;
+        if (key === 'ai.cloudflare.dailyNeurons') return 9000;
+        if (key === 'ai.mujax.dailyPerUser') return 50;
         if (key === 'redis.host') return 'localhost';
         if (key === 'redis.port') return 6379;
         return undefined;
@@ -77,5 +83,32 @@ describe('AiUsageService', () => {
     const { svc, db } = makeService();
     (db.withTenant as jest.Mock).mockRejectedValueOnce(new Error('db down'));
     expect(() => svc.log({ companyId: 'c1', userId: 'u1', userRole: 'consultant', status: 'allowed' })).not.toThrow();
+  });
+
+  describe('Cloudflare Neurons', () => {
+    it('reserves, then replaces the reservation with what the call used', async () => {
+      const { svc } = makeService();
+      incrMock.mockResolvedValueOnce(1);
+      incrbyMock.mockResolvedValueOnce(NEURON_RESERVATION).mockResolvedValueOnce(18);
+      const r = await svc.reserveNeurons('user-1');
+      expect(r).toEqual({ key: expect.stringMatching(/^ai:cloudflare:neurons:\d{4}-\d\d-\d\d$/) });
+      await svc.settleNeurons((r as { key: string }).key, 17.2);
+      expect(incrbyMock).toHaveBeenLastCalledWith((r as { key: string }).key, 18 - NEURON_RESERVATION);
+    });
+
+    it('refuses a call that would pass the daily limit and gives the reservation back', async () => {
+      const { svc } = makeService();
+      incrMock.mockResolvedValueOnce(2);
+      incrbyMock.mockResolvedValueOnce(9001);
+      await expect(svc.reserveNeurons('user-1')).resolves.toEqual({ refused: 'neuron_limit' });
+      expect(decrbyMock).toHaveBeenCalledWith(expect.any(String), NEURON_RESERVATION);
+    });
+
+    it('stops one person at their own daily share without touching the shared counter', async () => {
+      const { svc } = makeService();
+      incrMock.mockResolvedValueOnce(51);
+      await expect(svc.reserveNeurons('user-1')).resolves.toEqual({ refused: 'user_limit' });
+      expect(incrbyMock).not.toHaveBeenCalled();
+    });
   });
 });

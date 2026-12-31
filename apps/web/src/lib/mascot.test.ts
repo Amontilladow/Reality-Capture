@@ -139,4 +139,34 @@ describe('Mujax matcher', () => {
     expect(r.text).toMatch(/raised it verifies/);
     expect(JSON.stringify(knowledge)).not.toMatch(/closes in one|closes once/);
   });
+
+  it('keeps every published question on its instant built-in answer', async () => {
+    const { mascot } = make();
+    for (const e of [...knowledge.faq, ...knowledge.flows, ...knowledge.glossary]) {
+      for (const q of [e.question ?? e.title ?? e.term, ...(e.variants ?? [])]) {
+        expect((await mascot.ask(q, { projectId: 'p1', isAdmin: true })).needsAi, q).toBeUndefined();
+      }
+    }
+  });
+
+  it('asks for AI when the built-in match only shares a word with the question', async () => {
+    const { mascot } = make();
+    for (const q of ["why can't my subcontractor see the rfi i raised yesterday", 'how do i invite my colleague to the project',
+      "why can't i create an rfi", 'tell me about shipping containers']) {
+      expect((await mascot.ask(q, { projectId: 'p1' })).needsAi, q).toBe(true);
+    }
+    for (const q of ['hello', 'thanks', 'tell me a joke', 'what do i have today']) {
+      expect((await mascot.ask(q, { projectId: 'p1' })).needsAi, q).toBeUndefined();
+    }
+  });
+
+  it('turns an AI answer into buttons for the pages it names, never an admin page for others', () => {
+    const { mascot } = make();
+    const r = mascot.aiResult('Open RFIs, then check My tasks.', { projectId: 'p1' });
+    expect(r.kind).toBe('ai');
+    expect(r.suggestions?.map((s) => s.label)).toEqual(['RFIs', 'My tasks']);
+    for (const p of knowledge.pages.filter((x: { admin_only?: boolean }) => x.admin_only)) {
+      expect(mascot.aiResult(`Open ${p.name}.`, { projectId: 'p1' }).suggestions?.map((s) => s.id)).not.toContain(p.id);
+    }
+  });
 });

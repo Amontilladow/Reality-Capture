@@ -31,6 +31,7 @@ import { errorMessage } from '../../../common/exceptions/error-message';
 export class ProviderFactory implements OnModuleInit {
   private readonly logger = new Logger(ProviderFactory.name);
   private provider: AIProvider | null = null;
+  private cloudflare: AIProvider | null = null;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -55,6 +56,23 @@ export class ProviderFactory implements OnModuleInit {
   getProvider(): AIProvider {
     if (!this.provider) this.provider = this.resolve();
     return this.provider;
+  }
+
+  // Cloudflare Workers AI, used by Mujax (modules/mujax) alongside getProvider(), never instead of it.
+  // Returns null until both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are set.
+  getCloudflareProvider(): AIProvider | null {
+    if (this.cloudflare) return this.cloudflare;
+    const accountId = this.config.get<string>('ai.cloudflare.accountId');
+    const apiToken = this.config.get<string>('ai.cloudflare.apiToken');
+    if (!accountId || !apiToken) return null;
+    this.cloudflare = new OpenAICompatibleProvider(
+      apiToken, this.config.get<string>('ai.cloudflare.model')!, 'cloudflare',
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1`,
+      // Gemma and GLM "think" by default, which spends the whole output budget (and its Neurons) before any
+      // answer is written: measured 400 tokens and no text, against 33 tokens and a full answer with it off.
+      { chat_template_kwargs: { enable_thinking: false } },
+    );
+    return this.cloudflare;
   }
 
   // Builds a standalone provider instance from arbitrary credentials;

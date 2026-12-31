@@ -12,6 +12,10 @@ export type AiQuotaSubject = { id: string; companyRole: CompanyRole };
 // What a feature tells the user when checkAndReserve() refuses the call.
 export const AI_QUOTA_REACHED = "You've reached your AI usage limit for now. Please try again later.";
 
+// Above the most one Mujax question can use (about 3,000 tokens in and 400 out on the default model).
+export const NEURON_RESERVATION = 40;
+const COUNTER_TTL_SECONDS = 60 * 60 * 26;
+
 export interface UsageCheckResult {
   allowed: boolean;
   reason?: 'daily_limit' | 'rate_limit';
@@ -120,6 +124,61 @@ export class AiUsageService implements OnModuleDestroy {
     const dayKey = `ai:usage:day:${userId}:${new Date().toISOString().slice(0, 10)}`;
     const used = parseInt((await this.redis.get(dayKey)) ?? '0', 10);
     return { dailyUsed: used, dailyLimit: limit.dailyLimit };
+  }
+
+  // ── Cloudflare Workers AI daily allowance (Neurons) ──
+  // One counter for the whole platform, because the free allowance belongs to the Cloudflare account.
+  // Each call reserves NEURON_RESERVATION up front and settleNeurons() replaces that with what
+  // Cloudflare reported, so calls running at the same time cannot overshoot the limit together.
+  // Returns the counter's key (pass it to settleNeurons), or why the call is not allowed.
+  async reserveNeurons(userId: string): Promise<{ key: string } | { refused: 'neuron_limit' | 'user_limit' }> {
+    const day = new Date().toISOString().slice(0, 10);
+    const key = `ai:cloudflare:neurons:${day}`;
+    const userKey = `ai:mujax:day:${userId}:${day}`;
+
+    const asked = await this.redis.incr(userKey);
+    if (asked === 1) await this.redis.expire(userKey, COUNTER_TTL_SECONDS);
+    if (asked > (this.config.get<number>('ai.mujax.dailyPerUser') ?? 0)) return { refused: 'user_limit' };
+
+    const used = await this.redis.incrby(key, NEURON_RESERVATION);
+    if (used === NEURON_RESERVATION) await this.redis.expire(key, COUNTER_TTL_SECONDS);
+    if (used > this.neuronLimit()) {
+      await this.redis.decrby(key, NEURON_RESERVATION);
+      return { refused: 'neuron_limit' };
+    }
+    return { key };
+  }
+
+  // neurons: what the call really used (0 when Cloudflare refused it).
+  async settleNeurons(key: string, neurons: number): Promise<void> {
+    try {
+      const used = await this.redis.incrby(key, Math.ceil(neurons) - NEURON_RESERVATION);
+      const limit = this.neuronLimit();
+      if (used >= limit * 0.8 && used - Math.ceil(neurons) < limit * 0.8) {
+        this.logger.warn(`Cloudflare AI: ${used} of ${limit} Neurons used today (80% reached)`);
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to record Cloudflare Neurons: ${errorMessage(err)}`);
+    }
+  }
+
+  // Cloudflare says today's allowance is gone (other apps on the account share it): stop asking until tomorrow.
+  async markNeuronsExhausted(key: string): Promise<void> {
+    this.logger.warn('Cloudflare AI: the daily free allowance is used up; paused until 00:00 UTC');
+    try {
+      await this.redis.set(key, String(this.neuronLimit()), 'EX', COUNTER_TTL_SECONDS);
+    } catch (err) {
+      this.logger.warn(`Failed to pause Cloudflare AI: ${errorMessage(err)}`);
+    }
+  }
+
+  async getNeuronUsage(): Promise<{ used: number; limit: number }> {
+    const used = await this.redis.get(`ai:cloudflare:neurons:${new Date().toISOString().slice(0, 10)}`);
+    return { used: parseInt(used ?? '0', 10), limit: this.neuronLimit() };
+  }
+
+  private neuronLimit(): number {
+    return this.config.get<number>('ai.cloudflare.dailyNeurons') ?? 0;
   }
 
   // Fire-and-forget write to the permanent log: mirrors AuditInterceptor's

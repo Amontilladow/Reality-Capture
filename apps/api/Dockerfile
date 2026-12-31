@@ -31,5 +31,7 @@ COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/package.json ./apps/api/
 COPY --from=builder /app/apps/api/src/database/migrations ./apps/api/dist/database/migrations
+# Mujax's knowledge base: the same file the web app serves, read by modules/mujax.
+COPY apps/web/public/mascot/knowledge.json ./apps/web/public/mascot/knowledge.json
 EXPOSE 3000
 CMD ["node", "apps/api/dist/main"]

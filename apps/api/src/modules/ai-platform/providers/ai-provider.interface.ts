@@ -34,6 +34,8 @@ export interface GenerateResponseResult {
   text: string;
   inputTokens?: number;
   outputTokens?: number;
+  // Cloudflare Workers AI only: what the call used of the daily Neuron allowance.
+  neurons?: number;
 }
 
 export interface ClassifyRequestResult {
