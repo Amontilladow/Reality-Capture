@@ -45,3 +45,4 @@ export * from './natural-order';
 export * from './workspace.types';
 export * from './request.types';
 export * from './owner-profile.types';
+export * from './nexus.types';

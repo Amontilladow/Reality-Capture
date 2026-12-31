@@ -34,7 +34,7 @@ Monorepo (pnpm workspaces):
 | `apps/adm-gis-prep` | Python tool (CLI + local web UI) that prepares CAD drawings for ADM SDD / DRM BDMS GIS submission and produces a provisional, non-official QC report. Also runs inside `engineeringos-ai-service` behind the **GIS Preparation** project module (`apps/api/src/modules/gis-prep`) | Implemented (DXF-first MVP) |
 | `tools/bim-debug` | Forensic tooling for BIM geometry-pipeline regressions | Implemented; its regression test needs a real IFC fixture not committed to the repo (self-skips otherwise) |
 
-API modules (57, one per folder in `apps/api/src/modules`; each has real
+API modules (58, one per folder in `apps/api/src/modules`; each has real
 controllers/services, not stubs). Near-namesakes are noted as siblings.
 Full verification history is in `engineering-review/CURRENT_STATUS.md`.
 
@@ -80,6 +80,7 @@ Full verification history is in `engineering-review/CURRENT_STATUS.md`.
 | `reports` | Project KPIs, briefings, PDF reports and company summary | `projects/:projectId/reports`, `reports` |
 | `requests` | Company requests (leave, IT, custom types) and their approval chains | `requests` |
 | `rfis` | RFIs, external reviewer access and public RFI links | `projects/:projectId/rfis`, `public/rfis/external/:token` |
+| `nexus` | M4OS NEXUS: P6 and MS Project import, critical path, BIM element mapping, BOQ and quantity surveying, cost and 4D. See [docs/nexus.md](docs/nexus.md) | `projects/:projectId/nexus` |
 | `risk` | Project risk register and AI risk narratives | `projects/:projectId/risk` |
 | `share` | Live peer sharing relay and stored shares | `share` |
 | `site-drawings` | Revisioned drawing register: revisions, workflow status, EDAR engineering review, packages, SharePoint, bulk import (sibling of drawings) | `projects/:projectId/site-drawings`, `projects/:projectId/engineering-review`, `site-drawings/sharepoint-integration`, ... |

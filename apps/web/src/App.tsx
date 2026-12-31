@@ -69,6 +69,7 @@ const ProgressReportPage = lazy(() => import('./pages/projects/ProgressReportPag
 const AssistantPage = lazy(() => import('./pages/AssistantPage'));
 const ReportsPage = lazy(() => import('./pages/projects/ReportsPage'));
 const RiskPage = lazy(() => import('./pages/projects/RiskPage'));
+const NexusPage = lazy(() => import('./pages/nexus/NexusPage'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage'));
 const MyTasksPage = lazy(() => import('./pages/MyTasksPage'));
 const RequestsPage = lazy(() => import('./pages/RequestsPage'));
@@ -304,6 +305,8 @@ export default function App() {
             <Route path="/projects/:projectId/progress-report" element={<ProgressReportPage />} />
             <Route path="/projects/:projectId/assistant" element={<AssistantPage />} />
             <Route path="/projects/:projectId/risk" element={<RiskPage />} />
+            <Route path="/projects/:projectId/nexus" element={<NexusPage />} />
+            <Route path="/projects/:projectId/nexus/:tab" element={<NexusPage />} />
             <Route path="/projects/:projectId/site-drawings" element={<SiteDrawingHubPage />} />
             <Route path="/projects/:projectId/gis-prep" element={<GisPrepPage />} />
             <Route path="/projects/:projectId/cad-workstations" element={<CadWorkstationsPage />} />

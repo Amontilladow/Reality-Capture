@@ -110,6 +110,8 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'rfis', label: 'RFIs', icon: IconQuestion },
     ],
   },
+  // Planning, BIM, quantities and cost; its pages are tabs at the top.
+  { id: 'nexus', items: [{ to: 'nexus', label: 'M4OS NEXUS', icon: IconLayers, anim: aLayers }] },
   // "captures" is the plan-and-pin tool (camera-location pins on an
   // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
   // plays back each location's captures over time, "bim" holds the models.

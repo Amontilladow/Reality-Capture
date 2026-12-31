@@ -15,11 +15,13 @@ Newest first. Add one entry here in the same change that raises the ceiling or r
 | 127 | mobile push devices | Waits for its own reviewed release (see `docs/mobile-native-push.md`). |
 | 128 | site drawing packages | Waits for its own reviewed release. |
 | 139 | OpenInbox mail intake | Kept in `pending-migrations/` and held by number, so moving the file alone can never release it. Its own release removes it from the list. |
+| 141 | owner profile | In `pending-migrations/` and held by number since 142 raised the ceiling. |
 
 ## Released
 
 | No. | Migration | Change | Release |
 | --- | --- | --- | --- |
+| 142 | nexus | Additive: sixteen new `nexus_*` tables with RLS; nothing existing changed. Rollback in the file header. | Not yet deployed: ships with the M4OS NEXUS release, on the owner's approval. |
 | 140 | website_status_and_demo_requests | Additive: four new platform-level tables with system-bypass-only RLS for the public /status page and the /demo form; nothing existing touched. | Website upgrade PR (ceiling raised to 140; 139 held by number at the same time). |
 | 138 | reality_capture | Additive: captures.origin, drawings.camera_map, bim_models.building_id/level_id, capture_points.model_id, one new RLS table plan_registrations; existing evidence photos and camera plans are classified, nothing deleted or moved. | Reality Capture module PR, on the owner's word. |
 | 137 | engineering_drawing_release (EDAR) | Additive: one nullable column with a CHECK on site_drawing_revisions, eight new RLS tables (review cycles, consultant comments, per-drawing actions, evidence, immutable release records, events, project settings), one system-only backfill report table, triggers that keep the M4 release status consistent on every register path, and a backfill that puts every current Site Drawing into Pending Engineering Review (A/B) or On Hold (others); no row deleted, no identity rule changed. | EDAR PR, on the owner's word. |
