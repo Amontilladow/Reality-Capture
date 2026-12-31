@@ -1,4 +1,5 @@
-import { useCountUpOnView } from '../../lib/hooks/use-count-up';
+import { useInViewOnce } from '../../lib/hooks/use-count-up';
+import { AnimatedNumber } from './AnimatedNumber';
 
 // One shared KPI tile for the Projects dashboard, the Reports page's dense
 // per-section stat rows, the per-project dashboard's Issues/BIM tiles, the
@@ -12,8 +13,8 @@ import { useCountUpOnView } from '../../lib/hooks/use-count-up';
 // no tone, or a zero number, stays ink. A string value (a formatted time or
 // ratio) is shown as given; a grid of tiles should be quiet until a
 // number needs attention. No top bar or wash: the figure is the hierarchy.
-// A whole-number figure counts up once the first time the tile scrolls
-// into view (use-count-up.ts; still under reduced motion).
+// A whole-number figure rolls up when the tile first scrolls into view and
+// again when it changes (AnimatedNumber; still under reduced motion).
 type StatTileTone = 'danger' | 'warn' | 'ok' | 'teal' | 'orange' | 'blueprint';
 
 const TONE_CLASSES: Record<StatTileTone, { text: string; dot: string }> = {
@@ -48,13 +49,13 @@ export function StatTile({
   const n = asCount(value);
   const active = tone !== undefined && (n === null || n > 0);
   const resolved = active ? TONE_CLASSES[tone] : { text: 'text-ink-100', dot: '' };
-  const [ref, counted] = useCountUpOnView<HTMLDivElement>(n);
-  const shown = n === null ? value : (counted ?? n).toLocaleString();
+  const [ref, seen] = useInViewOnce<HTMLDivElement>();
+  const shown = n === null ? <>{value}{suffix}</> : <AnimatedNumber value={seen ? n : 0} suffix={suffix} />;
   if (size === 'compact') {
     return (
       <div ref={ref} className="panel px-4 py-2 min-w-0">
         <div className="text-xs text-ink-500 font-medium whitespace-nowrap truncate">{label}</div>
-        <div className={`text-xl font-semibold tabular-nums ${resolved.text}`}>{shown}{suffix}</div>
+        <div className={`text-xl font-semibold tabular-nums ${resolved.text}`}>{shown}</div>
       </div>
     );
   }
@@ -69,7 +70,7 @@ export function StatTile({
         <span className="leading-4 break-words">{label}</span>
       </div>
       <div className={`${size === 'lg' ? 'text-4xl mt-2' : 'text-2xl mt-2'} font-display font-bold tabular-nums tracking-tight ${resolved.text}`}>
-        {shown}{suffix}
+        {shown}
       </div>
     </div>
   );
