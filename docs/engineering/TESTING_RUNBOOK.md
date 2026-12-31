@@ -4,7 +4,7 @@ How to run, debug and read the tests. For the rules, see [QUALITY_GATE.md](QUALI
 
 ## 1. Setup
 
-You need Node 22.13 or later and pnpm 11.15.1. Database and full system tests also need PostgreSQL 16 and the `redis-server` command. AI service tests need Python 3.11 and `tesseract`.
+You need Node 22.13 or later and pnpm 11.15.1. Database and full system tests also need PostgreSQL 16 and the `redis-server` command. AI service tests need Python 3.12 and `tesseract`.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -109,7 +109,7 @@ pnpm --filter web test:e2e issues --project=desktop   # one file
 
 ```bash
 cd apps/ai-service
-python3.11 -m venv .venv && . .venv/bin/activate
+python3.12 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 python -m mypy && python -m pytest -q --cov=app
 ```
