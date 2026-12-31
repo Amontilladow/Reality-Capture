@@ -107,9 +107,13 @@ export function describeAiProviderError(err: unknown, mode: AiMode, provider?: s
 }
 
 // The "unavailable" reason shown on the Reports and Risk pages when their
-// briefing call to the ai-service fails. Those calls always run on the
+// briefing could not be written. Those calls always run on the
 // platform key, so a credit or key problem is the company's to fix.
 export function aiBriefingUnavailableReason(err: unknown, what = 'AI briefing'): string {
+  // AiAllowanceUsedError, matched by text because its file imports this one.
+  if (/daily free Cloudflare AI allowance/i.test(aiErrorText(err))) {
+    return `${what} has used today's free AI allowance. It starts again at 00:00 UTC (4:00 am in the UAE).`;
+  }
   const kind = classifyAiProviderError(err);
   if (kind === 'credit_exhausted' || kind === 'key_rejected') {
     return describeAiProviderError(err, 'realitycapture').message;

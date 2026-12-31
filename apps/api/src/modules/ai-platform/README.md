@@ -8,7 +8,8 @@ dependency cycle with the assistant.
 |---|---|---|
 | `providers/` | One adapter per LLM vendor (Anthropic, Gemini, OpenAI-compatible) behind `AiProvider`, chosen by `AI_PROVIDER`. No code outside this folder imports a vendor SDK. | assistant, AI connections, risk, reports |
 | `usage/` | Records every model call in `ai_usage_log` and enforces the daily and per-minute limits for each role. | assistant, risk, reports |
-| `ai-service-client/` | HTTP client for the internal Python service (`apps/ai-service`): search, ingestion, risk and report narratives, title-block extraction. | assistant, captures, issues, site drawings, risk, reports |
+| `briefings/` | Writes the report briefing, risk briefing and risk explanation: Cloudflare first (same daily Neurons), then the ai-service. `ASSISTANT_AI_PROVIDER=platform` skips Cloudflare. | risk, reports |
+| `ai-service-client/` | HTTP client for the internal Python service (`apps/ai-service`): search, ingestion, risk and report narratives, title-block extraction. | assistant, captures, issues, site drawings, briefings |
 
 Feature modules that use these:
 

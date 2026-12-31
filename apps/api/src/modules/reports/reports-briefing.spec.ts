@@ -46,6 +46,10 @@ describe('parseStructuredBriefing', () => {
     });
   });
 
+  it('reads labels a model printed in bold', () => {
+    expect(parseStructuredBriefing('**CONCLUSION:** On track.\n**ACTION**: None.')).toMatchObject({ conclusion: 'On track.', action: 'None.' });
+  });
+
   it('leaves a missing label empty rather than guessing at it', () => {
     const raw = 'CONCLUSION: All clear.\nACTION: No action needed.';
     const result = parseStructuredBriefing(raw);

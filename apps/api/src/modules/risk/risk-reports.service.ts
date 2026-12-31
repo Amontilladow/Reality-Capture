@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
 import { DatabaseService } from '../../database/database.service';
-import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import { BriefingsService } from '../ai-platform/briefings/briefings.service';
 import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-platform/usage/ai-usage.service';
 import { renderRiskPdf, type RiskPdfTopRisk } from './risk-pdf.template';
 import { errorMessage } from '../../common/exceptions/error-message';
@@ -24,7 +24,7 @@ export class RiskReportsService {
     private readonly db: DatabaseService,
     private readonly risk: RiskService,
     private readonly analytics: RiskAnalyticsService,
-    private readonly aiClient: AiClientService,
+    private readonly briefings: BriefingsService,
     private readonly aiUsage: AiUsageService,
   ) {}
 
@@ -121,8 +121,7 @@ export class RiskReportsService {
       return { unavailable: true, reason: AI_QUOTA_REACHED };
     }
     try {
-      const { narrative } = await this.aiClient.generateRiskBriefing(companyId, projectId, context);
-      return { narrative };
+      return { narrative: await this.briefings.write('risk', companyId, projectId, context) };
     } catch (err) {
       this.logger.warn(`AI briefing generation failed: ${errorMessage(err)}`);
       await this.aiUsage.release(user.id);
@@ -141,8 +140,7 @@ export class RiskReportsService {
       return { unavailable: true, reason: AI_QUOTA_REACHED };
     }
     try {
-      const { narrative } = await this.aiClient.explainRisk(companyId, projectId, context);
-      return { narrative };
+      return { narrative: await this.briefings.write('riskExplanation', companyId, projectId, context) };
     } catch (err) {
       this.logger.warn(`AI risk explanation failed: ${errorMessage(err)}`);
       await this.aiUsage.release(user.id);

@@ -10,7 +10,7 @@ import { SnaggingService } from '../snagging/snagging.service';
 import { RfisService } from '../rfis/rfis.service';
 import { QaqcService } from '../qaqc/qaqc.service';
 import { RiskAnalyticsService } from '../risk/risk-analytics.service';
-import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import { BriefingsService } from '../ai-platform/briefings/briefings.service';
 import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-platform/usage/ai-usage.service';
 import { BimService } from '../bim/bim.service';
 import { renderReportsPdf, type ReportsPdfSectionData } from './reports-pdf.template';
@@ -29,7 +29,7 @@ export class ReportsService {
     private readonly rfis: RfisService,
     private readonly qaqc: QaqcService,
     private readonly riskAnalytics: RiskAnalyticsService,
-    private readonly aiClient: AiClientService,
+    private readonly briefings: BriefingsService,
     private readonly bim: BimService,
     private readonly aiUsage: AiUsageService,
     private readonly projectAccess: ProjectAccessService,
@@ -193,8 +193,7 @@ export class ReportsService {
       return { unavailable: true, reason: AI_QUOTA_REACHED };
     }
     try {
-      const { narrative } = await this.aiClient.generateReportsBriefing(companyId, projectId, context);
-      const parsed = parseStructuredBriefing(narrative);
+      const parsed = parseStructuredBriefing(await this.briefings.write('reports', companyId, projectId, context));
       if (!parsed.conclusion) {
         return { unavailable: true, reason: 'AI briefing is not available right now.' };
       }
@@ -416,7 +415,7 @@ const BRIEFING_LABELS = ['CONCLUSION', 'DRIVERS', 'IMPACT', 'ACTION', 'EVIDENCE'
 
 /**
  * Parses the model's CONCLUSION:/DRIVERS:/IMPACT:/ACTION:/EVIDENCE: labeled
- * text (the exact format reports.py's SYSTEM prompt requires) into a
+ * text (the exact format the reports briefing prompt requires) into a
  * structured object. Tolerant of a missing label (that field comes back
  * empty, never guessed) and of DRIVERS/EVIDENCE not being " | "-separated
  * (falls back to the whole line as a single item): a model that drifts
@@ -425,7 +424,7 @@ const BRIEFING_LABELS = ['CONCLUSION', 'DRIVERS', 'IMPACT', 'ACTION', 'EVIDENCE'
 export function parseStructuredBriefing(raw: string): StructuredBriefing {
   const fields: Record<string, string> = {};
   for (const label of BRIEFING_LABELS) {
-    const match = new RegExp(`^${label}:\\s*(.+)$`, 'im').exec(raw);
+    const match = new RegExp(`^${label}:\\s*(.+)$`, 'im').exec(raw.replace(/\*\*/g, '')); // some models print the labels in bold
     if (match) fields[label] = match[1].trim();
   }
   const splitList = (text?: string) => (text ? text.split('|').map(s => s.trim()).filter(Boolean) : []);
