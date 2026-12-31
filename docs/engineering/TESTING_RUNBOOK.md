@@ -125,6 +125,7 @@ The embedding tests skip when their model cannot be downloaded.
 | Message | Meaning | Action |
 |---|---|---|
 | `below its floor` | New code has too few tests | Add tests. Do not lower the floor |
+| `GHSA-…` or `package==version` with an error | A known vulnerability that is not accepted | See "Dependencies" in QUALITY_GATE.md |
 | `Not run or failed` (database job) | A database suite was skipped or failed | Check its variable is set in `ci.yml` |
 | `did not become ready` (full system or browser job) | The API or worker did not start | Read the log printed below the message |
 | `dist is missing` | The apps are not built | Run the build commands in section 4 or 5 |

@@ -20,6 +20,9 @@ concurrency:
   group: pdf-forge-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   paperbat:
     name: Build Paperbat and run every Peditor tool
@@ -27,7 +30,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build the Paperbat stage
         run: docker build -f apps/ai-service/Dockerfile --target paperbatbuild -t m4os-paperbat .

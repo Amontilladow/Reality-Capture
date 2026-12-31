@@ -14,6 +14,9 @@ concurrency:
   group: lighthouse-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   measure:
     name: Measure ${{ matrix.side }}
@@ -23,24 +26,24 @@ jobs:
         side: [base, head]
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ matrix.side == 'base' && github.event.pull_request.base.sha || github.sha }}
 
       # The measuring scripts always come from the pull request, so the base is measured the same way.
       - name: Checkout measuring scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: measure
           sparse-checkout: apps/web/scripts
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.15.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
@@ -56,7 +59,7 @@ jobs:
       - name: Run Lighthouse
         run: node measure/apps/web/scripts/lighthouse-run.mjs apps/web/dist ${{ matrix.side }} lighthouse-${{ matrix.side }}.json / /status /demo /developers
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: lighthouse-${{ matrix.side }}
           path: lighthouse-${{ matrix.side }}.json
@@ -66,10 +69,10 @@ jobs:
     needs: measure
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           sparse-checkout: apps/web/scripts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: lighthouse-*
           merge-multiple: true
