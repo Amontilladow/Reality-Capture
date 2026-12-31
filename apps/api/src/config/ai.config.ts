@@ -337,15 +337,17 @@ export default registerAs('ai', () => ({
     model: process.env.CUSTOM_OPENAI_MODEL ?? 'gpt-4o',
   },
 
-  // Cloudflare Workers AI for Mujax, the in-app guide (modules/mujax). Free allowance: 10,000 Neurons a
+  // Cloudflare Workers AI for Mujax (modules/mujax) and the AI assistant (modules/ai). Free allowance: 10,000 Neurons a
   // day per Cloudflare account, reset at 00:00 UTC. dailyNeurons is M4OS's own stop, kept below that so a
-  // Cloudflare account on the Workers Paid plan is not billed for overage by Mujax.
+  // Cloudflare account on the Workers Paid plan is not billed for overage by M4OS.
   cloudflare: {
     accountId: (process.env.CLOUDFLARE_ACCOUNT_ID ?? '').trim(),
     apiToken: (process.env.CLOUDFLARE_API_TOKEN ?? '').trim(),
     model: process.env.CLOUDFLARE_AI_MODEL || '@cf/google/gemma-4-26b-a4b-it',
     dailyNeurons: intFromEnv(process.env.CLOUDFLARE_AI_DAILY_NEURONS, 9000),
   },
+  // auto: Cloudflare when it is set up, then the platform provider above. platform: only that one.
+  assistant: { provider: process.env.ASSISTANT_AI_PROVIDER || 'auto' },
   mujax: {
     // auto: Cloudflare, then the platform provider above. cloudflare / platform: only that one.
     // off: built-in answers only.

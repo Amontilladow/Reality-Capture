@@ -162,6 +162,18 @@ describe('AiToolsService — new QAQC/Transmittals/QA Inspections tools', () => 
     expect((result.data as { countsByWorkflowStatus: Record<string, number> }).countsByWorkflowStatus).toEqual({ under_review: 2, approved: 2 });
   });
 
+  it('getSiteDrawings says which drawings M4 Engineering released, not only what the consultant approved', async () => {
+    const { tools, siteDrawings } = makeTools();
+    const drawing = (drawingNumber: string, m4ReleaseStatus: string | null) => ({
+      drawingNumber, currentWorkflowStatus: 'APPROVED', currentRevision: { revisionNumber: '01', workflowStatus: 'APPROVED', isSuperseded: false, m4ReleaseStatus },
+    });
+    siteDrawings.listDrawings.mockResolvedValue({ total: 3, data: [drawing('S-101', 'PENDING_REVIEW'), drawing('S-102', 'RELEASED'), drawing('S-103', null)] });
+    const { data } = await tools.getSiteDrawings({ companyId: 'c1', projectId: 'p1', userId: 'u1' } as never);
+    expect(data).toMatchObject({ shownReleasedForConstruction: 1, drawings: [
+      { drawingNumber: 'S-101', releasedForConstruction: false }, { drawingNumber: 'S-102', releasedForConstruction: true }, { drawingNumber: 'S-103', releasedForConstruction: false },
+    ] });
+  });
+
   // Projects Documents Hub, Phase 4: the other categories, each counted on its own and never mixed with drawings.
   it('getProjectDocumentsHub reports each category separately and lists only that category', async () => {
     const { tools, siteDrawings } = makeTools();
