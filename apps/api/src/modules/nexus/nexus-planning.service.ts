@@ -127,17 +127,22 @@ export class NexusPlanningService {
              a.src_total_float_h, a.is_critical, a.constraint_type, a.cost, c.hours_per_day,
              to_char(a.planned_start, 'YYYY-MM-DD HH24:MI') AS planned_start, to_char(a.planned_finish, 'YYYY-MM-DD HH24:MI') AS planned_finish,
              to_char(a.early_start, 'YYYY-MM-DD HH24:MI') AS early_start, to_char(a.early_finish, 'YYYY-MM-DD HH24:MI') AS early_finish,
-             COALESCE(to_char(p.actual_start, 'YYYY-MM-DD'), to_char(a.actual_start, 'YYYY-MM-DD HH24:MI')) AS actual_start,
+             COALESCE(to_char(s.actual_start, 'YYYY-MM-DD'), to_char(a.actual_start, 'YYYY-MM-DD HH24:MI')) AS actual_start,
              COALESCE(to_char(p.actual_finish, 'YYYY-MM-DD'), to_char(a.actual_finish, 'YYYY-MM-DD HH24:MI')) AS actual_finish,
              COALESCE(p.pct, a.pct) AS pct
       FROM nexus_activities a
       JOIN nexus_schedule_revisions r ON r.id = a.revision_id
       LEFT JOIN nexus_calendars c ON c.revision_id = a.revision_id AND c.ext_id = a.calendar_ext_id
       LEFT JOIN LATERAL (
-        SELECT pct, actual_start, actual_finish FROM nexus_progress_updates p
+        SELECT pct, actual_finish FROM nexus_progress_updates p
         WHERE p.project_id = r.project_id AND p.activity_code = a.code AND p.as_of >= COALESCE(r.data_date, r.created_at)::date
         ORDER BY p.as_of DESC, p.created_at DESC LIMIT 1
       ) p ON true
+      LEFT JOIN LATERAL (
+        SELECT actual_start FROM nexus_progress_updates p
+        WHERE p.project_id = r.project_id AND p.activity_code = a.code AND p.as_of >= COALESCE(r.data_date, r.created_at)::date AND p.actual_start IS NOT NULL
+        ORDER BY p.as_of DESC, p.created_at DESC LIMIT 1
+      ) s ON true
       WHERE a.revision_id = ${revisionId} AND r.project_id = ${projectId}
       ORDER BY a.early_start NULLS LAST, a.code`;
     return rows as unknown as ActivityRow[];
@@ -193,7 +198,7 @@ export class NexusPlanningService {
         activities,
         relationships: rels.map((r) => ({ predExtId: r.predExtId, succExtId: r.succExtId, type: r.type, lagD: days(r.lagH, byExt.has(r.predExtId) ? hpd(byExt.get(r.predExtId)!) : 8)! })),
         health: scheduleHealth({
-          dataDate: revision.dataDate,
+          dataDate: revision.dataDate && await this.statusDate(sql, projectId, revision),
           relationships: rels.map((r) => ({ predExtId: r.predExtId, succExtId: r.succExtId, type: r.type, lagH: Number(r.lagH) })),
           activities: rows.map((a) => ({
             extId: a.extId, code: a.code, type: a.type, originalDurationH: Number(a.originalDurationH), actualStart: a.actualStart, actualFinish: a.actualFinish,
@@ -227,7 +232,18 @@ export class NexusPlanningService {
     if (dto.actualFinish && (dto.pct < 100 || (dto.actualStart && dto.actualFinish < dto.actualStart))) {
       throw new BadRequestException('A finished activity must be 100% complete and finish on or after its start.');
     }
+    // One day of slack for time zones ahead of UTC.
+    const latestAllowed = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    if (dto.asOf > latestAllowed) throw new BadRequestException('Progress cannot be dated in the future.');
+    if ((dto.actualStart && dto.actualStart > dto.asOf) || (dto.actualFinish && dto.actualFinish > dto.asOf)) {
+      throw new BadRequestException('Actual dates cannot be after the "as of" date.');
+    }
     return this.db.withTenant(companyId, async (sql) => {
+      const [latest] = await this.revisions(sql, projectId);
+      const dataDate = latest?.dataDate?.slice(0, 10);
+      if (dataDate && dto.asOf < dataDate) {
+        throw new BadRequestException(`The latest schedule already has progress up to its status date, ${dataDate}. Date the update on or after it.`);
+      }
       const [known] = await sql`
         SELECT 1 FROM nexus_activities a JOIN nexus_schedule_revisions r ON r.id = a.revision_id
         WHERE r.project_id = ${projectId} AND a.code = ${dto.activityCode} LIMIT 1`;

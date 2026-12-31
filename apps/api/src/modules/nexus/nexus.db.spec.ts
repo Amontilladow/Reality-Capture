@@ -110,6 +110,18 @@ suite('NEXUS against Postgres', () => {
     expect(after.actuals[after.actuals.length - 1].date).toBe('2026-01-13');
   });
 
+  it('keeps a recorded start and refuses progress that would be ignored or is in the future', async () => {
+    const [latest] = await planning.listRevisions(company, project);
+    await planning.addProgress(company, project, planner.id, { activityCode: 'A1010', asOf: '2026-01-14', pct: 20, actualStart: '2026-01-13' });
+    await planning.addProgress(company, project, planner.id, { activityCode: 'A1010', asOf: '2026-01-15', pct: 50 });
+    const s = await planning.getSchedule(company, project, latest.id);
+    expect(s.activities.find((a) => a.code === 'A1010')).toMatchObject({ pct: 50, actualStart: '2026-01-13' });
+    expect(s.health.find((h) => h.key === 'future_actuals')!.count).toBe(0);
+    await expect(planning.addProgress(company, project, planner.id, { activityCode: 'A1010', asOf: '2026-01-02', pct: 10 })).rejects.toThrow(/status date/);
+    await expect(planning.addProgress(company, project, planner.id, { activityCode: 'A1010', asOf: '2999-01-01', pct: 10 })).rejects.toThrow(/future/);
+    await expect(planning.addProgress(company, project, planner.id, { activityCode: 'A1010', asOf: '2026-01-15', pct: 10, actualStart: '2026-01-16' })).rejects.toThrow(/after the "as of"/);
+  });
+
   it('imports a BOQ, maps elements once only, and applies a reviewed adjustment without touching the IFC quantity', async () => {
     const boq = await qs.importBoq(company, project, planner.id, put('boq.xlsx', await sampleBoq([['C.1', 'Columns', 'm3', 10, 100], ['C.2', 'Other concrete', 'm3', 1, 50]])));
     expect(boq.items).toBe(2);
@@ -144,6 +156,16 @@ suite('NEXUS against Postgres', () => {
     const [link] = (await qs.itemElements(company, project, 'C.1')).filter((e) => e.ifcGuid === bare);
     await bim.unlink(company, project, planner.id, 'boq', link.linkId);
     await admin`DELETE FROM bim_elements WHERE model_id = ${model.id} AND ifc_guid = ${bare}`;
+  });
+
+  it('keeps one measured property per BOQ item and moves the mappings when the rule changes it', async () => {
+    const [model] = await bim.listModels(company, project);
+    await expect(bim.linkBoq(company, project, planner.id, { modelId: model.id, guids: [G1], itemNo: 'C.1', quantityName: 'Count' })).rejects.toThrow(/measures "NetVolume"/);
+    expect(await qs.setRule(company, project, planner.id, { itemNo: 'C.1', quantityName: 'Count' })).toEqual({ saved: true, remapped: 2 });
+    expect((await qs.costSummary(company, project)).lines[0]).toMatchObject({ modelQty: 2, elementCount: 2 });
+    expect(await qs.setRule(company, project, planner.id, { itemNo: 'C.1', quantityName: 'NetVolume' })).toEqual({ saved: true, remapped: 2 });
+    // The approved adjustment still applies once the item is back on the property it was made against.
+    expect((await qs.costSummary(company, project)).lines[0]).toMatchObject({ modelQty: 8, elementCount: 2 });
   });
 
   it('counts only verified executed quantities', async () => {

@@ -174,6 +174,15 @@ export class NexusBimService {
         SELECT 1 FROM nexus_boq_items i JOIN nexus_boq_revisions r ON r.id = i.boq_revision_id
         WHERE r.project_id = ${projectId} AND i.item_no = ${dto.itemNo} LIMIT 1`;
       if (!item) throw new BadRequestException(`BOQ item "${dto.itemNo}" does not exist in this project.`);
+      // One property per item: adding lengths to areas would give a meaningless total.
+      const [other] = await sql<{ quantityName: string }[]>`
+        SELECT quantity_name FROM (
+          SELECT quantity_name, 0 AS rank FROM nexus_measurement_rules WHERE project_id = ${projectId} AND item_no = ${dto.itemNo}
+          UNION ALL SELECT quantity_name, 1 FROM nexus_element_links WHERE project_id = ${projectId} AND item_no = ${dto.itemNo} AND removed_at IS NULL
+        ) x ORDER BY rank LIMIT 1`;
+      if (other && other.quantityName !== dto.quantityName) {
+        throw new BadRequestException(`BOQ item "${dto.itemNo}" measures "${other.quantityName}". Use that property, or change it in the item's measurement rule.`);
+      }
       // Scope already measured by another item is refused, never moved silently.
       const taken = await sql<{ ifcGuid: string; itemNo: string }[]>`
         SELECT ifc_guid, item_no FROM nexus_element_links

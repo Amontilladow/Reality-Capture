@@ -4,24 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BimElementDetail } from '../../lib/api/bim.api';
 import {
   getCapturesForElement, getIssuesForElement, createPinForElement,
-  updateElementStatus, getElementStatusHistory, CONSTRUCTION_STATUS_OPTIONS,
 } from '../../lib/api/bim.api';
 import { updateLocation, convertPinToSnag } from '../../lib/api/projects.api';
 import type { ProjectPinResult } from '../../lib/api/drawings.api';
 import { PinSearch } from './PinSearch';
 import { STATUS_LABELS, STATUS_BADGE_CLASS, PRIORITY_LABELS, PRIORITY_BADGE_CLASS, formatDateTime } from '../../lib/constants/issue-constants';
 import type { IssueStatus, IssuePriority } from '@engineeringos/types';
-import { Listbox } from '../ui/Listbox';
 import { bimKeys, pinKeys } from '../../lib/query-keys';
-
-function statusBadgeClass(status: string | null): string {
-  switch (status) {
-    case 'complete': return 'bg-ok/10 text-ok';
-    case 'in_progress': return 'bg-warn/10 text-warn';
-    case 'defective': return 'bg-danger/10 text-danger';
-    default: return 'bg-base-800 text-ink-300';
-  }
-}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -47,11 +36,14 @@ export function PropertyPanel({
   projectId,
   onRaiseIssue,
   editSlot,
+  siteHref,
 }: {
   element: BimElementDetail | null;
   loading: boolean;
   projectId: string;
   onRaiseIssue: () => void;
+  /** Opens Compare with site with this element selected. */
+  siteHref?: string;
   /** Edit mode: shown in place of the read-only Element and Properties sections. */
   editSlot?: React.ReactNode;
 }) {
@@ -59,45 +51,11 @@ export function PropertyPanel({
   const [pickingPin, setPickingPin] = useState(false);
   const [creatingPin, setCreatingPin] = useState(false);
   const [newPinName, setNewPinName] = useState('');
-  const [statusDraft, setStatusDraft] = useState<{ status: string; completionPct: string; captureId: string } | null>(null);
-  const [showStatusHistory, setShowStatusHistory] = useState(false);
-
-  // Reset the status-editing draft and history visibility whenever the
-  // selected element changes; this component isn't remounted on
-  // selection (same instance, new props), so stale draft state would
-  // otherwise leak across elements.
-  const [lastElementId, setLastElementId] = useState<string | null>(null);
-  if (element && element.id !== lastElementId) {
-    setLastElementId(element.id);
-    if (statusDraft !== null) setStatusDraft(null);
-    if (showStatusHistory) setShowStatusHistory(false);
-  }
 
   const capturesQuery = useQuery({
     queryKey: ['bim-element-captures', projectId, element?.id],
     queryFn: () => getCapturesForElement(projectId, element!.id),
     enabled: Boolean(element),
-  });
-
-  const statusHistoryQuery = useQuery({
-    queryKey: ['bim-element-status-history', element?.id],
-    queryFn: () => getElementStatusHistory(projectId, element!.id),
-    enabled: Boolean(element) && showStatusHistory,
-  });
-
-  const statusMutation = useMutation({
-    mutationFn: () => updateElementStatus(projectId, element!.id, {
-      status: statusDraft!.status,
-      completionPct: statusDraft!.completionPct === '' ? undefined : Number(statusDraft!.completionPct),
-      captureId: statusDraft!.captureId || undefined,
-    }),
-    onSuccess: () => {
-      setStatusDraft(null);
-      queryClient.invalidateQueries({ queryKey: bimKeys.elementsByGuid() });
-      queryClient.invalidateQueries({ queryKey: ['bim-element-status-history', element?.id] });
-      queryClient.invalidateQueries({ queryKey: bimKeys.levelProgress(projectId) });
-      queryClient.invalidateQueries({ queryKey: bimKeys.statusMaps() });
-    },
   });
 
   const issuesQuery = useQuery({
@@ -167,12 +125,20 @@ export function PropertyPanel({
   }
   const propertyEntries = Object.entries((rawProperties && typeof rawProperties === 'object' ? rawProperties : {}) as Record<string, unknown>)
     // __type / __typePsets are bookkeeping keys for the editor, not IFC properties.
-    .filter(([k, v]) => v !== null && v !== undefined && !k.startsWith('__'));
+    .filter(([k, v]) => v !== null && v !== undefined && !k.startsWith('__') && !/^(qto_|[^.]*quantit)/i.test(k));
+  const description = propertyEntries.find(([k]) => k.toLowerCase() === 'description')?.[1];
+  const storey = element.spatialNodeName && element.spatialNodeName !== 'Undefined' ? element.spatialNodeName : null;
 
   return (
     <div className="overflow-y-auto p-4">
       <div className="space-y-2 pb-4">
-        <button onClick={onRaiseIssue} className={`${editSlot ? 'btn-secondary' : 'btn-primary'} w-full text-sm`}>
+        <div>
+          <p className="break-words text-base font-semibold">{element.ifcName ?? element.ifcType.replace('IFC', '')}</p>
+          <p className="break-words text-xs text-ink-500">{[description ? String(description) : null, element.ifcType.replace('IFC', ''), storey].filter(Boolean).join(' · ')}</p>
+        </div>
+
+        {siteHref && !editSlot && <Link to={siteHref} className="btn-primary flex w-full items-center justify-center text-sm">View on site</Link>}
+        <button onClick={onRaiseIssue} className="btn-secondary w-full text-sm">
           + Raise an issue here
         </button>
 
@@ -267,119 +233,20 @@ export function PropertyPanel({
           </div>
         ) : (
           <div className="flex gap-2">
-            <button onClick={() => setPickingPin(true)} className="btn-secondary flex-1 text-sm">
+            <button onClick={() => setPickingPin(true)} className="btn-ghost flex-1 text-xs">
               + Link to a pin
             </button>
-            <button onClick={() => setCreatingPin(true)} className="btn-secondary flex-1 text-sm">
+            <button onClick={() => setCreatingPin(true)} className="btn-ghost flex-1 text-xs">
               + Create new pin
             </button>
           </div>
         )}
       </div>
 
-      {editSlot ? <div className="border-b border-base-600 py-4">{editSlot}</div> : (
-      <Section title="Element">
-        <KeyValueRow label="Name" value={element.ifcName ?? '—'} />
-        <KeyValueRow label="Type" value={element.ifcType.replace('IFC', '')} />
-        <KeyValueRow label="GUID" value={<span className="font-mono text-xs">{element.ifcGuid}</span>} />
-        {element.spatialNodeName && (
-          <KeyValueRow label="Location" value={`${element.spatialNodeName} (${element.spatialNodeType?.replace('IFC', '')})`} />
-        )}
-      </Section>
-      )}
+      {editSlot && <div className="border-b border-base-600 py-4">{editSlot}</div>}
 
-      <Section title="Construction status">
-        {statusDraft === null ? (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className={`rounded px-2 py-0 text-xs font-medium ${statusBadgeClass(element.constructionStatus)}`}>
-                  {CONSTRUCTION_STATUS_OPTIONS.find((o) => o.value === element.constructionStatus)?.label ?? 'Not started'}
-                </span>
-                {element.completionPct !== null && <span className="text-xs text-ink-500">{element.completionPct}%</span>}
-              </div>
-              <button
-                type="button"
-                onClick={() => setStatusDraft({
-                  status: element.constructionStatus ?? 'not_started',
-                  completionPct: element.completionPct !== null ? String(element.completionPct) : '',
-                  captureId: '',
-                })}
-                className="text-xs text-blueprint hover:text-blueprint"
-              >
-                Update
-              </button>
-            </div>
-            <button type="button" onClick={() => setShowStatusHistory((v) => !v)} className="text-xs text-ink-500 hover:text-ink-100">
-              {showStatusHistory ? 'Hide history' : 'Show history'}
-            </button>
-            {showStatusHistory && (
-              <div className="space-y-2 pt-2">
-                {statusHistoryQuery.isLoading && <p className="text-xs text-ink-500">Loading…</p>}
-                {statusHistoryQuery.data?.length === 0 && <p className="text-xs text-ink-500">No status changes recorded yet.</p>}
-                {statusHistoryQuery.data?.map((h) => (
-                  <div key={h.id} className="text-xs text-ink-300">
-                    <span className="font-medium text-ink-100">{h.toStatus.replace('_', ' ')}</span>
-                    {h.completionPct !== null && ` (${h.completionPct}%)`}
-                    {', '}{h.performedByName}, {formatDateTime(h.createdAt)}
-                    {h.captureTitle && <span className="text-ink-500"> · evidence: {h.captureTitle}</span>}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <div>
-              <label className="field-label text-xs" htmlFor="pp-status">Status</label>
-              <Listbox
-                id="pp-status" className="field-input text-sm" value={statusDraft.status}
-                onChange={(e) => setStatusDraft({ ...statusDraft, status: e.target.value })}
-              >
-                {CONSTRUCTION_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Listbox>
-            </div>
-            <div>
-              <label className="field-label text-xs" htmlFor="pp-pct">Completion %</label>
-              <input
-                id="pp-pct" type="number" min={0} max={100} className="field-input text-sm"
-                value={statusDraft.completionPct}
-                onChange={(e) => setStatusDraft({ ...statusDraft, completionPct: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="field-label text-xs" htmlFor="pp-evidence">Evidence photo (optional)</label>
-              <Listbox
-                id="pp-evidence" className="field-input text-sm" value={statusDraft.captureId}
-                onChange={(e) => setStatusDraft({ ...statusDraft, captureId: e.target.value })}
-              >
-                <option value="">No evidence photo</option>
-                {(capturesQuery.data ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>{c.title || formatDateTime(c.capturedAt)}</option>
-                ))}
-              </Listbox>
-            </div>
-            {statusMutation.isError && <p className="text-xs text-danger">Failed to update status. Try again.</p>}
-            <div className="flex gap-2">
-              <button
-                type="button" onClick={() => statusMutation.mutate()} disabled={statusMutation.isPending}
-                className="btn-primary flex-1 "
-              >
-                {statusMutation.isPending ? 'Saving…' : 'Save'}
-              </button>
-              <button type="button" onClick={() => setStatusDraft(null)} className="btn-ghost flex-1 ">
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-      </Section>
-
+      {(issuesQuery.data?.length ?? 0) > 0 && (
       <Section title={`Open issues${issuesQuery.data ? ` (${issuesQuery.data.length})` : ''}`}>
-        {issuesQuery.isLoading && <p className="text-xs text-ink-500">Loading…</p>}
-        {issuesQuery.data && issuesQuery.data.length === 0 && (
-          <p className="text-xs text-ink-500">No open issues linked to this element.</p>
-        )}
         {issuesQuery.data && issuesQuery.data.length > 0 && (
           <ul className="space-y-2">
             {issuesQuery.data.map((issue) => (
@@ -403,11 +270,10 @@ export function PropertyPanel({
         )}
       </Section>
 
+      )}
+
+      {(capturesQuery.data?.length ?? 0) > 0 && (
       <Section title={`Photos${capturesQuery.data ? ` (${capturesQuery.data.length})` : ''}`}>
-        {capturesQuery.isLoading && <p className="text-xs text-ink-500">Loading…</p>}
-        {capturesQuery.data && capturesQuery.data.length === 0 && (
-          <p className="text-xs text-ink-500">No captures linked to this element.</p>
-        )}
         {capturesQuery.data && capturesQuery.data.length > 0 && (
           <ul className="space-y-2">
             {capturesQuery.data.map((c) => (
@@ -422,23 +288,21 @@ export function PropertyPanel({
           </ul>
         )}
       </Section>
+      )}
+
+      <details className="py-4">
+        <summary className="cursor-pointer text-xs font-semibold text-ink-500">Design data</summary>
+        <Section title="Element">
+          <KeyValueRow label="GUID" value={<span className="break-all font-mono text-xs">{element.ifcGuid}</span>} />
+          {element.spatialNodeName && (
+            <KeyValueRow label="Location" value={`${element.spatialNodeName} (${element.spatialNodeType?.replace('IFC', '')})`} />
+          )}
+        </Section>
 
       {!editSlot && propertyEntries.length > 0 && (
         <Section title="Properties">
           {propertyEntries.map(([key, value]) => (
             <KeyValueRow key={key} label={key} value={String(value)} />
-          ))}
-        </Section>
-      )}
-
-      {element.quantities.length > 0 && (
-        <Section title="Quantities">
-          {element.quantities.map((q, i) => (
-            <KeyValueRow
-              key={i}
-              label={q.name}
-              value={q.value !== null ? `${q.value.toLocaleString()}${q.unit ? ` ${q.unit}` : ''}` : '—'}
-            />
           ))}
         </Section>
       )}
@@ -458,6 +322,7 @@ export function PropertyPanel({
           ))}
         </Section>
       )}
+      </details>
     </div>
   );
 }
