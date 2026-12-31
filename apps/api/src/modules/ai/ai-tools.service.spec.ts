@@ -157,9 +157,9 @@ describe('AiToolsService — new QAQC/Transmittals/QA Inspections tools', () => 
       ],
     });
     const result = await tools.getSiteDrawings({ companyId: 'c1', projectId: 'p1', userId: 'u1' } as never);
-    expect(siteDrawings.listDrawings).toHaveBeenCalledWith('c1', 'p1', { page: 1, perPage: 50 });
+    expect(siteDrawings.listDrawings).toHaveBeenCalledWith('c1', 'p1', { page: 1, perPage: 200 });
     expect((result.data as { totalDrawings: number }).totalDrawings).toBe(4);
-    expect((result.data as { countsByWorkflowStatus: Record<string, number> }).countsByWorkflowStatus).toEqual({ under_review: 2, approved: 2 });
+    expect((result.data as { countsByConsultantStatus: Record<string, number> }).countsByConsultantStatus).toEqual({ under_review: 2, approved: 2 });
   });
 
   it('getSiteDrawings says which drawings M4 Engineering released, not only what the consultant approved', async () => {
@@ -169,9 +169,32 @@ describe('AiToolsService — new QAQC/Transmittals/QA Inspections tools', () => 
     });
     siteDrawings.listDrawings.mockResolvedValue({ total: 3, data: [drawing('S-101', 'PENDING_REVIEW'), drawing('S-102', 'RELEASED'), drawing('S-103', null)] });
     const { data } = await tools.getSiteDrawings({ companyId: 'c1', projectId: 'p1', userId: 'u1' } as never);
-    expect(data).toMatchObject({ shownReleasedForConstruction: 1, drawings: [
-      { drawingNumber: 'S-101', releasedForConstruction: false }, { drawingNumber: 'S-102', releasedForConstruction: true }, { drawingNumber: 'S-103', releasedForConstruction: false },
-    ] });
+    expect(data).toMatchObject({
+      releasedForConstruction: { total: 1, drawings: [{ drawingNumber: 'S-102' }] },
+      notReleasedForConstruction: { total: 2, drawings: [{ drawingNumber: 'S-101' }, { drawingNumber: 'S-103' }] },
+    });
+  });
+
+  it('getSiteDrawings reads the whole register, and warns when a list is still cut short', async () => {
+    const { tools, siteDrawings } = makeTools();
+    // 260 drawings, only the last 5 released: past both the old 50 and one page of 200.
+    const register = Array.from({ length: 260 }, (_, i) => ({
+      drawingNumber: `S-${i + 1}`, currentWorkflowStatus: 'APPROVED',
+      currentRevision: { revisionNumber: '01', workflowStatus: 'APPROVED', isSuperseded: false, m4ReleaseStatus: i >= 255 ? 'RELEASED' : 'PENDING_REVIEW' },
+    }));
+    siteDrawings.listDrawings.mockImplementation(async (_c: string, _p: string, f: { page: number; perPage: number }) => ({
+      total: register.length, data: register.slice((f.page - 1) * f.perPage, f.page * f.perPage),
+    }));
+    const data = (await tools.getSiteDrawings({ companyId: 'c1', projectId: 'p1', userId: 'u1' } as never)).data as {
+      totalDrawings: number; countsByConsultantStatus: Record<string, number>;
+      releasedForConstruction: { drawings: { drawingNumber: string }[]; warning?: string }; notReleasedForConstruction: { total: number; drawings: unknown[]; warning?: string };
+    };
+    expect(data.totalDrawings).toBe(260);
+    expect(data.countsByConsultantStatus).toEqual({ APPROVED: 260 });
+    expect(data.releasedForConstruction.drawings.map((d) => d.drawingNumber)).toEqual(['S-256', 'S-257', 'S-258', 'S-259', 'S-260']);
+    expect(data.releasedForConstruction.warning).toBeUndefined();
+    expect(data.notReleasedForConstruction.drawings).toHaveLength(50);
+    expect(data.notReleasedForConstruction.warning).toContain('first 50 of 255');
   });
 
   // Projects Documents Hub, Phase 4: the other categories, each counted on its own and never mixed with drawings.

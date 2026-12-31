@@ -91,9 +91,12 @@ function buildContextBlock(results: ToolResult[]): string {
 // AssistantContext, so a "Details" tool is still safe to expose even when
 // nothing is currently being viewed (it falls back to the matching "Open"
 // list tool, exactly like the regex router it replaces).
-// Room for a full answer over many records; 1024 cut longer summaries off
-// mid-sentence.
-const ANSWER_MAX_TOKENS = 2048;
+// Room for a full answer over many records: 2048 ends a drawing list after about 50 lines.
+const ANSWER_MAX_TOKENS = 4096;
+// A list that stops at the limit looks complete, so the answer says it is not.
+const cutShort = (outputTokens?: number) => ((outputTokens ?? 0) >= ANSWER_MAX_TOKENS
+  ? '\n\nThis answer was too long and was cut short, so the list above is incomplete. Ask about a smaller part, or open the register for the full list.'
+  : '');
 
 const TOOL_CATALOG: ToolDefinition[] = [
   { name: 'getProjectSummary', description: 'Overview of the current project: name, code, status, member count, open issue count, start/end dates.' },
@@ -457,12 +460,12 @@ export class AiService {
           outputTokens = chunk.outputTokens;
         }
       }
-      emit(filter.flush());
+      emit(filter.flush() + cutShort(outputTokens));
       return { answer, toolsUsed, inputTokens, outputTokens };
     }
 
     const { text, inputTokens, outputTokens } = await provider.generateResponse({ systemPrompt, messages, maxTokens: ANSWER_MAX_TOKENS });
-    return { answer: stripContextMarkup(text), toolsUsed, inputTokens, outputTokens };
+    return { answer: stripContextMarkup(text) + cutShort(outputTokens), toolsUsed, inputTokens, outputTokens };
   }
 
   // Owner request, following the plural-matching bug: "the assistant must
