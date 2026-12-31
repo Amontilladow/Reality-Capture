@@ -11,8 +11,8 @@ export const PERSONAL_SITE_PAGES = [
   { key: 'home', path: '/', label: 'Profile' },
   { key: 'experience', path: '/experience', label: 'Experience' },
   { key: 'expertise', path: '/expertise', label: 'Expertise' },
+  { key: 'portfolio', path: '/portfolio', label: 'Projects' },
   { key: 'm4os', path: '/m4os', label: 'M4OS' },
-  { key: 'portfolio', path: '/portfolio', label: 'Portfolio' },
   { key: 'contact', path: '/contact', label: 'Contact' },
 ] as const;
 

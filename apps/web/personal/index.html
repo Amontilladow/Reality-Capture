@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>%PERSONAL_SITE_TITLE%</title>
     <meta name="description" content="%PERSONAL_SITE_DESCRIPTION%" />
-    <meta name="theme-color" content="#0A0F1F" />
+    <meta name="author" content="%PERSONAL_SITE_PERSON%" />
+    <meta name="theme-color" content="#141412" />
     <link rel="canonical" href="https://moe.m4os.com/" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="profile" />
     <meta property="og:site_name" content="%PERSONAL_SITE_NAME%" />
@@ -17,14 +19,17 @@
     <meta property="og:image" content="https://moe.m4os.com/og-moe.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="%PERSONAL_SITE_PERSON%" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="%PERSONAL_SITE_TITLE%" />
+    <meta name="twitter:description" content="%PERSONAL_SITE_DESCRIPTION%" />
     <meta name="twitter:image" content="https://moe.m4os.com/og-moe.png" />
+    <style>html,body{background:#141412;margin:0}</style>
+    <!--ps-snapshot-->
   </head>
-  <body class="bg-base-950">
-    <a href="#main" class="sr-only focus:not-sr-only">Skip to content</a>
+  <body>
     <div id="root"></div>
-    <noscript>This profile needs JavaScript to load.</noscript>
+    <noscript><!--ps-noscript--></noscript>
     <script type="module" src="../src/personal-site/main.tsx"></script>
   </body>
 </html>

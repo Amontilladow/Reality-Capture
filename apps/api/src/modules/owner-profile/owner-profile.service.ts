@@ -307,11 +307,33 @@ export class OwnerProfileService {
 
   /** A site picture of the published page: only one the published snapshot shows (authorised projects only). */
   async publicImageUrl(imageId: string): Promise<string> {
+    return this.storage.getReadUrl(await this.publicImageKey(imageId), 300);
+  }
+
+  /**
+   * The bytes of a published site picture, for the public route. Served by the API (not a changing signed link) so
+   * browsers can keep it: an image id names one upload, and a replaced picture gets a new id, so the bytes behind an
+   * id never change.
+   */
+  async publicImageBytes(imageId: string): Promise<{ body: Buffer; contentType: string }> {
+    const body = await this.storage.download(await this.publicImageKey(imageId));
+    return { body, contentType: sniffImageType(body) };
+  }
+
+  /** The bytes of the published profile photo, for the public route (see publicImageBytes). */
+  async publicPhotoBytes(): Promise<{ body: Buffer; contentType: string }> {
+    const r = await this.publishedRow();
+    if (!r?.publishedPhotoKey) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Not found.' });
+    const body = await this.storage.download(r.publishedPhotoKey);
+    return { body, contentType: sniffImageType(body) };
+  }
+
+  private async publicImageKey(imageId: string): Promise<string> {
     const r = await this.publishedRow();
     if (!r || !isOwnerImageId(imageId) || !ownerProfileImageIds(r.published, true).includes(imageId)) {
       throw new NotFoundException({ code: 'NOT_FOUND', message: 'Not found.' });
     }
-    return this.storage.getReadUrl(ownerProfileFinalKey('image', imageId), 300);
+    return ownerProfileFinalKey('image', imageId);
   }
 
   private async audit(o: Owner, action: string, metadata?: Record<string, unknown>, ip?: string) {
@@ -322,3 +344,11 @@ export class OwnerProfileService {
 }
 
 export type { OwnerProfileContent };
+
+/** Content type from the stored bytes' signature (uploads are checked to be one of these on confirm). */
+export function sniffImageType(b: Buffer): string {
+  if (b.length >= 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 8 && b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG') return 'image/png';
+  return 'application/octet-stream';
+}

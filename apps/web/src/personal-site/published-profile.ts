@@ -4,11 +4,37 @@ import type { PersonalMessage } from '../components/personal-site/PersonalContac
 // Reads ONLY the published snapshot, with plain fetch and no cookies (see PersonalSiteApp.tsx).
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api/v1';
 export async function fetchPublishedProfile(fetchImpl: typeof fetch = fetch): Promise<PersonalSiteData | null> {
+  const r = await loadPublishedProfile(fetchImpl);
+  return r === 'error' ? null : r;
+}
+
+/**
+ * The published profile; null when the server says nothing is published (404), 'error' when the server could not
+ * be reached or failed, so the site can keep showing the copy built into the page instead of going blank.
+ */
+export async function loadPublishedProfile(fetchImpl: typeof fetch = fetch): Promise<PersonalSiteData | null | 'error'> {
   try {
     const res = await fetchImpl(`${API_BASE}/public/owner-profile`, { credentials: 'omit', headers: { Accept: 'application/json' } });
-    if (!res.ok) return null;
+    if (res.status === 404) return null;
+    if (!res.ok) return 'error';
     const body = (await res.json()) as { data?: PersonalSiteData };
     return body?.data && body.data.personalSite ? body.data : null;
+  } catch {
+    return 'error';
+  }
+}
+
+/**
+ * The published profile as it was when the site was built (vite.personal.config.ts writes it into the page), so
+ * the site shows at once, without waiting for the server, and still shows if the server is down. Fresh data
+ * from the server replaces it a moment later.
+ */
+export function readBuiltSnapshot(doc: Document | undefined = typeof document === 'undefined' ? undefined : document): PersonalSiteData | null {
+  const el = doc?.getElementById('ps-snapshot');
+  if (!el?.textContent) return null;
+  try {
+    const data = JSON.parse(el.textContent) as PersonalSiteData;
+    return data && typeof data.displayName === 'string' && data.personalSite ? data : null;
   } catch {
     return null;
   }

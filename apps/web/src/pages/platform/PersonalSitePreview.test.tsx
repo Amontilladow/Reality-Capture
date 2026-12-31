@@ -41,7 +41,7 @@ describe('Personal website preview (Future updates, owner only)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'File Name' })).toBeInTheDocument();
     expect(screen.getByText(/read in this browser only/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save as draft' })).toBeNull();
-    await userEvent.click(screen.getAllByRole('button', { name: 'Portfolio' })[0]);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Projects' })[0]);
     expect(screen.getByText('Held project')).toBeInTheDocument();
     expect(screen.getByText('Hidden on the public site')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Mobile' }));

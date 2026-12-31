@@ -30,51 +30,52 @@ export function PersonalContactForm({ send, linkedinUrl }: { send?: SendPersonal
 
   if (status.kind === 'sent') {
     return (
-      <div role="status" className="rounded-lg border border-ok/40 bg-ok/10 p-6">
-        <p className="text-base font-semibold text-ink-100">Thank you, your message is on its way.</p>
-        <p className="pt-2 text-sm text-ink-300">I will reply to the email address you gave.</p>
+      <div role="status" className="ps-notice">
+        <p className="ps-h3">Thank you, your message is on its way.</p>
+        <p className="ps-small pt-2">I will reply to the email address you gave.</p>
       </div>
     );
   }
 
   const busy = status.kind === 'sending';
   return (
-    <div className="grid gap-10 lg:grid-cols-[1.6fr_1fr]">
-      <form onSubmit={submit} className="space-y-4" aria-label="Send a message" noValidate={false}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="pc-name" className="field-label">Your name</label>
-            <input id="pc-name" name="name" required minLength={2} maxLength={120} autoComplete="name" className="field-input" />
+    <div className="grid gap-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-16">
+      <form onSubmit={submit} className="space-y-8" aria-label="Send a message" noValidate={false}>
+        <div className="grid gap-8 sm:grid-cols-2">
+          <div className="ps-field">
+            <label htmlFor="pc-name">Your name</label>
+            <input id="pc-name" name="name" required minLength={2} maxLength={120} autoComplete="name" className="ps-input" />
           </div>
-          <div>
-            <label htmlFor="pc-email" className="field-label">Your email</label>
-            <input id="pc-email" name="email" type="email" required maxLength={254} autoComplete="email" className="field-input" />
+          <div className="ps-field">
+            <label htmlFor="pc-email">Your email</label>
+            <input id="pc-email" name="email" type="email" required maxLength={254} autoComplete="email" className="ps-input" />
           </div>
         </div>
-        <div>
-          <label htmlFor="pc-company" className="field-label">Company (optional)</label>
-          <input id="pc-company" name="company" maxLength={160} autoComplete="organization" className="field-input" />
+        <div className="ps-field">
+          <label htmlFor="pc-company">Company (optional)</label>
+          <input id="pc-company" name="company" maxLength={160} autoComplete="organization" className="ps-input" />
         </div>
-        <div>
-          <label htmlFor="pc-message" className="field-label">Message</label>
-          <textarea id="pc-message" name="message" required minLength={5} maxLength={4000} rows={6} className="field-input" />
+        <div className="ps-field">
+          <label htmlFor="pc-message">Message</label>
+          <textarea id="pc-message" name="message" required minLength={5} maxLength={4000} rows={6} className="ps-input" />
         </div>
         {/* Trap for bots: hidden from people and from screen readers. */}
         <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
           <label htmlFor="pc-website">Website</label>
           <input id="pc-website" name="website" tabIndex={-1} autoComplete="off" />
         </div>
-        {status.kind === 'error' && <p role="alert" className="text-sm text-danger">{status.text}</p>}
+        {status.kind === 'error' && <p role="alert" className="ps-error ps-small">{status.text}</p>}
         <div className="flex flex-wrap items-center gap-4">
-          <button type="submit" className="btn-primary" disabled={!send || busy}>{busy ? 'Sending…' : 'Send message'}</button>
-          {!send && <p className="text-xs text-ink-500">Owner preview: the form sends on the live site.</p>}
+          <button type="submit" className="ps-btn" disabled={!send || busy}>{busy ? 'Sending…' : 'Send message'}</button>
+          {!send && <p className="ps-small ps-muted">Owner preview: the form sends on the live site.</p>}
         </div>
       </form>
       {linkedinUrl && (
-        <aside className="space-y-4 border-t border-ink-100/10 pt-6 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
-          <h2 className="text-base font-semibold text-ink-100">Prefer LinkedIn?</h2>
-          <p className="text-sm text-ink-300">You can also message me there.</p>
-          <a href={linkedinUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">Message me on LinkedIn</a>
+        <aside className="space-y-4 border-t border-[color:var(--line)] pt-8 lg:border-l lg:border-t-0 lg:pl-12 lg:pt-0">
+          <p className="ps-bracket">linkedin</p>
+          <h2 className="ps-h3">Prefer LinkedIn?</h2>
+          <p className="ps-small">You can also message me there.</p>
+          <a href={linkedinUrl} target="_blank" rel="noopener noreferrer" className="ps-btn ps-btn-line">Message me on LinkedIn</a>
         </aside>
       )}
     </div>
