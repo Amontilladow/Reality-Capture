@@ -20,6 +20,7 @@ Newest first. Add one entry here in the same change that raises the ceiling or r
 
 | No. | Migration | Change | Release |
 | --- | --- | --- | --- |
+| 146 | system_scope_share_links_whatsapp | Policy only: system scope may read document_external_shares (public share links) and read and update notification_whatsapp_deliveries (delivery recovery); tenant policies unchanged, no row or column touched. | The change that raised the ceiling to 146; runs in the deploy that merges it. |
 | 145 | tenant_policy_empty_guard | Policy only: the other 22 tenant_isolation policies without the empty-setting guard of migration 052 get it, as 144 did for the CAD tables; tenant scope unchanged, no row, column or function touched. | The change that raised the ceiling to 145; runs in the deploy that merges it. |
 | 144 | cad_policy_empty_tenant_guard | Policy only: the tenant_isolation policies of the four CAD Agent tables (129) get the empty-setting guard of migration 052, so the CAD lease sweep and workstation token check no longer fail on a reused connection; tenant scope unchanged, no row, column or function touched. | The change that raised the ceiling to 144; runs in the deploy that merges it. |
 | 141 | owner_profile | Additive: two new tables, owner_profile (one row) and owner_profile_audit (append-only), with forced RLS: owner scope for writes, system scope SELECT-only for the public read, no DELETE for the app role; nothing existing touched. | 30 Dec 2026, owner's word ("start migration"). Public route stays off until OWNER_PROFILE_PUBLIC is set. |
