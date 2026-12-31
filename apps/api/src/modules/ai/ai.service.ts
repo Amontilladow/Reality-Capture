@@ -20,6 +20,8 @@ export interface AskAssistantResult {
   blocked?: boolean;
   draft?: { type: 'rfi' | 'issue' | 'snag'; fields: Record<string, unknown> };
   toolsUsed: string[];
+  // Shown under the answer: M4OS AI answered because the person's own provider could not.
+  notice?: string;
   remainingQuota: { dailyUsed: number; dailyLimit: number };
 }
 
@@ -53,6 +55,10 @@ export class AssistantQuotaExceededError extends Error {
 }
 
 const ALLOWANCE_USED_MESSAGE = "M4OS AI has used today's free allowance. It starts again at 00:00 UTC (4:00 am in the UAE). To continue now, connect your own AI provider in Settings.";
+
+const switchNotice = (kind: 'credit_exhausted' | 'key_rejected') => (kind === 'credit_exhausted'
+  ? 'Your own AI provider has no credit left, so M4OS AI answered this question. Top up your provider or disconnect it in Settings > AI provider.'
+  : 'Your own AI provider rejected its saved key, so M4OS AI answered this question. Enter a new key or disconnect it in Settings > AI provider.');
 
 // Prevents retrieved/stored free-text (an issue description, an RFI
 // question someone typed) from forging a closing </context> tag and
@@ -206,11 +212,23 @@ export class AiService {
     return { provider: this.platformProvider(), mode: 'realitycapture' };
   }
 
-  // Cloudflare Workers AI first when it is set up, then AI_PROVIDER. ASSISTANT_AI_PROVIDER=platform skips Cloudflare.
+  // null when it is not set up, or ASSISTANT_AI_PROVIDER=platform skips it.
+  private cloudflare(): AIProvider | null {
+    return this.config.get<string>('ai.assistant.provider') === 'platform' ? null : this.providerFactory.getCloudflareProvider();
+  }
+
+  // Cloudflare Workers AI first when it is set up, then AI_PROVIDER.
   private platformProvider(): AIProvider {
-    const cloudflare = this.config.get<string>('ai.assistant.provider') === 'platform' ? null : this.providerFactory.getCloudflareProvider();
+    const cloudflare = this.cloudflare();
     if (!cloudflare) return this.providerFactory.getProvider();
     return new CloudflareFirstProvider(cloudflare, this.usage, () => this.providerFactory.getProvider());
+  }
+
+  // Answers when a person's own provider has no credit or rejects its key. Only Cloudflare's free allowance:
+  // never AI_PROVIDER, which the platform may pay for (docs/AI_USAGE_AND_COST_POLICY.md). null when it is off.
+  private freeProvider(): AIProvider | null {
+    const cloudflare = this.cloudflare();
+    return cloudflare && new CloudflareFirstProvider(cloudflare, this.usage, () => { throw new Error('Cloudflare only'); });
   }
 
   private allowanceUsed(user: AuthenticatedUser, projectId: string): AssistantQuotaExceededError {
@@ -319,7 +337,14 @@ export class AiService {
     // blocked by RealityCapture's quota. Only a request actually running on
     // RealityCapture's own shared provider is gated by AiUsageService below.
     const { provider, mode } = await this.resolveProvider(user);
+    return this.answer(user, ctx, dto, intent, provider, mode, stream);
+  }
 
+  private async answer(
+    user: AuthenticatedUser, ctx: AssistantContext, dto: AskAssistantDto, intent: Intent,
+    provider: AIProvider, mode: 'realitycapture' | 'byo', stream?: AskStreamOptions,
+  ): Promise<AskAssistantResult> {
+    const { projectId } = ctx;
     let reservation: { dailyUsed: number; dailyLimit: number };
     if (mode === 'realitycapture') {
       const check = await this.usage.checkAndReserve(user.id, user.companyRole);
@@ -342,8 +367,10 @@ export class AiService {
     }
 
     const startedAt = Date.now();
+    let started = false;
+    const tracked = stream && { ...stream, onDelta: (text: string) => { started = true; stream.onDelta(text); } };
     try {
-      const { inputTokens, outputTokens, ...result } = await this.generate(provider, intent, ctx, dto, stream);
+      const { inputTokens, outputTokens, ...result } = await this.generate(provider, intent, ctx, dto, tracked);
       this.usage.log({
         companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
         status: 'allowed', category: result.toolsUsed[0],
@@ -372,6 +399,21 @@ export class AiService {
       // connection, so Settings > AI provider stops saying "Connected".
       if (mode === 'byo' && (info.kind === 'credit_exhausted' || info.kind === 'key_rejected')) {
         await this.aiConnections.recordFailure(user.companyId, user.id, info.message).catch(() => undefined);
+        const free = this.freeProvider();
+        // Nothing on the screen yet, and the person is still waiting.
+        if (free && !started && !stream?.signal?.aborted) {
+          try {
+            const result = await this.answer(user, ctx, dto, intent, free, 'realitycapture', stream);
+            return { ...result, notice: switchNotice(info.kind) };
+          } catch (freeErr) {
+            if (freeErr instanceof AssistantQuotaExceededError) {
+              throw freeErr.reason === 'rate_limit' ? freeErr : new AssistantQuotaExceededError(
+                `${info.kind === 'credit_exhausted' ? 'Your own AI provider has no credit left' : 'Your own AI provider rejected its saved key'}, and today's M4OS AI limit is used up too. Fix your provider in Settings > AI provider, or try again tomorrow.`,
+                'daily_limit',
+              );
+            }
+          }
+        }
       }
       throw new ServiceUnavailableException({ code: info.code, message: info.message });
     }

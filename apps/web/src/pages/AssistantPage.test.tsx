@@ -67,6 +67,15 @@ describe('AssistantPage', () => {
     expect(vi.mocked(askAssistantStream).mock.calls[1][3]).toBeUndefined();
   });
 
+  it('says under the answer when M4OS AI stood in for the own provider', async () => {
+    vi.mocked(askAssistantStream).mockResolvedValue({ answer: 'Two RFIs are open.', notice: 'Your own AI provider has no credit left.', toolsUsed: [], remainingQuota: { dailyUsed: 1, dailyLimit: 50 } });
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByPlaceholderText('Ask a question about this project…'), 'Open RFIs?{Enter}');
+    expect(await screen.findByText('Two RFIs are open.')).toBeInTheDocument();
+    expect(screen.getByText('Your own AI provider has no credit left.')).toBeInTheDocument();
+  });
+
   it('opens a drafted RFI or snag for review', async () => {
     vi.mocked(askAssistantStream)
       .mockResolvedValueOnce({ answer: 'Here is a draft.', draft: { type: 'rfi', fields: { subject: 'Waterproofing detail' } }, toolsUsed: [], remainingQuota: { dailyUsed: 1, dailyLimit: 50 } } as never)

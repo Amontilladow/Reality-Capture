@@ -80,7 +80,7 @@ export function describeAiProviderError(err: unknown, mode: AiMode, provider?: s
         kind,
         code: 'AI_CREDIT_EXHAUSTED',
         message: mode === 'byo'
-          ? `Your AI provider account has run out of credit, so AI answers are paused. Top it up in ${place}, or disconnect it in Settings > AI provider to use M4OS AI instead.`
+          ? `Your AI provider account has run out of credit. Top it up in ${place}, or disconnect it in Settings > AI provider to use M4OS AI instead.`
           : 'M4OS AI has run out of API credit, so AI answers are paused. A company administrator can top it up; everything else in M4OS keeps working.',
       };
     case 'key_rejected':

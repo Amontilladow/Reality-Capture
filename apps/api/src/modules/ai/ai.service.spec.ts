@@ -601,6 +601,75 @@ describe('AiService: provider out of credit', () => {
     expect(aiConnections.recordFailure).toHaveBeenCalledWith(user.companyId, user.id, body.message);
   });
 
+  const setUp = (error: Error = creditError, opts: { neurons?: unknown; assistantProvider?: string } = {}) => {
+    const cloudflare = {
+      streamResponse: jest.fn().mockImplementation(async function* () { yield { type: 'text', text: 'From Cloudflare.' }; yield { type: 'usage', neurons: 60 }; }),
+      generateResponse: jest.fn().mockResolvedValue({ text: 'From Cloudflare.', neurons: 60 }),
+      selectTools: jest.fn().mockResolvedValue({ toolCalls: [{ name: 'getOpenRfis' }], neurons: 5 }),
+      getModelInfo: () => ({ provider: 'cloudflare', model: 'gemma' }),
+    };
+    const made = makeService({ cloudflare, ...opts });
+    const own = {
+      generateResponse: jest.fn().mockRejectedValue(error),
+      streamResponse: jest.fn().mockImplementation(async function* () { throw error; }),
+      selectTools: jest.fn().mockResolvedValue({ toolCalls: [], failed: true }),
+      getModelInfo: () => ({ provider: 'anthropic', model: 'claude-sonnet-4-6' }),
+    };
+    made.aiConnections.getProviderForUser.mockResolvedValue(own);
+    return { ...made, cloudflare, own };
+  };
+  const ask = { question: 'Summarize open RFIs.' };
+
+  it.each([
+    ['no credit', creditError, /no credit left/],
+    ['a rejected key', new Error('401 invalid x-api-key'), /rejected its saved key/],
+  ])('own provider with %s: Cloudflare answers inside the daily limit, and the person is told', async (_name, error, notice) => {
+    const { svc, usage, aiConnections, provider } = setUp(error);
+    const result = await svc.ask(user, 'project-1', ask);
+    expect(result).toMatchObject({ answer: 'From Cloudflare.', toolsUsed: ['getOpenRfis'], notice: expect.stringMatching(notice) });
+    expect(usage.checkAndReserve).toHaveBeenCalledTimes(1);
+    expect(aiConnections.recordFailure).toHaveBeenCalledTimes(1);
+    expect(usage.log).toHaveBeenCalledWith(expect.objectContaining({ status: 'error', aiMode: 'byo' }));
+    expect(usage.log).toHaveBeenCalledWith(expect.objectContaining({ status: 'allowed', provider: 'cloudflare', aiMode: 'realitycapture' }));
+    expect(provider.generateResponse).not.toHaveBeenCalled();
+  });
+
+  it('streams the Cloudflare answer, but never after part of an answer is on the screen or the person left', async () => {
+    const ok = setUp();
+    const onDelta = jest.fn();
+    await expect(ok.svc.ask(user, 'project-1', ask, { onDelta })).resolves.toMatchObject({ answer: 'From Cloudflare.' });
+    expect(onDelta.mock.calls.flat().join('')).toBe('From Cloudflare.');
+
+    const partial = setUp();
+    partial.own.streamResponse.mockImplementation(async function* () { yield { type: 'text', text: 'There are ' }; throw creditError; });
+    await expect(partial.svc.ask(user, 'project-1', ask, { onDelta: jest.fn() })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(partial.cloudflare.streamResponse).not.toHaveBeenCalled();
+
+    const left = setUp();
+    await expect(left.svc.ask(user, 'project-1', ask, { onDelta: jest.fn(), signal: AbortSignal.abort() })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(left.cloudflare.streamResponse).not.toHaveBeenCalled();
+  });
+
+  it('does not switch for a passing fault, or when Cloudflare is off for the assistant', async () => {
+    for (const { svc, cloudflare, usage } of [setUp(new Error('503 overloaded')), setUp(creditError, { assistantProvider: 'platform' })]) {
+      await expect(svc.ask(user, 'project-1', ask)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(cloudflare.generateResponse).not.toHaveBeenCalled();
+      expect(usage.checkAndReserve).not.toHaveBeenCalled();
+    }
+  });
+
+  it('never moves to the paid platform provider, and says when the free allowance is used up too', async () => {
+    const used = setUp(creditError, { neurons: { refused: 'neuron_limit' } });
+    await expect(used.svc.ask(user, 'project-1', ask)).rejects.toThrow(/no credit left, and today's M4OS AI limit is used up too/);
+    expect(used.usage.release).toHaveBeenCalledWith(user.id);
+    expect(used.provider.generateResponse).not.toHaveBeenCalled();
+
+    const down = setUp();
+    down.cloudflare.generateResponse.mockRejectedValue(new Error('timeout'));
+    await expect(down.svc.ask(user, 'project-1', ask)).rejects.toThrow(/run out of credit/);
+    expect(down.provider.generateResponse).not.toHaveBeenCalled();
+  });
+
   it('platform key failing: the reserved request is given back', async () => {
     const { svc, provider, usage } = makeService();
     provider.generateResponse.mockRejectedValue(creditError);
