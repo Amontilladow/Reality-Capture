@@ -94,6 +94,31 @@ describe('ImageProcessingProcessor', () => {
     expect(meta.height).toBe(960);
   });
 
+  it('turns a sideways phone photo upright and stores its upright size', async () => {
+    const db = makeDb();
+    const storage = makeStorage();
+    storage.download.mockResolvedValue(await sharp(await makeTestImage(1600, 800)).withMetadata({ orientation: 6 }).jpeg().toBuffer());
+
+    await new ImageProcessingProcessor(db, storage, webhooksStub()).handleProcessCapture(makeJob());
+
+    const preview = storage.__uploads.find((u: { key: string }) => u.key.includes('preview'));
+    if (!preview) throw new Error('Expected a preview rendition to be uploaded.');
+    const meta = await sharp(preview.body).metadata();
+    expect(meta.height).toBe((meta.width ?? 0) * 2);
+    expect(db.query.mock.calls.at(-1).slice(1, 3)).toEqual([800, 1600]);
+  });
+
+  it('marks a damaged photo as failed', async () => {
+    const db = makeDb();
+    const storage = makeStorage();
+    storage.download.mockResolvedValue((await makeTestImage(1600, 800)).subarray(0, 400));
+
+    await expect(new ImageProcessingProcessor(db, storage, webhooksStub()).handleProcessCapture(makeJob())).rejects.toThrow();
+
+    expect(storage.upload).not.toHaveBeenCalled();
+    expect((db.query.mock.calls.at(-1)[0] as TemplateStringsArray).join('')).toContain("status = 'failed'");
+  });
+
   it('does not fail processing when a photo_360 capture is not actually 2:1 (warns, continues)', async () => {
     const db = makeDb();
     const storage = makeStorage();

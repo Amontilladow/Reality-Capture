@@ -229,6 +229,11 @@ jobs:
       - name: Apply migrations
         run: pnpm --filter api db:migrate
 
+      # Suites empty every table before each test. This database is thrown away, so it need not wait for the disk:
+      # on a slow runner that wait alone passed Jest's 5 seconds.
+      - name: Do not wait for the disk
+        run: psql "$ADMIN_URL" -c "ALTER SYSTEM SET fsync = off" -c "SELECT pg_reload_conf()"
+
       # --runInBand: several suites reset shared fixtures (the authz matrix
       # TRUNCATEs companies before every test), so they must not overlap.
       # freshness-lookup.bench.pg.spec.ts stays opt-in (AUTHZ_BENCH).
