@@ -16,8 +16,8 @@ for (const email of ['admin@a.test', 'client@a.test']) {
       test(url, async ({ page }) => {
         await openAs(page, email, url);
         await page.waitForLoadState('networkidle');
-        const text = (await page.locator('#root').innerText()).trim();
-        expect(text.length, 'the page is empty').toBeGreaterThan(20);
+        // The network can go quiet while a slow machine still starts the page's code, so wait for the content itself.
+        await expect.poll(async () => (await page.locator('#root').innerText()).trim().length, { message: 'the page is empty', timeout: 15_000 }).toBeGreaterThan(20);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(1);
       });
