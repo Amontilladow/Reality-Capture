@@ -134,6 +134,15 @@ describe('PropertyPanel', () => {
     await waitFor(() => expect(bim.createPinForElement).toHaveBeenCalledWith('p1', 'el-1', 'Untitled pin'));
   });
 
+  it('says why a pin could not be created', async () => {
+    const user = userEvent.setup();
+    bim.createPinForElement.mockRejectedValue(new Error('Synthetic refusal'));
+    wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: '+ Create new pin' }));
+    await user.click(screen.getByRole('button', { name: 'Create pin' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Synthetic refusal');
+  });
+
   it('links to a pin chosen in the search', async () => {
     const user = userEvent.setup();
     vi.mocked(projectsApi.updateLocation).mockResolvedValue({} as never);

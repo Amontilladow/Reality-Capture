@@ -96,7 +96,7 @@ export class SiteDrawingsController {
     if (canEditDrawingDetailsByRole(u.companyRole)) return;
     if (await this.orgPerm.canPerformAction(u, projectId, 'drawings', 'edit')) return;
     if (await this.projectAuth.hasProjectPermission(u, projectId, 'manage_project_records')) return;
-    throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: "Your organizational category does not have 'edit' access to this module." });
+    throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'You do not have permission to edit these records. Ask a project administrator if you need it.' });
   }
 
   @Post('sync')

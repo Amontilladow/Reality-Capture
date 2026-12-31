@@ -322,6 +322,65 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  browser-tests:
+    name: Browser tests (Playwright)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.15.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install redis-server and Chromium
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q redis-server
+          pnpm --filter web exec playwright install --with-deps chromium
+
+      - name: Build the API, the IFC worker and the web app
+        run: pnpm --filter api build && pnpm --filter ifc-service build && pnpm --filter web build:e2e
+
+      - name: Test
+        env:
+          STACK_PG_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+          STACK_KEEP_LOGS: '1'
+          TMPDIR: ${{ runner.temp }}
+        run: pnpm --filter web test:e2e
+
+      - name: Keep the report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-report
+          path: |
+            apps/web/playwright-report
+            ${{ runner.temp }}/m4os-stack-*/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
   ai-service-tests:
     name: AI service tests (pytest)
     runs-on: ubuntu-latest
@@ -406,7 +465,7 @@ jobs:
   quality-gate:
     name: Quality Gate
     if: always()
-    needs: [static-checks, unit-tests, web-tests, db-integration, stack-tests, ai-service-tests, python-dependency-audit]
+    needs: [static-checks, unit-tests, web-tests, db-integration, stack-tests, browser-tests, ai-service-tests, python-dependency-audit]
     runs-on: ubuntu-latest
     steps:
       - name: Every required job succeeded

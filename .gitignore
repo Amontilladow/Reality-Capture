@@ -38,3 +38,5 @@ dump.rdb
 coverage/
 .coverage
 test-results/
+dist-e2e/
+playwright-report/

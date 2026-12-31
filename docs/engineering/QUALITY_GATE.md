@@ -17,6 +17,7 @@ A change is complete when its checks have passed, not when its code is written. 
 | Web tests | React components and page logic; web coverage floor | 1 |
 | Database integration tests | Real SQL and row-level security as `app_user` on PostgreSQL 16. Fails if a database suite was skipped | 2 |
 | Full system tests | The built API and IFC worker with real PostgreSQL and Redis, used over HTTP with real sign-ins | 2 |
+| Browser tests | The built web app in Chromium against the same real system: every page, and the main workflows as a person does them | 3 |
 | AI service tests | Python type check, FastAPI routes, OCR; coverage floor | 1 and 2 |
 | Python dependency audit | Reports only, does not block | Security |
 
@@ -34,8 +35,8 @@ Other workflows (Android, Windows agents, GIS preparation, converter builds, Lig
 |---|---|---|
 | 1 | Audit | Done |
 | 2 | Gate, coverage floors, full system tests, documentation | Done |
-| 3 | Critical workflows: access control, Documents Hub, IFC lifecycle, NEXUS, tasks and issues | Done at API level. The screens follow in phase 4 |
-| 4 | Browser tests with Playwright | Planned |
+| 3 | Critical workflows: access control, Documents Hub, IFC lifecycle, NEXUS, tasks and issues | Done |
+| 4 | Browser tests with Playwright | Done |
 | 5 | Blocking security checks, pinned actions in every workflow | Planned |
 | 6 | Quality Gate required on `main`; deployment waits for it | Planned, needs the owner's approval |
 
@@ -47,7 +48,7 @@ Other workflows (Android, Windows agents, GIS preparation, converter builds, Lig
 |---|---|
 | Build, TypeScript, lint | Must pass |
 | Unit, integration and full system tests | Must pass |
-| Browser tests | Must pass for affected workflows, from phase 4 |
+| Browser tests | Must pass |
 | Coverage | Not below the package's floor |
 | Security | No new unresolved critical or high finding |
 | Regression test | Required with every defect fix |
@@ -72,6 +73,7 @@ Use the lowest level that can really catch the fault.
 | A rule or calculation | Unit | `*.spec.ts` or `*.test.tsx` beside the code |
 | SQL, migrations, tenant isolation | Database | `*.db.spec.ts` or `*.pg.spec.ts` beside the code |
 | Permissions on a route, sign-in, queues, storage, API and worker together | Full system | `apps/api/test/stack/*.stack.ts` |
+| A workflow across several screens, uploads from the browser, the 3D viewer | Browser | `apps/web/e2e/*.e2e.ts` |
 | Python service | pytest | `apps/ai-service/tests/` |
 
 A permission rule always needs a test with real guards and a real database. A mocked permission check proves nothing about access.

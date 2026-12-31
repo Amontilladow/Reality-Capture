@@ -7,7 +7,10 @@ export function startFakeS3(port) {
     const url = new URL(req.url, 'http://x');
     const parts = decodeURIComponent(url.pathname).split('/').filter(Boolean);
     const bucket = parts.shift(); const key = parts.join('/');
-    const send = (code, headers = {}, body = '') => { res.writeHead(code, headers); res.end(body); };
+    // Browsers upload and read directly, so the real bucket has a CORS rule too.
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, PUT, HEAD', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'ETag' };
+    const send = (code, headers = {}, body = '') => { res.writeHead(code, { ...cors, ...headers }); res.end(body); };
+    if (req.method === 'OPTIONS') return send(204);
     const notFound = () => send(404, { 'content-type': 'application/xml' }, '<Error><Code>NoSuchKey</Code></Error>');
     if (!key) return send(200);
     if (req.method === 'PUT') {

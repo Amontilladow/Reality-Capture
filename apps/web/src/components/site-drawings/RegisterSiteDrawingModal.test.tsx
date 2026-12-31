@@ -64,7 +64,7 @@ describe('RegisterSiteDrawingModal', () => {
     await userEvent.upload(fileInput(), pdfFile);
 
     expect(await screen.findByText(/upload failed/i)).toBeInTheDocument();
-    expect(screen.getByText(/this file was never actually uploaded/i)).toBeInTheDocument();
+    expect(screen.getByText(/this file was never actually uploaded/i)).toHaveTextContent('Reason: network error');
     expect(screen.getByRole('button', { name: 'Register drawing' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     // The old, misleading message must never appear for an upload failure.
