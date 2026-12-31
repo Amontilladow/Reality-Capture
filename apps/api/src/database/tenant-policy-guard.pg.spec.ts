@@ -10,7 +10,6 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { DatabaseService } from './database.service';
-import { HELD_MIGRATION_NUMBERS } from './migration-selection';
 
 const RT = process.env.REQ_PG_URL; const ADM = process.env.REQ_PG_ADMIN_URL;
 const ok = !!RT && !!ADM && /scratch|test/.test(new URL(RT).pathname);
@@ -23,14 +22,6 @@ const TABLES_145 = [
   'site_drawing_import_batches', 'today_deferrals', 'today_reminders_sent', 'user_ai_connections',
   'webhook_deliveries', 'webhook_endpoints', 'workforce_agent_enrollment_codes', 'zone_progress', 'zone_progress_history',
 ];
-
-// Tables of HELD migrations, which other suites create in the shared test database. Their files still have the
-// unguarded form; the exemption ends when the number leaves HELD_MIGRATION_NUMBERS, so a release must add the guard.
-const HELD_UNGUARDED: Record<number, string[]> = {
-  128: ['site_drawing_package_categories', 'site_drawing_packages'],
-  139: ['mail_intake_connections', 'mail_intake_addresses', 'mail_intake_items'],
-};
-const exempt = new Set(Object.entries(HELD_UNGUARDED).filter(([n]) => HELD_MIGRATION_NUMBERS.has(Number(n))).flatMap(([, t]) => t));
 
 d('tenant policies with an empty company setting (real PostgreSQL)', () => {
   let rt: postgres.Sql; let adm: postgres.Sql; let db: DatabaseService;
@@ -81,7 +72,7 @@ d('tenant policies with an empty company setting (real PostgreSQL)', () => {
       WHERE schemaname = 'public' AND e.expr LIKE '%app.current_company_id%'`;
     expect(rows.length).toBeGreaterThan(TABLES_145.length);
     const guarded = /^\(*\s*CASE\s+WHEN \(current_setting\('app\.current_company_id'::text, true\) = ''::text\) THEN false\s+ELSE /;
-    expect(rows.filter((r) => !exempt.has(r.tablename) && !guarded.test(r.expr)).map((r) => `${r.tablename}.${r.policyname}`).sort()).toEqual([]);
+    expect(rows.filter((r) => !guarded.test(r.expr)).map((r) => `${r.tablename}.${r.policyname}`).sort()).toEqual([]);
   });
 
   it('the 22 policies are word for word the standard tenant rule, so the isolation checks below hold for each', async () => {

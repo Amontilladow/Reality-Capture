@@ -13,8 +13,8 @@ Newest first. Add one entry here in the same change that raises the ceiling or r
 | No. | Migration | Why it is held |
 | --- | --- | --- |
 | 127 | mobile push devices | Waits for its own reviewed release (see `docs/mobile-native-push.md`). |
-| 128 | site drawing packages | Waits for its own reviewed release. |
-| 139 | OpenInbox mail intake | Kept in `pending-migrations/` and held by number, so moving the file alone can never release it. Its own release removes it from the list. |
+| 128 | site drawing packages | Waits for its own reviewed release. Tenant policies given the empty-setting guard (see 145) on 31 Dec 2026, at the owner's request. |
+| 139 | OpenInbox mail intake | Kept in `pending-migrations/` and held by number, so moving the file alone can never release it. Its own release removes it from the list. Tenant policies given the empty-setting guard (see 145) on 31 Dec 2026, at the owner's request. |
 
 ## Released
 

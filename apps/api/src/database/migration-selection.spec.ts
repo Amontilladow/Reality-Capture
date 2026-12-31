@@ -53,6 +53,17 @@ describe('migration 108 (Engineering Library + Private Vault) release control', 
   });
 });
 
+describe('held migrations: tenant policies', () => {
+  const dir = join(__dirname, 'pending-migrations');
+  it.each(readdirSync(dir).filter((f) => f.endsWith('.sql')))('%s guards the company setting against an empty value before casting it', (file) => {
+    const s = readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '').replace(/''/g, "'").replace(/'\s*\n\s*'/g, '');
+    const casts = s.match(/current_setting\('app\.current_company_id', true\)::UUID/gi) ?? [];
+    const guarded = s.match(/CASE WHEN current_setting\('app\.current_company_id', true\) = '+ THEN false\s+ELSE company_id = current_setting\('app\.current_company_id', true\)::UUID END/gi) ?? [];
+    expect(casts.length).toBeGreaterThan(0);
+    expect(guarded).toHaveLength(casts.length);
+  });
+});
+
 describe('migration 129 (CAD Agent) release control', () => {
   const dir = join(__dirname, 'migrations');
   it('is released alone: 129 runs, 127 and 128 stay held even though they sit below the ceiling', () => {
