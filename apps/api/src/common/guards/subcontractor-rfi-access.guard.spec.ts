@@ -3,8 +3,8 @@ import { Reflector } from '@nestjs/core';
 import { SubcontractorRfiAccessGuard } from './subcontractor-rfi-access.guard';
 import type { SubcontractorRfiAccessService } from '../authorization/subcontractor-rfi-access.service';
 
-function makeContext(opts: { user?: unknown; method: string; path: string; params?: Record<string, string> }) {
-  const request = { user: opts.user, method: opts.method, path: opts.path, params: opts.params ?? {} };
+function makeContext(opts: { user?: unknown; method: string; path: string; params?: Record<string, string>; query?: Record<string, string> }) {
+  const request = { user: opts.user, method: opts.method, path: opts.path, params: opts.params ?? {}, query: opts.query ?? {} };
   return {
     switchToHttp: () => ({ getRequest: () => request }),
     getHandler: () => ({}),
@@ -141,6 +141,15 @@ describe('SubcontractorRfiAccessGuard', () => {
     for (const [method, path] of requests) {
       await expect(guard.canActivate(makeContext({ user: subcontractor, method, path, params }))).rejects.toBeInstanceOf(NotFoundException);
     }
+  });
+
+  it('blocks a subcontractor from syncing captures, where the project is in the query string', async () => {
+    const { guard } = makeGuard(false, true);
+    const context = makeContext({
+      user: subcontractor, method: 'POST', path: '/api/v1/captures/sync',
+      query: { projectId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
+    });
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('does not treat the list, summary or create routes as a record', async () => {

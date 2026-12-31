@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { SubcontractorRfiAccessService } from '../authorization/subcontractor-rfi-access.service';
 import { isPublicRoute } from '../decorators/public.decorator';
 import { apiPath } from '../../config/api-prefix';
+import { UUID_PATTERN } from '../authorization/project-access.service';
 
 // A 'subcontractor' project member (PROJECT_ROLES) is a real outside
 // party (not a same-company employee like every SiteRoleRestrictionGuard
@@ -88,6 +89,10 @@ const PROJECT_ID_FROM_PATH_PATTERN = apiPath(String.raw`\/projects\/([^/]+)`);
 // /projects, GET /subscription, ...) already has this same "no :projectId
 // to key off" blind spot and is left exactly as-is; changing those is a
 // separate decision, not something to fold in silently here.
+// The mobile offline queue names its project in the query string. A subcontractor
+// may not add captures, by this address or the project one.
+const CAPTURE_SYNC_PATH_PATTERN = apiPath(String.raw`\/captures\/sync$`);
+
 const COMPANY_WIDE_RESTRICTED_PATH_PATTERN = apiPath(String.raw`\/reports\/company-summary(\/|$)`);
 
 // Every one of these is gated @RequireProjectPermission('manage_rfis', ...)
@@ -185,7 +190,9 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
 
     // Express routes ignore letter case and a trailing slash, so compare the address the same way.
     const path = (request.path ?? request.url).toLowerCase().replace(/\/+$/, '');
-    const projectId = PROJECT_ID_FROM_PATH_PATTERN.exec(path)?.[1];
+    const queryProjectId = CAPTURE_SYNC_PATH_PATTERN.test(path) ? String(request.query?.projectId ?? '') : '';
+    const projectId = PROJECT_ID_FROM_PATH_PATTERN.exec(path)?.[1]
+      ?? (UUID_PATTERN.test(queryProjectId) ? queryProjectId : undefined);
 
     if (!projectId) {
       if (COMPANY_WIDE_RESTRICTED_PATH_PATTERN.test(path)) {
