@@ -304,9 +304,11 @@ export class DrawingChangeNotificationService implements OnApplicationBootstrap 
       UPDATE notification_whatsapp_deliveries SET status = 'unknown', last_error = 'Outcome not recorded after the send was claimed; not retried to avoid a duplicate message.'
       WHERE status = 'sending' AND last_attempted_at < now() - interval '10 minutes'
     `);
-    // A pending delivery whose queue job was lost (Redis restart) is queued again.
+    // A pending delivery whose queue job was lost (Redis restart) is queued again, for one day only: a message
+    // older than that is out of date and must not reach a person's phone.
     const stuck = await this.db.withSystemBypass(sql => sql<{ id: string; companyId: string }[]>`
-      SELECT id, company_id FROM notification_whatsapp_deliveries WHERE status = 'pending' AND dispatch_key IS NOT NULL AND created_at < now() - interval '2 minutes' LIMIT 200
+      SELECT id, company_id FROM notification_whatsapp_deliveries WHERE status = 'pending' AND dispatch_key IS NOT NULL AND created_at < now() - interval '2 minutes'
+        AND created_at > now() - interval '24 hours' LIMIT 200
     `);
     for (const d of stuck) {
       try { await this.whatsappQueue.add(NOTIFICATION_WHATSAPP_JOB_NAME, { companyId: d.companyId, deliveryId: d.id }, { jobId: `wa-${d.id}` }); } catch { /* next sweep */ }
