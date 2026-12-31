@@ -1,36 +1,32 @@
-// Stage marks on model elements: labels, colours and which colour an element shows. Pure functions.
-import { NEXUS_CONCRETE_STAGES, NEXUS_STEEL_STAGES, type NexusStage, type NexusStageMark } from '@engineeringos/types';
+// Stage marks on model elements: colours and which colour an element shows. Pure functions.
+import type { NexusStageGroup, NexusStageMark } from '@engineeringos/types';
 
-export const STAGE_LABELS: Record<NexusStage, string> = {
-  formwork: 'Formwork', rebar: 'Rebar', concrete: 'Concrete', stripped: 'Stripped',
-  delivered: 'Delivered', erected: 'Erected', bolted: 'Bolted',
-};
-export const STAGE_COLORS: Record<NexusStage, string> = {
-  formwork: '#a16207', rebar: '#ea580c', concrete: '#1f9d63', stripped: '#0f766e',
-  delivered: '#c084fc', erected: '#db2777', bolted: '#15803d',
-};
-export const STAGE_ROWS = [['Concrete work', NEXUS_CONCRETE_STAGES], ['Steelwork', NEXUS_STEEL_STAGES]] as const;
+/** A stage's colour is its place in its list, so every trade reads the same way from first to last. */
+export const STAGE_COLORS = ['#a16207', '#ea580c', '#1f9d63', '#0f766e', '#c084fc', '#db2777', '#0ea5e9', '#84cc16'];
 
-const rank = (s: NexusStage) => {
-  const i = (NEXUS_CONCRETE_STAGES as readonly string[]).indexOf(s);
-  return i >= 0 ? i : (NEXUS_STEEL_STAGES as readonly string[]).indexOf(s);
-};
+export const stagePosition = (groups: NexusStageGroup[], mark: { stage: string; groupKey: string }) =>
+  groups.find((g) => g.key === mark.groupKey)?.stages.findIndex((s) => s.key === mark.stage) ?? -1;
 
-/** The furthest stage each element had reached by `date` (all of them when no date is given). */
-export function stageGroups(marks: NexusStageMark[], date?: string) {
-  const reached = new Map<string, NexusStage>();
+/** The furthest stage each element had reached by `date` (all of them when no date is given), by stage name. */
+export function stageColoring(marks: NexusStageMark[], groups: NexusStageGroup[], date?: string) {
+  const reached = new Map<string, { at: number; label: string }>();
   for (const m of marks) {
     if (date && m.doneOn > date) continue;
-    const current = reached.get(m.ifcGuid);
-    if (!current || rank(m.stage) > rank(current)) reached.set(m.ifcGuid, m.stage);
+    const at = stagePosition(groups, m);
+    if (at >= 0 && at >= (reached.get(m.ifcGuid)?.at ?? 0)) {
+      reached.set(m.ifcGuid, { at, label: groups.find((g) => g.key === m.groupKey)!.stages[at].label });
+    }
   }
-  return (Object.keys(STAGE_COLORS) as NexusStage[]).map((stage) => ({
-    stage, color: STAGE_COLORS[stage], guids: [...reached].filter(([, s]) => s === stage).map(([g]) => g),
-  }));
+  const out = new Map<string, { label: string; color: string; guids: string[] }>();
+  for (const [guid, { at, label }] of reached) {
+    const key = `${at}|${label}`;
+    (out.get(key) ?? out.set(key, { label, color: STAGE_COLORS[at % STAGE_COLORS.length], guids: [] }).get(key)!).guids.push(guid);
+  }
+  return [...out.values()];
 }
 
-/** Pressing a stage undoes it when every selected element already has it to the same extent. */
-export const allMarked = (marks: NexusStageMark[], selected: string[], stage: NexusStage, partPct: number) => {
+/** Pressing a stage undoes it when every one of these elements already has it to the same extent. */
+export const allMarked = (marks: NexusStageMark[], guids: string[], stage: string, partPct: number) => {
   const have = new Set(marks.filter((m) => m.stage === stage && m.partPct === partPct).map((m) => m.ifcGuid));
-  return selected.length > 0 && selected.every((g) => have.has(g));
+  return guids.length > 0 && guids.every((g) => have.has(g));
 };

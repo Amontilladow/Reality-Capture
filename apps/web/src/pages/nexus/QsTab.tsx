@@ -1,9 +1,8 @@
 // BOQ register, measurement rules, element review and QS adjustments.
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NEXUS_STAGES, type NexusCostLine, type NexusStage } from '@engineeringos/types';
+import type { NexusCostLine } from '@engineeringos/types';
 import StageShares from './StageShares';
-import { STAGE_LABELS } from './stages';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
@@ -20,12 +19,14 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
   const deduction = useInput(String(line.rule?.deduction ?? 0));
   const addition = useInput(String(line.rule?.addition ?? 0));
   const stage = useInput(line.rule?.stage ?? '');
+  const lists = useQuery({ queryKey: nexusKeys.of(projectId, 'stage-shares'), queryFn: () => nexus.stageGroups(projectId), retry: false });
+  const stageNames = new Map((lists.data ?? []).flatMap((g) => g.stages.map((s) => [s.key, s.label] as const)));
   const [adjusting, setAdjusting] = useState('');
   const value = useInput();
   const reason = useInput();
   const rule = useNexusAction(projectId, () => nexus.setRule(projectId, {
     itemNo: line.itemNo, quantityName: property.trim(), factor: Number(factor.value), deduction: Number(deduction.value), addition: Number(addition.value),
-    stage: (stage.value || undefined) as NexusStage | undefined,
+    stage: stage.value || undefined,
   }), (r) => (r.remapped ? `Measurement rule saved; ${r.remapped} mapping(s) now use ${property}.` : 'Measurement rule saved.'));
   const adjust = useNexusAction(projectId, () => nexus.addAdjustment(projectId, { itemNo: line.itemNo, linkId: adjusting, adjustedQty: Number(value.value), reason: reason.value.trim() }),
     () => { setAdjusting(''); return 'Adjustment submitted for approval.'; });
@@ -39,7 +40,7 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
         <label className="text-xs">Item is paid for
           <select className="field-input w-48" {...stage.bind}>
             <option value="">All stages, by share</option>
-            {NEXUS_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]} only</option>)}
+            {[...stageNames].map(([key, label]) => <option key={key} value={key}>{label} only</option>)}
           </select>
         </label>
         <button type="submit" className="btn btn-secondary" disabled={rule.isPending}>Save rule</button>
@@ -113,7 +114,7 @@ export default function QsTab({ projectId }: { projectId: string }) {
                 <td><button type="button" className="font-semibold underline" onClick={() => setOpen(l.itemNo)}>{l.itemNo}</button></td>
                 <td>{l.description}</td><td>{l.trade ?? l.section ?? '—'}</td><td>{l.unit}</td><td>{fmtNum(l.contractQty, 3)}</td><td>{money(l.rate)}</td><td>{money(l.contractValue)}</td>
                 <td>{fmtNum(l.modelQty, 3)}</td><td>{l.elementCount || <span className="text-ink-500">Unmapped</span>}</td>
-                <td className="text-warn">{[l.exceptions && `${l.exceptions} to check`, l.pendingAdjustments && `${l.pendingAdjustments} under review`, l.unitWarning].filter(Boolean).join('. ')}</td>
+                <td className="text-warn">{[l.exceptions && `${l.exceptions} to check`, l.pendingAdjustments && `${l.pendingAdjustments} under review`, l.unitWarning, l.modelsWarning].filter(Boolean).join('. ')}</td>
               </tr>
             ))}
           </Table>
