@@ -5,6 +5,9 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 import { BimViewer, type BimMarker, type BimViewerHandle, type PickedPoint } from '../../components/bim-viewer/BimViewer';
 import { ThreeJsViewer } from '../../components/viewer/ThreeJsViewer';
+import { ImageLoupe } from '../../components/viewer/ImageLoupe';
+import { IssueFormModal } from '../../components/issues/IssueFormModal';
+import { uploadIssueScreenshot } from '../../lib/api/issues.api';
 import { residuals, unresolved } from '../../lib/registrationAids';
 import { RegistrationPanel, type DraftPoint } from '../../components/reality/RegistrationPanel';
 import type { FloorLevel } from '../../lib/floorDatum';
@@ -12,7 +15,7 @@ import { SelectField } from '../../components/ui/Field';
 import { getElementByGuid, getElementStatusMap, getModelViewerData, listBimModels } from '../../lib/api/bim.api';
 import { getCapture, listCameraLocations, listCaptures } from '../../lib/api/captures.api';
 import { getAlignment, getIssueLinks, savePose } from '../../lib/api/reality.api';
-import { getProject } from '../../lib/api/projects.api';
+import { getAssignableMembers, getHierarchy, getProject } from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
 import { SECTION_7_VIEW_ONLY_COMPANY_ROLES } from '@engineeringos/types';
 import { apiErrorMessage } from '../../lib/api/client';
@@ -20,7 +23,7 @@ import { useScopedState } from '../../lib/hooks/use-scoped-state';
 import { projectKeys, bimModelKeys, captureKeys, bimKeys, captureLocationKeys, realityKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
 import {
-  REALITY_EYEBROW, disciplineOf, modelHeading, nearestStation, panoLon, registrationFor, stationInModel,
+  REALITY_EYEBROW, directionTo, disciplineOf, modelHeading, nearestStation, panoLon, registrationFor, stationInModel,
   type DisciplineGroup, type Vec3,
 } from '../../lib/reality';
 
@@ -179,6 +182,58 @@ export default function RealityPage() {
       setMeasure((m) => (m.length >= 2 ? [point] : [...m, point]));
     }
   };
+
+  // ── Arriving from "View on site": select that element and go to the camera nearest to it. ──
+  const arriving = params.get('element');
+  useEffect(() => {
+    if (!arriving || !modelReady || !locations.isSuccess || !alignment.isSuccess) return;
+    setGuid(arriving);
+    void bim.current?.getElementCenter(arriving).then((centre) => {
+      const found = centre ? nearestStation(centre, stations) : undefined;
+      setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('element');
+        if (found) { next.set('location', found.id); next.delete('capture'); }
+        return next;
+      }, { replace: true });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arriving, modelReady, locations.isSuccess, alignment.isSuccess]);
+
+  // Turn both panels towards the selected element, when the photo's direction is known.
+  useEffect(() => {
+    if (!guid || !modelReady || !linked || registering || !aligned || !position) return;
+    let stale = false;
+    void bim.current?.getElementCenter(guid).then((centre) => {
+      if (stale || !centre) return;
+      const { heading, pitch } = directionTo(position, centre);
+      const next = { lon: panoLon(heading, yawOffset!), lat: pitch };
+      pano.current = { ...pano.current, ...next };
+      setPanoView(next);
+      bim.current?.lookFrom(position, heading, pitch, pano.current.fov);
+    });
+    return () => { stale = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guid, modelReady, linked, registering, aligned, stationId, capture?.id, yawOffset]);
+
+  // ── Magnifier and deviation report ─────────────────────────────────────
+  const [loupe, setLoupe] = useState(false);
+  const snapshot = useRef<(() => string) | null>(null);
+  const [report, setReport] = useState<React.ComponentProps<typeof IssueFormModal>['viewState'] | null>(null);
+  const members = useQuery({ queryKey: projectKeys.assignableMembers(projectId), queryFn: () => getAssignableMembers(projectId), enabled: report !== null });
+  const hierarchy = useQuery({ queryKey: projectKeys.hierarchy(projectId), queryFn: () => getHierarchy(projectId), enabled: report !== null });
+  // The issue carries the site photo as the user sees it now, or the model view when there is no 360° photo.
+  async function reportDeviation() {
+    const camera = bim.current?.getCameraState();
+    if (!camera) return;
+    const image = snapshot.current?.() ?? bim.current?.getScreenshotDataUrl() ?? null;
+    const view = { modelId, cameraPosition: camera.position, cameraTarget: camera.target, screenshotStorageKey: null };
+    setReport(view);
+    if (image) {
+      const screenshotStorageKey = await uploadIssueScreenshot(projectId, image);
+      setReport((open) => (open ? { ...open, screenshotStorageKey } : open));
+    }
+  }
 
   const issueId = params.get('issue') ?? '';
   const issue = (issues.data ?? []).find((i) => i.id === issueId);
@@ -342,14 +397,15 @@ export default function RealityPage() {
                   <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-base-600 text-xs">
                     <span className="font-semibold truncate">{capture.title || 'Untitled capture'}</span>
                     <span className="text-ink-500">{TYPE[capture.captureType]} · {new Date(capture.capturedAt).toLocaleString('en-GB', DATE)}{capture.capturedByName ? ` · ${capture.capturedByName}` : ''}{capture.phase ? ` · ${capture.phase.replace(/_/g, ' ')}` : ''}</span>
+                    {capture.captureType !== 'video' && <button className={`btn-ghost !px-2 !py-2 ml-auto ${loupe ? '!text-warn' : ''}`} aria-pressed={loupe} onClick={() => setLoupe(!loupe)}>Loupe</button>}
                   </div>
                   <div className="flex-1 min-h-0 bg-base-950 flex items-center justify-center">
                     {is360 ? (
-                      <ThreeJsViewer key={capture.id} imageUrl={captureUrl} hotspots={[]} view={panoView} onViewChange={onPanoChange} onRetry={() => void stationCaptures.refetch()} />
+                      <ThreeJsViewer key={capture.id} imageUrl={captureUrl} hotspots={[]} view={panoView} onViewChange={onPanoChange} onRetry={() => void stationCaptures.refetch()} loupe={loupe} snapshotRef={snapshot} />
                     ) : capture.captureType === 'video' ? (
                       <video key={capture.id} src={captureUrl} controls preload="metadata" className="max-w-full max-h-full" />
                     ) : (
-                      <img src={captureUrl} alt={capture.title ?? 'Capture'} className="max-w-full max-h-full object-contain" />
+                      <ImageLoupe key={capture.id} src={captureUrl} alt={capture.title ?? 'Capture'} on={loupe} />
                     )}
                   </div>
                 </>
@@ -369,6 +425,7 @@ export default function RealityPage() {
                     <button className="btn-ghost !px-2 !py-2" onClick={() => { setGuid(null); setIsolated(null); }}>Close</button>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {element.data && <button className="btn-primary !py-2" disabled={!modelReady} onClick={() => void reportDeviation()}>Report deviation</button>}
                     <button className="btn-secondary !py-2" onClick={() => setIsolated(isolated === guid ? null : guid)}>{isolated === guid ? 'End isolation' : 'Isolate'}</button>
                     <button className="btn-secondary !py-2" onClick={() => { setHiddenElements((h) => [...h, guid]); setGuid(null); }}>Hide</button>
                   </div>
@@ -400,6 +457,12 @@ export default function RealityPage() {
             </div>
           )}
         </div>
+      )}
+      {report !== null && element.data && (
+        <IssueFormModal
+          open onClose={() => setReport(null)} projectId={projectId} members={members.data ?? []} hierarchy={hierarchy.data ?? []}
+          defaultElementId={element.data.id} defaultElementName={element.data.ifcName ?? element.data.ifcType.replace('IFC', '')} viewState={report}
+        />
       )}
     </div>
   );

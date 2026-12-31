@@ -36,11 +36,14 @@ export function PropertyPanel({
   projectId,
   onRaiseIssue,
   editSlot,
+  siteHref,
 }: {
   element: BimElementDetail | null;
   loading: boolean;
   projectId: string;
   onRaiseIssue: () => void;
+  /** Opens Compare with site with this element selected. */
+  siteHref?: string;
   /** Edit mode: shown in place of the read-only Element and Properties sections. */
   editSlot?: React.ReactNode;
 }) {
@@ -122,12 +125,20 @@ export function PropertyPanel({
   }
   const propertyEntries = Object.entries((rawProperties && typeof rawProperties === 'object' ? rawProperties : {}) as Record<string, unknown>)
     // __type / __typePsets are bookkeeping keys for the editor, not IFC properties.
-    .filter(([k, v]) => v !== null && v !== undefined && !k.startsWith('__'));
+    .filter(([k, v]) => v !== null && v !== undefined && !k.startsWith('__') && !/^(qto_|[^.]*quantit)/i.test(k));
+  const description = propertyEntries.find(([k]) => k.toLowerCase() === 'description')?.[1];
+  const storey = element.spatialNodeName && element.spatialNodeName !== 'Undefined' ? element.spatialNodeName : null;
 
   return (
     <div className="overflow-y-auto p-4">
       <div className="space-y-2 pb-4">
-        <button onClick={onRaiseIssue} className={`${editSlot ? 'btn-secondary' : 'btn-primary'} w-full text-sm`}>
+        <div>
+          <p className="break-words text-base font-semibold">{element.ifcName ?? element.ifcType.replace('IFC', '')}</p>
+          <p className="break-words text-xs text-ink-500">{[description ? String(description) : null, element.ifcType.replace('IFC', ''), storey].filter(Boolean).join(' · ')}</p>
+        </div>
+
+        {siteHref && !editSlot && <Link to={siteHref} className="btn-primary flex w-full items-center justify-center text-sm">View on site</Link>}
+        <button onClick={onRaiseIssue} className="btn-secondary w-full text-sm">
           + Raise an issue here
         </button>
 
@@ -222,32 +233,20 @@ export function PropertyPanel({
           </div>
         ) : (
           <div className="flex gap-2">
-            <button onClick={() => setPickingPin(true)} className="btn-secondary flex-1 text-sm">
+            <button onClick={() => setPickingPin(true)} className="btn-ghost flex-1 text-xs">
               + Link to a pin
             </button>
-            <button onClick={() => setCreatingPin(true)} className="btn-secondary flex-1 text-sm">
+            <button onClick={() => setCreatingPin(true)} className="btn-ghost flex-1 text-xs">
               + Create new pin
             </button>
           </div>
         )}
       </div>
 
-      {editSlot ? <div className="border-b border-base-600 py-4">{editSlot}</div> : (
-      <Section title="Element">
-        <KeyValueRow label="Name" value={element.ifcName ?? '—'} />
-        <KeyValueRow label="Type" value={element.ifcType.replace('IFC', '')} />
-        <KeyValueRow label="GUID" value={<span className="font-mono text-xs">{element.ifcGuid}</span>} />
-        {element.spatialNodeName && (
-          <KeyValueRow label="Location" value={`${element.spatialNodeName} (${element.spatialNodeType?.replace('IFC', '')})`} />
-        )}
-      </Section>
-      )}
+      {editSlot && <div className="border-b border-base-600 py-4">{editSlot}</div>}
 
+      {(issuesQuery.data?.length ?? 0) > 0 && (
       <Section title={`Open issues${issuesQuery.data ? ` (${issuesQuery.data.length})` : ''}`}>
-        {issuesQuery.isLoading && <p className="text-xs text-ink-500">Loading…</p>}
-        {issuesQuery.data && issuesQuery.data.length === 0 && (
-          <p className="text-xs text-ink-500">No open issues linked to this element.</p>
-        )}
         {issuesQuery.data && issuesQuery.data.length > 0 && (
           <ul className="space-y-2">
             {issuesQuery.data.map((issue) => (
@@ -271,11 +270,10 @@ export function PropertyPanel({
         )}
       </Section>
 
+      )}
+
+      {(capturesQuery.data?.length ?? 0) > 0 && (
       <Section title={`Photos${capturesQuery.data ? ` (${capturesQuery.data.length})` : ''}`}>
-        {capturesQuery.isLoading && <p className="text-xs text-ink-500">Loading…</p>}
-        {capturesQuery.data && capturesQuery.data.length === 0 && (
-          <p className="text-xs text-ink-500">No captures linked to this element.</p>
-        )}
         {capturesQuery.data && capturesQuery.data.length > 0 && (
           <ul className="space-y-2">
             {capturesQuery.data.map((c) => (
@@ -290,6 +288,16 @@ export function PropertyPanel({
           </ul>
         )}
       </Section>
+      )}
+
+      <details className="py-4">
+        <summary className="cursor-pointer text-xs font-semibold text-ink-500">Design data</summary>
+        <Section title="Element">
+          <KeyValueRow label="GUID" value={<span className="break-all font-mono text-xs">{element.ifcGuid}</span>} />
+          {element.spatialNodeName && (
+            <KeyValueRow label="Location" value={`${element.spatialNodeName} (${element.spatialNodeType?.replace('IFC', '')})`} />
+          )}
+        </Section>
 
       {!editSlot && propertyEntries.length > 0 && (
         <Section title="Properties">
@@ -314,6 +322,7 @@ export function PropertyPanel({
           ))}
         </Section>
       )}
+      </details>
     </div>
   );
 }

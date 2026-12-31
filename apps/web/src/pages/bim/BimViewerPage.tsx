@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BimViewer, type BimViewerHandle } from '../../components/bim-viewer/BimViewer';
 import { SpatialTree } from '../../components/bim-viewer/SpatialTree';
 import { ElementList } from '../../components/bim-viewer/ElementList';
+import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 import { PropertyPanel } from '../../components/bim-viewer/PropertyPanel';
 import { ElementSearch } from '../../components/bim-viewer/ElementSearch';
 import { IssueFormModal } from '../../components/issues/IssueFormModal';
@@ -33,6 +34,7 @@ export default function BimViewerPage() {
   const [jumpApplied, setJumpApplied] = useState(false);
   const [cameraJumpApplied, setCameraJumpApplied] = useState(false);
   const [modelReady, setModelReady] = useState(false);
+  const realityCapture = useRealityCapture();
   const [sidebarTab, setSidebarTab] = useState<'tree' | 'list'>('tree');
   // Phone layout: the side panels open as sheets over the 3D view.
   const [treeOpen, setTreeOpen] = useState(false);
@@ -369,6 +371,7 @@ export default function BimViewerPage() {
             loading={elementQuery.isFetching}
             projectId={projectId}
             onRaiseIssue={handleRaiseIssue}
+            siteHref={realityCapture.enabled && elementQuery.data ? `/projects/${projectId}/reality?model=${modelId}&element=${encodeURIComponent(elementQuery.data.ifcGuid)}` : undefined}
             editSlot={editMode && elementQuery.data ? (
               <ElementEditor
                 key={elementQuery.data.id}

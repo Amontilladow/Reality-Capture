@@ -75,7 +75,7 @@ describe('PropertyPanel', () => {
   it('renders element details, properties (minus nulls), materials and classifications, but no construction status or quantities', async () => {
     wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
     expect(screen.getByText('Basic Wall 200')).toBeInTheDocument();
-    expect(screen.getByText('WALL')).toBeInTheDocument();
+    expect(screen.getByText('WALL · Level 02')).toBeInTheDocument();
     expect(screen.getByText('Level 02 (BUILDINGSTOREY)')).toBeInTheDocument();
     for (const gone of ['Construction status', 'Quantities', 'In progress', '40%']) expect(screen.queryByText(gone)).not.toBeInTheDocument();
     expect(screen.getByText('FireRating')).toBeInTheDocument();
@@ -84,8 +84,8 @@ describe('PropertyPanel', () => {
     expect(screen.getByText('Material')).toBeInTheDocument();
     expect(screen.getByText('EF_25_10, Walls')).toBeInTheDocument();
     expect(screen.getByText('None')).toBeInTheDocument();
-    expect(await screen.findByText('No open issues linked to this element.')).toBeInTheDocument();
-    expect(screen.getByText('Open issues (0)')).toBeInTheDocument();
+    await waitFor(() => expect(bim.getIssuesForElement).toHaveBeenCalled());
+    expect(screen.queryByText(/Open issues|Photos/)).not.toBeInTheDocument();
     expect(bim.getIssuesForElement).toHaveBeenCalledWith('el-1');
     expect(bim.getCapturesForElement).toHaveBeenCalledWith('p1', 'el-1');
   });
@@ -163,4 +163,12 @@ describe('PropertyPanel', () => {
     expect(screen.getByRole('link', { name: 'View in Snagging' })).toHaveAttribute('href', '/projects/p1/snagging?snagId=s9');
   });
 
+  it('offers View on site and leaves quantity properties out', () => {
+    const el = element({ properties: { 'Tekla Common.Class': 2, 'Tekla Quantity.Length': 3175, 'Qto_ColumnBaseQuantities.NetVolume': 1, description: 'SHS300' } });
+    wrap(<PropertyPanel element={el} loading={false} projectId="p1" onRaiseIssue={vi.fn()} siteHref="/projects/p1/reality?element=g1" />);
+    expect(screen.getByRole('link', { name: 'View on site' })).toHaveAttribute('href', '/projects/p1/reality?element=g1');
+    expect(screen.getByText('Tekla Common.Class')).toBeInTheDocument();
+    expect(screen.queryByText(/Tekla Quantity|Qto_/)).not.toBeInTheDocument();
+    expect(screen.getByText('Design data').closest('details')).not.toHaveAttribute('open');
+  });
 });
