@@ -179,7 +179,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     reviewEditApproveClose:
       'Open the drawing and select a status under "Set status:". For many drawings at once, select the checkboxes and use "Set status" at the top of the table; you are asked to confirm.',
     commonMistakes: [
-      'Relying on the "Valid for site use" badge alone. It reflects the consultant\'s code only, so also check that the drawing says "Released for construction".',
+      'Working from the wrong revision. Check that it shows both "Current revision" and "Valid for site use" in the Revision history tab. A site drawing shows "Valid for site use" only once M4 Engineering has released it.',
       'Confusing document classification with status. "Final" and "As-Built" documents can be approved but are never shown as "Current construction".',
     ],
     relatedSlugs: ['opening-a-drawing-and-checking-revisions', 'understanding-the-site-drawing-hub'],
