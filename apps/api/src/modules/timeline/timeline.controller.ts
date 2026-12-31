@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { TimelineService } from './timeline.service';
 import { CreateTimelineEntryDto } from './dto/create-entry.dto';
@@ -48,7 +48,7 @@ export class TimelineController {
 
   @Get('compare')
   @ApiOperation({ summary: 'Side-by-side comparison of two captures at the same location' })
-  async compare(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('a') a: string, @Query('b') b: string) {
+  async compare(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('a', ParseUUIDPipe) a: string, @Query('b', ParseUUIDPipe) b: string) {
     // Both captures must belong to this project, so access to one project never shows another's photos.
     return ok(await this.svc.getComparison(u.companyId, pid, a, b));
   }

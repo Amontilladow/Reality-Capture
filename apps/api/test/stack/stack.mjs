@@ -43,7 +43,8 @@ async function waitFor(what, fn, child, log, timeoutMs = 60_000) {
   throw new Error(`${what} did not become ready.\n${tail}`);
 }
 
-export async function startStack() {
+/** The browser tests pass their web address, which the API must allow. */
+export async function startStack({ webOrigin = 'http://localhost:5173' } = {}) {
   const admin = adminUrl();
   for (const dir of [apiDir, ifcDir]) {
     if (!existsSync(path.join(dir, 'dist/main.js'))) throw new Error(`${dir}/dist is missing. Run: pnpm --filter api build && pnpm --filter ifc-service build`);
@@ -93,7 +94,7 @@ export async function startStack() {
       S3_ENDPOINT: s3, S3_REGION: 'us-east-1', S3_ACCESS_KEY_ID: 'test', S3_SECRET_ACCESS_KEY: 'test', S3_BUCKET: 'stack-test', S3_PUBLIC_URL: `${s3}/stack-test`,
       JWT_ACCESS_SECRET: jwtSecret, JWT_REFRESH_SECRET: 'stack-test-refresh-secret-0123456789abcdef',
       INTERNAL_SERVICE_SECRET: 'stack-test-internal-secret-0123456789abc', CREDENTIAL_ENCRYPTION_KEY: 'stack-test-credential-key-0123456789abcd',
-      ALLOWED_ORIGINS: 'http://localhost:5173', FRONTEND_URL: 'http://localhost:5173',
+      ALLOWED_ORIGINS: webOrigin, FRONTEND_URL: webOrigin,
       PROJECT_ACCESS_MODE: 'enforce', REALITY_CAPTURE_PUBLIC: 'true',
       AI_SERVICE_URL: 'http://127.0.0.1:9', GIS_PREP_SERVICE_URL: 'http://127.0.0.1:9', // closed port: no AI service in this stack
     };

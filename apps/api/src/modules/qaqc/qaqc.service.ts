@@ -331,8 +331,9 @@ export class QaqcService {
       LEFT JOIN levels lvl ON lvl.id = loc.level_id
       LEFT JOIN buildings b ON b.id = lvl.building_id
       LEFT JOIN drawings d ON d.id = loc.drawing_id
+      LEFT JOIN bim_elements el ON el.id = loc.element_id
       WHERE loc.id = ${locationId} AND loc.company_id = ${companyId}
-        AND COALESCE(b.project_id, d.project_id) = ${projectId}
+        AND COALESCE(b.project_id, d.project_id, el.project_id) = ${projectId}
     `);
     if (!row) throw new NotFoundException('Location not found.');
   }

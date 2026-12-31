@@ -10,6 +10,7 @@ import type { ProjectPinResult } from '../../lib/api/drawings.api';
 import { PinSearch } from './PinSearch';
 import { STATUS_LABELS, STATUS_BADGE_CLASS, PRIORITY_LABELS, PRIORITY_BADGE_CLASS, formatDateTime } from '../../lib/constants/issue-constants';
 import type { IssueStatus, IssuePriority } from '@engineeringos/types';
+import { apiErrorMessage } from '../../lib/api/client';
 import { bimKeys, pinKeys } from '../../lib/query-keys';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -99,6 +100,8 @@ export function PropertyPanel({
       queryClient.invalidateQueries({ queryKey: ['bim-element-issues', element?.id] });
     },
   });
+
+  const failed = [createPinMutation, pinLinkMutation, convertToSnagMutation].find((m) => m.isError);
 
   if (loading) {
     return <p className="p-4 text-sm text-ink-500">Loading properties…</p>;
@@ -241,6 +244,7 @@ export function PropertyPanel({
             </button>
           </div>
         )}
+        {failed && <p role="alert" className="field-error mt-2">{apiErrorMessage(failed.error)}</p>}
       </div>
 
       {editSlot && <div className="border-b border-base-600 py-4">{editSlot}</div>}

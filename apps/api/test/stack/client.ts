@@ -2,6 +2,9 @@ import { randomInt } from 'crypto';
 
 export const PASSWORD = 'Synthetic-Pass-1';
 export const PROJECT_A = 'c0000000-0000-4000-8000-000000000001';
+/** Same company, but only admin@a.test can open it. */
+export const PROJECT_B = 'c0000000-0000-4000-8000-000000000002';
+export const userId = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`;
 
 export interface ApiResponse { status: number; body: { data?: any; error?: { code: string; message: string } } | null; headers: Headers }
 
@@ -33,4 +36,15 @@ export async function signIn(email: string) {
   if (res.status !== 200) throw new Error(`Sign-in failed for ${email}: ${res.status} ${JSON.stringify(res.body)}`);
   const { accessToken, refreshToken } = res.body!.data.tokens as { accessToken: string; refreshToken: string };
   return { call, token: accessToken, refreshToken };
+}
+
+export type Session = Awaited<ReturnType<typeof signIn>>;
+
+/** Asks for an upload link, sends the file to storage as the browser does, and returns its storage key. */
+export async function upload({ call, token }: Session, path: string, request: object, file: Buffer | string): Promise<string> {
+  const link = await call('POST', path, { token, body: request });
+  if (link.status !== 201) throw new Error(`No upload link from ${path}: ${link.status} ${JSON.stringify(link.body)}`);
+  const put = await fetch(link.body!.data.uploadUrl, { method: 'PUT', body: typeof file === 'string' ? file : new Uint8Array(file) });
+  if (put.status !== 200) throw new Error(`Storage refused the file: ${put.status}`);
+  return link.body!.data.storageKey;
 }

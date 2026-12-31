@@ -69,9 +69,43 @@ it('lets a member read the project', async () => {
 });
 ```
 
+| Suite | Covers |
+|---|---|
+| `auth`, `roles`, `project-access` | Sign-in, tokens, what each role may do, access changes during an open session |
+| `routes` | Every documented API route: needs a sign-in, refuses non-members, shows no records of another project or company, answers a bad id without a server error |
+| `documents-hub`, `ifc-import`, `nexus`, `issues-tasks` | One workflow each, from start to end |
+
+`seed.sql` lists the people and projects. Pick the person whose role fits the case rather than adding one.
+
+**When `routes` fails on a route you added:** a route open without a sign-in must be put on its `PUBLIC` list, with the reason in the pull request. For every other failure, fix the route, not the test.
+
 Each `signIn()` and `client()` acts as a separate computer, so tests do not use up each other's sign-in allowance. The limits themselves stay on.
 
-## 5. AI service tests
+## 5. Browser tests
+
+Playwright opens the built web app in Chromium. Behind it runs the same real system as in section 4. The pages are served with the redirects and headers from `render.yaml`, so a page missing there fails here as well.
+
+```bash
+pnpm --filter api build && pnpm --filter ifc-service build && pnpm --filter web build:e2e
+pnpm --filter web exec playwright install chromium   # first time only
+export STACK_PG_ADMIN_URL=postgres://postgres:postgres@localhost:55432/postgres
+pnpm --filter web test:e2e                 # everything, about 3 minutes
+pnpm --filter web test:e2e issues --project=desktop   # one file
+```
+
+| File | Covers |
+|---|---|
+| `pages` | Every page in `App.tsx` as administrator and as client on a desktop, and as administrator on a phone: it opens, is not empty and does not scroll sideways. A new route is included by itself |
+| `auth` | Sign-in and sign-out, reload, two tabs, the welcome tour, someone outside the project |
+| `issues`, `drawings`, `bim`, `nexus` | One workflow each, through the screens |
+
+1. **They test the build.** Rebuild after a change.
+2. **Every test also fails on** a script error, a failed request or a 5xx answer. The exceptions are listed in `app.ts`, with the reason.
+3. **Do not run them together with the full system tests.** Both use the database `m4os_stack_test`.
+4. **To see a failure:** open the screenshot in `apps/web/test-results`, or add `--headed` or `--trace on`. CI attaches `browser-report`.
+5. **To write one:** start with `openAs(page, 'member@a.test', '/projects')` from `app.ts`, and find things by their label or role, as a person does. Give records a name of their own, because the tests run at the same time on one database.
+
+## 6. AI service tests
 
 ```bash
 cd apps/ai-service
@@ -82,7 +116,7 @@ python -m mypy && python -m pytest -q --cov=app
 
 The embedding tests skip when their model cannot be downloaded.
 
-## 6. Reading a CI result
+## 7. Reading a CI result
 
 1. Open the pull request's **Quality Gate** check. It lists every job and its result.
 2. Open the job that failed. The run's **Summary** page shows test counts and coverage for each package.
@@ -92,8 +126,8 @@ The embedding tests skip when their model cannot be downloaded.
 |---|---|---|
 | `below its floor` | New code has too few tests | Add tests. Do not lower the floor |
 | `Not run or failed` (database job) | A database suite was skipped or failed | Check its variable is set in `ci.yml` |
-| `did not become ready` (full system job) | The API or worker did not start | Read the log printed below the message |
-| `dist is missing` | The apps are not built | Run the two build commands in section 4 |
+| `did not become ready` (full system or browser job) | The API or worker did not start | Read the log printed below the message |
+| `dist is missing` | The apps are not built | Run the build commands in section 4 or 5 |
 | 429 from the API | A rate limit | Use a new `client()` for each simulated person |
 
 ### Expected skips
@@ -107,6 +141,6 @@ A skip is not a pass. These are the known ones; anything else needs an explanati
 | `ifc-patcher.large`, `tools/bim-debug` | Need a large or customer IFC file | Not covered in CI |
 | Real Paperbat program (AI service) | Program not installed there | Peditor workflow, when its files change |
 
-## 7. A test that fails only sometimes
+## 8. A test that fails only sometimes
 
 Treat it as a defect. Run the file alone, then with `--runInBand`. If only the full run fails, the usual causes are shared data, timing or a fixed port. Fix the cause: do not add a retry or a longer wait without knowing why.

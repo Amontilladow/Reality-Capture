@@ -9,6 +9,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { ProgressReportsService } from './progress-reports.service';
 import { GenerateProgressReportShareDto } from './dto/generate-progress-report-share.dto';
 import { ok } from '../../common/http/ok-response';
+import { RequiredQueryPipe } from '../../common/http/required-query.pipe';
 
 // ── Internal, authenticated side ────────────────────────────────────────────
 @ApiTags('progress-reports')
@@ -22,8 +23,8 @@ export class ProgressReportsController {
   async get(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query('dateFrom') dateFrom: string,
-    @Query('dateTo') dateTo: string,
+    @Query('dateFrom', RequiredQueryPipe) dateFrom: string,
+    @Query('dateTo', RequiredQueryPipe) dateTo: string,
     @Query('buildingId') buildingId?: string,
     @Query('levelId') levelId?: string,
   ) {
@@ -35,8 +36,8 @@ export class ProgressReportsController {
   async getPdf(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query('dateFrom') dateFrom: string,
-    @Query('dateTo') dateTo: string,
+    @Query('dateFrom', RequiredQueryPipe) dateFrom: string,
+    @Query('dateTo', RequiredQueryPipe) dateTo: string,
     @Query('buildingId') buildingId: string | undefined,
     @Query('levelId') levelId: string | undefined,
     @Res({ passthrough: true }) res: Response,

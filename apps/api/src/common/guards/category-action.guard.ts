@@ -44,7 +44,7 @@ export class CategoryActionGuard implements CanActivate {
 
     throw new ForbiddenException({
       code: 'INSUFFICIENT_CATEGORY_PERMISSION',
-      message: `Your organizational category does not have '${spec.action}' access to this module.`,
+      message: `You do not have permission to ${spec.action} these records. Ask a project administrator if you need it.`,
     });
   }
 }

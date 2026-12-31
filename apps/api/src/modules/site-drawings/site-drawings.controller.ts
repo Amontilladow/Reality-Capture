@@ -31,6 +31,7 @@ import { BulkDownloadSiteDrawingsDto } from './dto/bulk-download.dto';
 import { StartOfflinePackageDto, CompleteOfflinePackageDto } from './dto/offline-package.dto';
 import { TriggerSiteDrawingSyncDto } from './dto/trigger-sync.dto';
 import { ok } from '../../common/http/ok-response';
+import { RequiredQueryPipe } from '../../common/http/required-query.pipe';
 
 // Reads are ungated (company-wide read visibility), consistent with every
 // other module in this app (risk, RFIs, issues, ...); see
@@ -95,7 +96,7 @@ export class SiteDrawingsController {
     if (canEditDrawingDetailsByRole(u.companyRole)) return;
     if (await this.orgPerm.canPerformAction(u, projectId, 'drawings', 'edit')) return;
     if (await this.projectAuth.hasProjectPermission(u, projectId, 'manage_project_records')) return;
-    throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: "Your organizational category does not have 'edit' access to this module." });
+    throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'You do not have permission to edit these records. Ask a project administrator if you need it.' });
   }
 
   @Post('sync')
@@ -233,7 +234,7 @@ export class SiteDrawingsController {
   @ApiOperation({ summary: 'Whether a drawing number is already used in this register -- a drawing number must be unique per project' })
   async checkDrawingNumber(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string,
-    @Query('drawingNumber') drawingNumber: string, @Query('excludeDrawingId') excludeDrawingId?: string,
+    @Query('drawingNumber', RequiredQueryPipe) drawingNumber: string, @Query('excludeDrawingId') excludeDrawingId?: string,
     @Query('documentCategory') documentCategory?: string, @Query('contractorId') contractorId?: string,
   ) {
     return ok(await this.svc.checkDrawingNumberExists(u.companyId, pid, drawingNumber, excludeDrawingId, documentCategory, contractorId));

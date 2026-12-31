@@ -57,6 +57,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
   const [file, setFile] = useState<File | null>(null);
   const [storageKey, setStorageKey] = useState<string | null>(null);
   const [uploadPhase, setUploadPhase] = useState<UploadPhase>('idle');
+  const [uploadError, setUploadError] = useState('');
   const [extractPhase, setExtractPhase] = useState<ExtractPhase>('idle');
   const [drawingNumber, setDrawingNumber] = useState('');
   const [drawingTitle, setDrawingTitle] = useState('');
@@ -89,7 +90,8 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
       key = uploaded.storageKey;
       setStorageKey(key);
       setUploadPhase('uploaded');
-    } catch {
+    } catch (err) {
+      setUploadError(apiErrorMessage(err));
       setUploadPhase('upload_failed');
       return;
     }
@@ -286,7 +288,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
         {uploadPhase === 'uploading' && <p className="text-sm text-ink-300">Uploading…</p>}
         {uploadPhase === 'upload_failed' && (
           <Alert tone="danger">
-            The upload failed — this file was never actually uploaded, so there's nothing yet to register.
+            The upload failed — this file was never actually uploaded, so there's nothing yet to register. Reason: {uploadError}
             {' '}
             <button type="button" className="underline" onClick={() => file && void runUpload(file)}>Try again</button>
             {' or drop a different file.'}

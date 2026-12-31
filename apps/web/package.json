@@ -8,10 +8,12 @@
     "build": "tsc -b && vite build && node scripts/prerender.mjs",
     "preview": "vite preview",
     "lint": "eslint src --ext ts,tsx",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p e2e",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
+    "build:e2e": "VITE_API_BASE=http://localhost:4310/api/v1 vite build --outDir dist-e2e && node scripts/prerender.mjs dist-e2e",
+    "test:e2e": "playwright test -c e2e",
     "build:personal": "tsc -b && vite build --config vite.personal.config.ts",
     "dev:personal": "vite --config vite.personal.config.ts"
   },
@@ -59,6 +61,7 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",

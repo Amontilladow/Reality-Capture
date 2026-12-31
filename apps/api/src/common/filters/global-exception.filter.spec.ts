@@ -81,6 +81,16 @@ describe('GlobalExceptionFilter', () => {
     expect(JSON.stringify(body)).not.toContain('raw postgres text');
   });
 
+  it('answers a malformed id with a 400, but keeps any other unreadable value a 500', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const unreadable = (message: string) => Object.assign(pgError('22P02', {}), { message });
+    const { status, body } = run(unreadable('invalid input syntax for type uuid: "abc"'));
+    expect(status).toBe(400);
+    expect(JSON.stringify(body)).not.toContain('syntax');
+    expect(run(unreadable('invalid input value for enum company_role_enum: "x"')).status).toBe(500);
+  });
+
   it('keeps every other database error a generic 500', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     const { status, body } = run(pgError('42P01', {}));
