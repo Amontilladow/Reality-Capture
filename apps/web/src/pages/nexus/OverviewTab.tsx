@@ -5,7 +5,7 @@ import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useThemeColors } from '../../lib/hooks/use-theme-colors';
 import { chartTooltipStyle } from '../../lib/chart-theme';
-import { fmtDate, money, moneyShort, Note, Section, Table } from './common';
+import { fmtDate, moneyShort, Note, Section, Table } from './common';
 
 export default function OverviewTab({ projectId }: { projectId: string }) {
   const c = useThemeColors();
