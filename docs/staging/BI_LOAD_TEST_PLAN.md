@@ -30,3 +30,18 @@ The test harness works end to end, errors are classified, and the single-worker 
 ## 5. Before any staging run
 
 Needs written authorisation (S2). Run the same profile once against staging with the agreed window, instance size recorded, and compare against these local numbers only as a shape, not as capacity.
+
+## Revision: external load runner (after the first staging run)
+
+The first in-process run (`LOAD_PROFILE=vu` inside the Superset container) starved the single Gunicorn worker (one worker, four threads): Render's health check timed out, the container restarted and the buffered output was lost. No latency figures from that run are valid. The in-container `vu` profile is therefore refused unless `LOAD_ALLOW_IN_PROCESS=1` (local functional tests only). The legacy profile that runs at container start is unchanged.
+
+**Architecture.** `infrastructure/staging/superset/load_runner.py` runs in a separate process (a laptop, CI shell or temporary one-off job), reaches Superset over HTTP only (`LOAD_BASE_URL`, no default), and reuses the virtual-user code of `load_test.py`, so the browser model and cold / warm / refresh behaviour stay the same. The Superset app is not imported and nothing is added to the Superset image.
+
+1. Pre-flight: three successful `/health` probes and a login, otherwise nothing is generated.
+2. Guard: a probe thread calls `/health` every 3 s with Render's own 5 s limit; two consecutive failures abort the run at once.
+3. Incremental: levels 4, 8, 12, 20, 30 (ascending, enforced); per level the scenarios cold, warm, refresh (mixed optional). The test stops at the first instability: guard abort, error rate above 5 %, dashboard p95 above 30 s, any request timeout, or no completed dashboard. The 10 s target is only a WITHIN / EXCEEDS label.
+4. Output: one JSON line per level and scenario, flushed and fsynced to `LOAD_REPORT_PATH` (default `load_report.jsonl`) before the next run starts. Fields: dashboard and chart p50 / p95 / max, successful and failed requests, HTTP status codes, peak concurrent requests, duration, health-probe statistics, UTC start and end.
+5. Superset CPU, memory and restart events are not visible from outside Render. Read them for each row's `started_at` to `ended_at` window with Render metrics and events; client-side hints are `health.failures` and request errors.
+6. Database connection utilisation is not measured by the external runner (it has no database access). Refusals at the connection limit are counted (`refused_at_connection_limit`); the peak of active reader sessions stays a legacy-profile measurement.
+
+Run (example, from a separate host): `LOAD_BASE_URL=https://m4os-superset.onrender.com SUPERSET_VIEWER_PASSWORD=... python load_runner.py` (add `LOAD_DRY_RUN=1` to log in and probe without generating load). Local checks: `python load_runner_tests.py` (mock Superset, 16 checks). No Gunicorn, plan, connection-limit or Entra setting is changed by this revision.
