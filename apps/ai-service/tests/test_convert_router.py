@@ -165,6 +165,22 @@ def test_pdf_to_tiff_keeps_every_page_in_one_file_without_the_converter(client):
         assert picture.n_frames == 3
 
 
+@pytest.mark.parametrize("target", sorted(convert.PILLOW_FORMATS))
+def test_a_pdf_page_keeps_its_size_and_colour_in_every_picture_format(client, target):
+    from PIL import Image
+
+    page = io.BytesIO()
+    Image.new("RGB", (400, 200), (200, 30, 30)).save(page, format="PDF", resolution=100)
+    convert._targets_cache["pdf"] = [target]
+    res = client.post("/run", files={"file": ("red.pdf", page.getvalue())}, data={"target": target})
+    assert res.status_code == 200
+    with Image.open(io.BytesIO(res.content)) as picture:
+        assert picture.format == convert.PILLOW_FORMATS[target]
+        assert picture.size == (800, 400)
+        pixel = picture.convert("RGB").getpixel((400, 200))
+    assert all(abs(a - b) <= 6 for a, b in zip(pixel, (200, 30, 30)))
+
+
 def test_a_damaged_pdf_says_why(client):
     res = client.post("/run", files={"file": ("broken.pdf", b"not a pdf")}, data={"target": "png"})
     assert res.status_code == 422

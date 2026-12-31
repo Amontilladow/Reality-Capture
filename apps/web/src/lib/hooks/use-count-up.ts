@@ -18,7 +18,7 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
-function canAnimate(): boolean {
+export function canAnimate(): boolean {
   return typeof window !== 'undefined'
     && typeof IntersectionObserver !== 'undefined'
     && typeof window.requestAnimationFrame === 'function'

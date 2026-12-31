@@ -29,6 +29,7 @@
   --inset: clamp(.375rem, 1vw, .75rem);
   --radius: clamp(1.25rem, 2.6vw, 2.25rem);
   --max: 90rem;
+  --ease: cubic-bezier(.16, 1, .3, 1);
   background: var(--frame); color: var(--ink); font-family: var(--sans);
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
@@ -87,10 +88,11 @@
 /* Header: sticks to the top; turns solid once the page scrolls */
 .ps-header { position: sticky; top: 0; z-index: 40; margin: var(--inset) var(--inset) 0; transition: background-color 300ms ease, border-color 300ms ease; border-bottom: 1px solid transparent; }
 .ps-header.is-scrolled { background: color-mix(in srgb, var(--ivory) 94%, transparent); border-color: var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.ps-navcell { position: relative; display: inline-flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 2.75rem; min-width: 7.5rem; padding-inline: 1rem; border-left: 1px solid var(--line); font-family: var(--display); font-size: .82rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.ps-navcell { position: relative; display: inline-flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 2.75rem; min-width: 7.5rem; padding-inline: 1rem; border-left: 1px solid var(--line); font-family: var(--display); font-size: .82rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; transition: box-shadow 250ms var(--ease), background-color 200ms ease; }
 .ps-navcell:last-child { border-right: 1px solid var(--line); }
 .ps-navcell::after { content: ""; width: .28rem; height: .28rem; border-radius: 999px; background: currentColor; opacity: .7; transition: background-color 200ms ease, transform 200ms ease; }
 .ps-navcell:hover::after { transform: scale(1.6); }
+.ps-navcell:hover:not([aria-current="page"]) { box-shadow: inset 0 -3px 0 var(--line-strong); }
 .ps-navcell[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--mint-2); }
 .ps-navcell[aria-current="page"]::after { background: var(--mint-deep); opacity: 1; transform: scale(1.6); }
 .ps-menu-btn { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid currentColor; font-family: var(--display); font-size: .82rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; }
@@ -111,9 +113,11 @@
 .ps-menu-link[aria-current="page"] { color: var(--mint); }
 
 /* Buttons: bracketed labels with one cut corner (reference 1) */
-.ps-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.6rem; background: var(--charcoal); color: var(--ivory); font-family: var(--display); font-size: .85rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; clip-path: polygon(0 0, 100% 0, 100% calc(100% - .7rem), calc(100% - .7rem) 100%, 0 100%); transition: background-color 250ms ease, color 250ms ease; }
+.ps-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.6rem; background: var(--charcoal); color: var(--ivory); font-family: var(--display); font-size: .85rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; clip-path: polygon(0 0, 100% 0, 100% calc(100% - .7rem), calc(100% - .7rem) 100%, 0 100%); transition: background-color 250ms var(--ease), color 250ms var(--ease), transform 220ms var(--ease); }
 .ps-btn::before { content: "[ "; content: "[ " / ""; white-space: pre; } .ps-btn::after { content: " ]"; content: " ]" / ""; white-space: pre; }
 .ps-btn:hover { background: var(--steel); }
+/* A press gives a little under the finger. */
+a:active > .ps-btn, button.ps-btn:not(:disabled):active { transform: scale(.97); transition-duration: 80ms; }
 .ps-btn:disabled { opacity: .55; cursor: not-allowed; }
 .ps-btn-mint { background: var(--mint); color: var(--ink); }
 .ps-btn-mint:hover { background: var(--ivory); color: var(--ink); }
@@ -213,7 +217,15 @@ textarea.ps-input { min-height: 9rem; resize: vertical; line-height: 1.6; }
 .ps-js .ps-draw path { stroke-dashoffset: 1; transition: stroke-dashoffset 1600ms cubic-bezier(.4,0,.2,1); }
 .ps-js .is-in .ps-draw path { stroke-dashoffset: 0; }
 
+/* Moving to another page: one quick fade, so the change reads as a new page rather than a jump. Opacity only,
+   so nothing inside is shifted. */
+.ps-page { animation: ps-page 360ms var(--ease) both; }
+@keyframes ps-page { from { opacity: 0; } to { opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .ps-page { animation: none; }
+  a:active > .ps-btn, button.ps-btn:active { transform: none; }
+  .ps-navcell { transition: none; }
   .ps-fade { animation: none; }
   .ps-js [data-reveal]:not(.is-in) { opacity: 1; transform: none; }
   [data-reveal], .ps-media img, .ps-arrow, .ps-arrow-up, .ps-menu, .ps-menu-link, .ps-header, .ps-btn { transition: none; }

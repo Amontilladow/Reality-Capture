@@ -28,7 +28,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`dialog-in relative w-full ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[92dvh] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-t-card sm:rounded-card border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none`}
+        className={`dialog-in sheet-in relative w-full ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[92dvh] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-t-card sm:rounded-card border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none`}
       >
         <div className="flex items-center justify-between gap-4 px-4 sm:px-6 pt-4 sm:pt-6 pb-4 shrink-0 border-b border-ink-100/10 bg-base-900/40">
           <div className="min-w-0">

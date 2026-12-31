@@ -8,6 +8,7 @@ import App from './App';
 import { AppUpdate } from './components/AppUpdate';
 import { installChunkErrorReload } from './lib/app-update';
 import { installButtonRipple } from './lib/button-ripple';
+import { installCardSpotlight } from './lib/card-spotlight';
 import { registerWebMcpTools } from './lib/webmcp';
 import { startInstallPromptCapture } from './lib/pwa-install';
 import './fonts.css';
@@ -41,6 +42,7 @@ if (prerendered && prerendered.childNodes.length > 0) {
 }
 
 installButtonRipple();
+installCardSpotlight();
 
 // Keep the browser's install offer for the Install M4OS app button (lib/pwa-install.ts); it can arrive before the
 // Projects page has painted.

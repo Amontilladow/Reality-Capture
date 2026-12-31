@@ -15,6 +15,9 @@ concurrency:
   group: db-health-monitor
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   database:
     name: API can reach the database

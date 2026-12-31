@@ -1,7 +1,9 @@
 // BOQ register, measurement rules, element review and QS adjustments.
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { NexusCostLine } from '@engineeringos/types';
+import { NEXUS_STAGES, type NexusCostLine, type NexusStage } from '@engineeringos/types';
+import StageShares from './StageShares';
+import { STAGE_LABELS } from './stages';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
@@ -17,11 +19,13 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
   const factor = useInput(String(line.rule?.factor ?? 1));
   const deduction = useInput(String(line.rule?.deduction ?? 0));
   const addition = useInput(String(line.rule?.addition ?? 0));
+  const stage = useInput(line.rule?.stage ?? '');
   const [adjusting, setAdjusting] = useState('');
   const value = useInput();
   const reason = useInput();
   const rule = useNexusAction(projectId, () => nexus.setRule(projectId, {
     itemNo: line.itemNo, quantityName: property.trim(), factor: Number(factor.value), deduction: Number(deduction.value), addition: Number(addition.value),
+    stage: (stage.value || undefined) as NexusStage | undefined,
   }), (r) => (r.remapped ? `Measurement rule saved; ${r.remapped} mapping(s) now use ${property}.` : 'Measurement rule saved.'));
   const adjust = useNexusAction(projectId, () => nexus.addAdjustment(projectId, { itemNo: line.itemNo, linkId: adjusting, adjustedQty: Number(value.value), reason: reason.value.trim() }),
     () => { setAdjusting(''); return 'Adjustment submitted for approval.'; });
@@ -32,6 +36,12 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
         <label className="text-xs">Factor<input required type="number" step="any" min="0.000000001" className="field-input w-32" {...factor.bind} /></label>
         <label className="text-xs">Deduction<input required type="number" step="any" min="0" className="field-input w-32" {...deduction.bind} /></label>
         <label className="text-xs">Addition<input required type="number" step="any" min="0" className="field-input w-32" {...addition.bind} /></label>
+        <label className="text-xs">Item is paid for
+          <select className="field-input w-48" {...stage.bind}>
+            <option value="">All stages, by share</option>
+            {NEXUS_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]} only</option>)}
+          </select>
+        </label>
         <button type="submit" className="btn btn-secondary" disabled={rule.isPending}>Save rule</button>
       </form>
       <Note>Measured quantity = element quantities × factor − deduction + addition. IFC quantities are never changed.</Note>
@@ -112,6 +122,8 @@ export default function QsTab({ projectId }: { projectId: string }) {
       )}
 
       {openLine && <ItemPanel key={openLine.itemNo} projectId={projectId} line={openLine} />}
+
+      <StageShares projectId={projectId} />
 
       <Section title="QS adjustments">
         {!adjustments.data?.length ? <Note>None.</Note> : (

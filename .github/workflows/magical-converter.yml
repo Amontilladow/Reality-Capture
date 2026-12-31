@@ -20,6 +20,9 @@ concurrency:
   group: magical-converter-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   filee:
     name: Build Filee and convert sample files
@@ -27,7 +30,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build the Filee stage
         run: docker build -f apps/ai-service/Dockerfile --target fileebuild -t m4os-filee .

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { CommandCenterSummary } from '../../lib/api/workspace.api';
 import { STATUS_LABEL, type OverallStatus } from '../../lib/executive-signals';
+import { useInViewOnce } from '../../lib/hooks/use-count-up';
+import { AnimatedNumber } from '../ui/AnimatedNumber';
 import type { ProjectBriefing } from '../overview/useProjectBriefing';
 
 // The top of the Overview: where the project stands, in one sentence, with
@@ -53,7 +55,7 @@ export function ProjectSummary({ projectId, brief, data, isLoading, isError, onS
             <Figure label="Drawings" value={k?.totalDrawings} loading={isLoading} to={`${base}/site-drawings`}
               note={k ? `${k.drawingsUnderReview} under review` : undefined} />
           ) : (
-            <Figure label="Drawings approved" value={`${compliance}%`} loading={isLoading} to={`${base}/site-drawings`}
+            <Figure label="Drawings approved" value={compliance} suffix="%" loading={isLoading} to={`${base}/site-drawings`}
               note={`${k!.complianceBasis.approved} of ${k!.complianceBasis.known}, ${k!.drawingsUnderReview} under review`} />
           )}
           <Figure label="Risk index" value={risk ? Math.round(risk.overallScore) : undefined} loading={brief.isLoading} to={`${base}/risk`}
@@ -65,18 +67,20 @@ export function ProjectSummary({ projectId, brief, data, isLoading, isError, onS
   );
 }
 
-function Figure({ label, value, note, wideNote, loading, tone = 'text-ink-100', to, onClick }: {
-  label: string; value?: number | string; note?: string;
+function Figure({ label, value, suffix, note, wideNote, loading, tone = 'text-ink-100', to, onClick }: {
+  label: string; value?: number; suffix?: string; note?: string;
   /** A note that only restates the label: left out on a phone, where it pushes the list below the screen. */
   wideNote?: string;
   loading: boolean; tone?: string; to?: string; onClick?: () => void;
 }) {
+  const [ref, seen] = useInViewOnce<HTMLSpanElement>();
   const body: ReactNode = (
     <>
       <span className="block text-sm text-ink-300">{label}</span>
-      {loading ? <span className="block shimmer h-8 w-12 rounded" /> : (
-        <span className={`block font-display text-2xl font-bold tabular-nums tracking-tight ${tone}`}>{value ?? '–'}</span>
-      )}
+      <span ref={ref} className={`block font-display text-2xl font-bold tabular-nums tracking-tight ${tone}`}>
+        {loading ? <span className="block shimmer h-8 w-12 rounded" />
+          : value === undefined ? '–' : <AnimatedNumber value={seen ? value : 0} suffix={suffix} />}
+      </span>
       {note && !loading && <span className="block text-xs text-ink-500">{note}</span>}
       {wideNote && !loading && <span className="hidden sm:block text-xs text-ink-500">{wideNote}</span>}
     </>

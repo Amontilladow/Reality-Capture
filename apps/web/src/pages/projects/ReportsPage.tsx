@@ -522,7 +522,7 @@ export default function ReportsPage() {
                 <ColumnBars
                   title="Issues by priority"
                   unit="issues"
-                  data={(['critical', 'high', 'medium', 'low'] as const).map((k) => ({ key: k, label: PRIORITY_LABELS[k], short: PRIORITY_LABELS[k].slice(0, 4), value: kpis.issues.byPriority[k] ?? 0 }))}
+                  data={(['critical', 'high', 'medium', 'low'] as const).map((k) => ({ key: k, label: PRIORITY_LABELS[k], short: k === 'critical' ? 'Crit.' : k === 'medium' ? 'Med.' : PRIORITY_LABELS[k], value: kpis.issues.byPriority[k] ?? 0 }))}
                   focalKey="critical"
                 />
               </DashCard>

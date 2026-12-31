@@ -2,7 +2,8 @@ import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { DESKTOP_QUERY, useMediaQuery } from '../../lib/hooks/use-media-query';
-import { useCountUpOnView } from '../../lib/hooks/use-count-up';
+import { useCountUpOnView, useInViewOnce } from '../../lib/hooks/use-count-up';
+import { AnimatedNumber } from '../ui/AnimatedNumber';
 
 // Building blocks for the dashboard canvas used by the Risk and Reports
 // pages: a soft gradient page, oversized rounded cards, thin oversized
@@ -60,8 +61,8 @@ export function BigStat({ value, label, icon, onClick, actionLabel }: {
   onClick?: () => void;
   actionLabel?: string;
 }) {
-  const [ref, counted] = useCountUpOnView<HTMLSpanElement>(typeof value === 'number' ? value : null);
-  const shownValue = typeof value === 'number' ? (counted ?? value) : value;
+  const [ref, seen] = useInViewOnce<HTMLSpanElement>();
+  const shownValue = typeof value === 'number' ? <AnimatedNumber value={seen ? value : 0} /> : value;
   const body = (
     <>
       <span ref={ref} className="flex items-end gap-2">
