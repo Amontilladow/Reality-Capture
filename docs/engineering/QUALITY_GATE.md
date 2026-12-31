@@ -38,9 +38,21 @@ Other workflows (Android, Windows agents, GIS preparation, converter builds, Lig
 | 3 | Critical workflows: access control, Documents Hub, IFC lifecycle, NEXUS, tasks and issues | Done |
 | 4 | Browser tests with Playwright | Done |
 | 5 | Blocking dependency audits, code scanning, pinned actions in every workflow | Done |
-| 6 | Quality Gate required on `main`; deployment waits for it | Planned, needs the owner's approval |
+| 6 | Quality Gate required on `main` | Done |
 
-**Until phase 6, GitHub reports the gate but does not enforce it.**
+What was built, with the results: [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md).
+
+### Protection of `main`
+
+GitHub enforces these for everyone, administrators included:
+
+1. A change reaches `main` only through a pull request whose **Quality Gate** has passed.
+2. The pull request must contain the latest `main`. Two changes that each pass alone can still break each other, so after one merge the other open pull requests are updated and tested again.
+3. No force-push to `main`, and it cannot be deleted.
+
+Render deploys each commit on `main` at once. It does not wait for the checks there, because the same code has just passed them in the pull request. Do not set Render to "After CI Checks Pass": the post-deploy health check is itself a check on that commit and waits for the deployment, so neither would start.
+
+If a job in the gate is renamed, keep the name `Quality Gate` for the last one. GitHub looks for that name.
 
 ## 3. Release rules
 
