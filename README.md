@@ -180,6 +180,9 @@ curl -X POST http://localhost:3000/api/v1/auth/login \
 
 ## Verification status
 
+How changes are tested and released: [Quality Gate](docs/engineering/QUALITY_GATE.md). How to run and debug
+the tests: [Testing Runbook](docs/engineering/TESTING_RUNBOOK.md).
+
 Continuous integration (`.github/workflows/ci.yml`) runs, on every PR and
 push to `main`, against real repository scripts (no `|| true`, no
 suppressed failures): install, build `@engineeringos/types`, typecheck,

@@ -16,6 +16,13 @@ export default mergeConfig(
       setupFiles: ['./src/test/setup.ts'],
       css: false,
       exclude: ['node_modules/**', 'dist/**', 'e2e/**'],
+      // Counts files no test loads, so untested pages lower the figure instead of vanishing from it.
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/types-tests/**', 'src/**/*.d.ts'],
+        reporter: ['json-summary', 'lcov'],
+      },
     },
   }),
 );
