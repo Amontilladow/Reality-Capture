@@ -73,6 +73,21 @@ export function documentDownloadBlockReason(
   return null;
 }
 
+/** What the signed-in user may do in one project's Documents Hub. Computed by the server, from the same rules as its routes. */
+export interface DocumentHubPermissions {
+  /** Add drawings, documents and revisions, and submit consultant comments. */
+  add: boolean;
+  /** Organizations, package details and the import review queue. */
+  edit: boolean;
+  /** Correct one drawing's register details. Wider than `edit`: the Construction Team may do this too. */
+  editDetails: boolean;
+  changeContractor: boolean;
+  /** Set approval statuses and settle revision conflicts. */
+  approve: boolean;
+  /** Delete drawings and import activity. */
+  delete: boolean;
+}
+
 export function canDeleteDrawingByRole(role: CompanyRole): boolean {
   return DRAWING_DELETE_COMPANY_ROLES.includes(role);
 }

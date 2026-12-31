@@ -10,7 +10,7 @@ configure({ asyncUtilTimeout: 8000 });
 const api = vi.hoisted(() => ({
   listSiteDrawings: vi.fn(), getSiteDrawingFilterOptions: vi.fn(), getSiteDrawingSourceHealth: vi.fn(), getSiteDrawingDashboardStats: vi.fn(),
   listOfflinePackages: vi.fn(), revalidateOfflinePackage: vi.fn(), listReviewQueue: vi.fn(), getDocumentHubCounts: vi.fn(),
-  getSiteDrawing: vi.fn(), listSiteDrawingRevisions: vi.fn(), getSiteDrawingNotifyMe: vi.fn(), getCanAddDocuments: vi.fn(),
+  getSiteDrawing: vi.fn(), listSiteDrawingRevisions: vi.fn(), getSiteDrawingNotifyMe: vi.fn(), getDocumentPermissions: vi.fn(),
 }));
 vi.mock('../../lib/api/project-contractors.api', () => ({
   listProjectContractors: vi.fn().mockResolvedValue([{ id: 'c1', name: 'Al Shams Contracting', partyType: 'main_contractor', isActive: true }]),
@@ -48,7 +48,7 @@ describe('Site Drawing Hub: register first, packages one tap away', () => {
     api.listOfflinePackages.mockResolvedValue([]);
     api.listReviewQueue.mockResolvedValue([]);
     api.getDocumentHubCounts.mockResolvedValue(undefined);
-    api.getCanAddDocuments.mockResolvedValue({ canAdd: true });
+    api.getDocumentPermissions.mockResolvedValue({ add: true, edit: true, editDetails: true, changeContractor: true, approve: true, delete: true });
   });
 
   it('opens on the register, with its search, selection and the drawing rows', async () => {
@@ -70,22 +70,34 @@ describe('Site Drawing Hub: register first, packages one tap away', () => {
     expect(await screen.findByRole('menuitem', { name: 'Register a drawing' })).toBeInTheDocument();
   });
 
-  it.each([['/projects/p1/site-drawings?new=1'], ['/projects/p1/site-drawings?category=METHOD_STATEMENT&new=1']])('offers no way to add to someone the server would refuse: %s', async (path) => {
-    api.getCanAddDocuments.mockResolvedValue({ canAdd: false });
+  it.each([['/projects/p1/site-drawings?new=1'], ['/projects/p1/site-drawings?category=METHOD_STATEMENT&new=1']])('offers no action the server would refuse: %s', async (path) => {
+    api.getDocumentPermissions.mockResolvedValue({ add: false, edit: false, editDetails: false, changeContractor: false, approve: false, delete: false });
     renderHub(path);
     await screen.findAllByText('COL-001');
-    await vi.waitFor(() => expect(api.getCanAddDocuments).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api.getDocumentPermissions).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'More drawing actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Export to Excel' })).toBeInTheDocument();
-    for (const name of ['Import package', 'Register a drawing', 'Upload document']) {
+    for (const name of ['Import package', 'Register a drawing', 'Upload document', 'Organizations', 'Select drawings']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
       expect(screen.queryByRole('menuitem', { name })).not.toBeInTheDocument();
     }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument(); // no bulk action, so nothing to select for
+  });
+
+  it.each([[true], [false]])('the selection bar offers status changes and deleting only to people who may: %s', async (may) => {
+    api.getDocumentPermissions.mockResolvedValue({ add: true, edit: true, editDetails: true, changeContractor: true, approve: may, delete: may });
+    renderHub();
+    fireEvent.click(await screen.findByRole('button', { name: 'Select drawings' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select drawing COL-001' }));
+    expect(await screen.findByText('1 selected')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit with consultant comments' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: 'Delete selected' })).toHaveLength(may ? 1 : 0);
+    expect(screen.queryAllByLabelText('Set status for selected drawings')).toHaveLength(may ? 1 : 0);
   });
 
   it('keeps the actions when the server cannot be asked', async () => {
-    api.getCanAddDocuments.mockRejectedValue(new Error('offline'));
+    api.getDocumentPermissions.mockRejectedValue(new Error('offline'));
     renderHub();
     expect(await screen.findByRole('button', { name: 'Import package' })).toBeInTheDocument();
   });
@@ -115,7 +127,7 @@ describe('Projects Documents Hub: category and discipline tabs', () => {
     api.listOfflinePackages.mockResolvedValue([]);
     api.listReviewQueue.mockResolvedValue([]);
     api.getDocumentHubCounts.mockResolvedValue(undefined);
-    api.getCanAddDocuments.mockResolvedValue({ canAdd: true });
+    api.getDocumentPermissions.mockResolvedValue({ add: true, edit: true, editDetails: true, changeContractor: true, approve: true, delete: true });
   });
 
   it('opens on Site Drawings, named Projects Documents Hub, with the six category tabs', async () => {

@@ -36,13 +36,15 @@ test('a drawing is registered, opened and found by someone on site', async ({ pa
     return dark;
   })).toBeGreaterThan(50);
 
-  // Site staff cannot add drawings, so nothing offers it: not the open drawing, the hub, or a direct link to the form.
+  // Site staff may correct a drawing's details and nothing else, so nothing else is offered: not on the open drawing,
+  // in the hub, or by a direct link to the form.
   await expect(reader.getByRole('button', { name: 'Revision history' })).toBeVisible();
-  await expect(reader.getByRole('button', { name: 'Add revision' })).toBeHidden();
+  await expect(reader.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  for (const name of ['Add revision', 'Re-extract', 'Delete drawing', 'Code A – Approved']) await expect(reader.getByRole('button', { name })).toBeHidden();
   await reader.goto(`${hub}?new=1`);
   await reader.getByRole('button', { name: 'More drawing actions' }).click();
   await expect(reader.getByRole('menuitem', { name: 'Export to Excel' })).toBeVisible();
-  await expect(reader.getByRole('menuitem', { name: 'Register a drawing' })).toBeHidden();
+  for (const name of ['Register a drawing', 'Organizations']) await expect(reader.getByRole('menuitem', { name })).toBeHidden();
   await expect(reader.getByRole('button', { name: 'Import package' })).toBeHidden();
   await expect(reader.getByRole('dialog')).toBeHidden();
   await site.close();

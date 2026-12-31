@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { AuthenticatedUser, PaginationQuery, SiteDrawingWorkflowStatus, DocumentCategory, DisciplineTab, ContractorPartyType } from '@engineeringos/types';
-import { canDeleteDrawingByRole, canEditDrawingDetailsByRole, canDownloadDrawingPdfByRole } from '@engineeringos/types';
+import type { AuthenticatedUser, PaginationQuery, SiteDrawingWorkflowStatus, DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubPermissions } from '@engineeringos/types';
+import { canDeleteDrawingByRole, canEditDrawingDetailsByRole, canDownloadDrawingPdfByRole, SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { OrgCategoryPermissionService } from '../../common/authorization/org-category-permission.service';
 import { SiteRoleService } from '../../common/authorization/site-role.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
@@ -163,15 +163,31 @@ export class SiteDrawingsController {
     return ok(await this.svc.getFilterOptions(u.companyId, pid, documentCategory));
   }
 
-  // The same answer as the guards on every @RequireCategoryAction('drawings', 'create') route here, so the web app
-  // offers those actions only to people they will work for. roles.stack.ts holds the two together.
-  @Get('can-add')
-  @ApiOperation({ summary: 'Whether the signed-in user may add drawings, documents and revisions to this project' })
-  async canAdd(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    if (await this.siteRole.isRestricted(u, pid)) return ok({ canAdd: false });
-    const canAdd = (await this.orgPerm.canPerformAction(u, pid, 'drawings', 'create'))
-      || (await this.projectAuth.hasProjectPermission(u, pid, 'manage_project_records'));
-    return ok({ canAdd });
+  // The same answers as the guards and checks on the routes here and in the import, package, bulk status, revision
+  // conflict and engineering review controllers, so the web app offers an action only to people it will work for.
+  // roles.stack.ts holds the two together.
+  @Get('my-permissions')
+  @ApiOperation({ summary: 'What the signed-in user may do in this project\'s Documents Hub' })
+  async myPermissions(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
+    const [siteRestricted, granted, create, edit, approve] = await Promise.all([
+      this.siteRole.isRestricted(u, pid),
+      this.projectAuth.hasProjectPermission(u, pid, 'manage_project_records'),
+      this.orgPerm.canPerformAction(u, pid, 'drawings', 'create'),
+      this.orgPerm.canPerformAction(u, pid, 'drawings', 'edit'),
+      this.orgPerm.canPerformAction(u, pid, 'drawings', 'approve'),
+    ]);
+    const may = (byRole: boolean) => !siteRestricted && (granted || byRole);
+    const correctDetails = edit || canEditDrawingDetailsByRole(u.companyRole);
+    const permissions: DocumentHubPermissions = {
+      add: may(create),
+      edit: may(edit),
+      // The one write here that SiteRoleRestrictionGuard leaves open to the restricted company roles.
+      editDetails: may(correctDetails) || (SITE_RESTRICTED_COMPANY_ROLES.includes(u.companyRole) && correctDetails),
+      changeContractor: may(correctDetails),
+      approve: may(approve),
+      delete: may(canDeleteDrawingByRole(u.companyRole)),
+    };
+    return ok(permissions);
   }
 
   @Get('hub-counts')

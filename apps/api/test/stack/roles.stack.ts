@@ -21,9 +21,46 @@ describe('what each role may do', () => {
       addDocument: await post(s, '/documents', document),
       uploadDrawing: await post(s, '/site-drawings/upload-url', { filename: 'a.pdf' }),
       uploadModel: await post(s, '/bim/models/upload-url', { filename: 'a.ifc' }),
-      offeredDrawingUpload: (await s.call('GET', `${project}/site-drawings/can-add`, { token: s.token })).body!.data.canAdd,
       read: (await s.call('GET', `${project}/issues`, { token: s.token })).status,
-    }).toEqual({ raiseIssue, addDocument, uploadDrawing, offeredDrawingUpload: uploadDrawing === 201, uploadModel, read: 200 });
+    }).toEqual({ raiseIssue, addDocument, uploadDrawing, uploadModel, read: 200 });
+  });
+
+  // The web app shows a Documents Hub action only if my-permissions says so. Each answer is compared with what the
+  // routes behind it really do. Nothing exists under this id, so an allowed request finds nothing and changes nothing.
+  // (The package route answers 503 here: the test system has no package details table while its migration is held.)
+  const none = 'a0000000-0000-4000-8000-0000000000ff';
+  const hub = `${project}/site-drawings`;
+  const routes: Record<string, [string, string, object?][]> = {
+    add: [['POST', `${hub}/${none}/re-extract`]],
+    edit: [['DELETE', `${hub}/org-mappings/${none}`], ['PUT', `${project}/site-drawing-packages/by-batch/${none}`, { name: 'x' }], ['PATCH', `${hub}/import-batches/review-queue/${none}/confirm-as-revision`, { reviewNotes: 'x' }]],
+    editDetails: [['PATCH', `${hub}/${none}`, { drawingTitle: 'x' }]],
+    changeContractor: [['PATCH', `${hub}/${none}/contractor`, { contractorId: none }]],
+    approve: [
+      ['PATCH', `${hub}/${none}/revisions/${none}/workflow-status`, { workflowStatus: 'APPROVED' }],
+      ['POST', `${project}/site-drawing-bulk-status/preview`, { drawingIds: [none], packageKeys: [], workflowStatus: 'APPROVED' }],
+      ['PATCH', `${hub}/revision-conflicts/${none}`, { action: 'KEEP_EXISTING', note: 'x' }],
+    ],
+    delete: [['DELETE', `${hub}/${none}`], ['DELETE', `${hub}/import-activity/${none}`]],
+  };
+  it.each([
+    ['admin@a.test', ['add', 'edit', 'editDetails', 'changeContractor', 'approve', 'delete']],
+    ['lead@a.test', ['add', 'edit', 'editDetails', 'changeContractor', 'approve', 'delete']],
+    ['control@a.test', ['add', 'edit', 'editDetails', 'changeContractor', 'approve']],
+    ['office@a.test', ['editDetails', 'changeContractor']],
+    ['builder@a.test', ['editDetails']],
+    ['client@a.test', []],
+    ['member@a.test', []],
+  ])('%s is offered exactly the drawing actions the server accepts', async (email, expected) => {
+    const s = await signIn(email);
+    const offered = (await s.call('GET', `${hub}/my-permissions`, { token: s.token })).body!.data as Record<string, boolean>;
+    expect(Object.keys(offered).filter((k) => offered[k])).toEqual(expected);
+    expect(Object.keys(offered).sort()).toEqual(Object.keys(routes).sort());
+    for (const [action, calls] of Object.entries(routes)) {
+      for (const [method, path, body] of calls) {
+        const { status } = await s.call(method, path, { token: s.token, body });
+        expect({ method, path, refused: status === 403, understood: [200, 201, 404, 403, 503].includes(status) }).toEqual({ method, path, refused: !offered[action], understood: true });
+      }
+    }
   });
 
   it('lets nobody below the administrators hand out permissions, not even to themselves', async () => {
@@ -45,7 +82,7 @@ describe('a change of access applies to a session that is already open', () => {
 
   it('granting and revoking a permission', async () => {
     const office = await signIn('office@a.test'); // only a company admin can be given one
-    const offered = async () => (await office.call('GET', `${project}/site-drawings/can-add`, { token: office.token })).body!.data.canAdd;
+    const offered = async () => (await office.call('GET', `${project}/site-drawings/my-permissions`, { token: office.token })).body!.data.add;
     expect(await offered()).toBe(false);
     expect(await post(office, '/documents', document)).toBe(403);
     expect((await adminDoes('POST', `${project}/permission-grants`, { userId: userId(5), permission: 'manage_project_records' })).status).toBe(400);
