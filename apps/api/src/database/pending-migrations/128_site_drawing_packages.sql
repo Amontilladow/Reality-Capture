@@ -53,7 +53,10 @@ BEGIN
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %I', t);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation ON %I USING (company_id = current_setting(''app.current_company_id'', true)::UUID)',
+      -- CASE form from migration 052: an empty company setting on a reused connection matches no rows, not an error.
+      'CREATE POLICY tenant_isolation ON %I USING ('
+      'CASE WHEN current_setting(''app.current_company_id'', true) = '''' THEN false '
+      'ELSE company_id = current_setting(''app.current_company_id'', true)::UUID END)',
       t
     );
     EXECUTE format('DROP POLICY IF EXISTS system_bypass ON %I', t);
