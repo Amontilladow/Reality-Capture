@@ -20,7 +20,7 @@ export function AnswerText({ text }: { text: string }) {
   return (
     <div className="space-y-2">
       {blocks.map((b, i) => (b.bullets ? (
-        <ul key={i} className="list-disc pl-5 space-y-1">
+        <ul key={i} className="list-disc pl-6 space-y-2">
           {b.lines.map((line, j) => <li key={j}>{inline(line.replace(BULLET, ''))}</li>)}
         </ul>
       ) : (
