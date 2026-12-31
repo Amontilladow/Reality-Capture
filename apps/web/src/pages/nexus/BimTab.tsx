@@ -19,7 +19,7 @@ export default function BimTab({ projectId }: { projectId: string }) {
     // The link is signed; refetching would reload the whole model.
     enabled: !!modelId, staleTime: Infinity, refetchOnWindowFocus: false,
   });
-  useEffect(() => { setReady(false); setSelected([]); setPicked(null); setPage(1); }, [modelId]);
+  useEffect(() => { setReady(false); setSelected([]); setPicked(null); setFocus(null); setPage(1); }, [modelId]);
 
   const search = useInput();
   const [ifcType, setIfcType] = useState('');
@@ -28,6 +28,8 @@ export default function BimTab({ projectId }: { projectId: string }) {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
+  // An element chosen from the list, marked in its own colour so it can be found in the model.
+  const [focus, setFocus] = useState<string | null>(null);
   const filters = { search: search.value, ifcType, storey, mapped };
   const elements = useQuery({
     queryKey: nexusKeys.of(projectId, 'elements', modelId, search.value, ifcType, storey, mapped, page),
@@ -72,21 +74,28 @@ export default function BimTab({ projectId }: { projectId: string }) {
   useEffect(() => {
     const v = viewer.current;
     if (!ready || !v) return;
+    const focused = focus ? [{ guids: [focus], color: '#8b5cf6' }] : [];
     if (!states) {
       void v.setHiddenGuids([]);
-      void v.applyStatusOverlay(selected.length ? [{ guids: selected, color: '#3b82f6' }] : []);
+      void v.applyStatusOverlay([{ guids: selected.filter((g) => g !== focus), color: '#3b82f6' }, ...focused]);
       return;
     }
     const groups = (Object.keys(STATE_COLORS) as ElementState[]).map((s) => ({ color: STATE_COLORS[s], guids: [...states].filter(([, x]) => x === s).map(([g]) => g) }));
-    void v.setHiddenGuids(hideFuture ? groups[0].guids : []).then(() => v.applyStatusOverlay(hideFuture ? groups.slice(1) : groups));
-  }, [ready, states, selected, hideFuture]);
+    void v.setHiddenGuids(hideFuture ? groups[0].guids : []).then(() => v.applyStatusOverlay([...(hideFuture ? groups.slice(1) : groups), ...focused]));
+  }, [ready, states, selected, hideFuture, focus]);
 
   if (models.isError) return <Note>{apiErrorMessage(models.error)}</Note>;
   if (!models.data) return <Note>Loading…</Note>;
   if (!model) return <Note>No processed IFC model yet. Upload one under Reality Capture, BIM Models.</Note>;
 
   const toggle = (guid: string) => setSelected((s) => (s.includes(guid) ? s.filter((g) => g !== guid) : [...s, guid]));
-  const show = (guid: string) => { setPicked(guid); void viewer.current?.selectByGuid(guid); };
+  const show = (guid: string) => { setPicked(guid); setFocus(guid); };
+  // In the model each click adds or removes an element; in a 4D view it only shows its details.
+  const clickInModel = (guid: string | null) => {
+    setPicked(guid);
+    setFocus(null);
+    if (guid && view === 'select') toggle(guid);
+  };
   const linkedTo = (code: string) => simulation.data?.activities.find((a) => a.code === code)?.guids ?? [];
   const older = models.data.filter((m) => m.id !== modelId);
 
@@ -119,9 +128,12 @@ export default function BimTab({ projectId }: { projectId: string }) {
         <div className="xl:col-span-2 min-w-0 space-y-4">
           <div className="panel relative h-[560px] overflow-hidden">
             {viewerData.data?.fragmentsUrl
-              ? <BimViewer key={modelId} ref={viewer} fragmentsUrl={viewerData.data.fragmentsUrl} onModelReady={() => setReady(true)} onSelect={setPicked} />
+              ? <BimViewer key={modelId} ref={viewer} fragmentsUrl={viewerData.data.fragmentsUrl} onModelReady={() => setReady(true)} onSelect={clickInModel} multiSelect />
               : <p className="p-4 text-sm text-ink-500">{viewerData.isError ? apiErrorMessage(viewerData.error) : 'Loading model…'}</p>}
           </div>
+          <p className="text-sm text-ink-500">{view === 'select'
+            ? `Click elements in the model to add or remove them. ${selected.length} selected.`
+            : 'Turn the 4D view off to change the selection in the model.'}</p>
           <Section title="4D sequence" actions={(
             <select aria-label="4D view" className="field-input w-64" value={view} onChange={(e) => { setView(e.target.value as typeof view); setPlaying(false); }}>
               <option value="select">Off (show selection)</option>

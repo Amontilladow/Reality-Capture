@@ -212,4 +212,26 @@ describe('BimViewer', () => {
     await waitFor(() => expect(onPick).toHaveBeenCalledTimes(2));
     expect(onPick.mock.calls[1][0]).toMatchObject({ snapped: true, x: 0, z: 0 });
   });
+
+  it('paints nothing on click when the caller keeps the selection, and still reports the element', async () => {
+    const onSelect = vi.fn();
+    const { container } = await renderLoaded({ onSelect, multiSelect: true });
+    h.state.fragments.raycast.mockResolvedValue({ localId: 7, point: new THREE.Vector3(), fragments: { modelId: 'main' } });
+    const surface = container.querySelector('.h-full.w-full > div') as HTMLElement;
+    fireEvent.pointerDown(surface);
+    fireEvent.click(surface);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith('guid-hit'));
+    expect(h.state.fragments.highlight).not.toHaveBeenCalled();
+  });
+
+  it('applies overlay changes one at a time, so an earlier selection is always cleared', async () => {
+    const { ref } = await renderLoaded();
+    await act(async () => {
+      await Promise.all([
+        ref.current!.applyStatusOverlay([{ guids: ['a'], color: '#000000' }]),
+        ref.current!.applyStatusOverlay([{ guids: ['a', 'b'], color: '#000000' }]),
+      ]);
+    });
+    expect(h.state.fragments.resetHighlight).toHaveBeenCalledTimes(1);
+  });
 });
