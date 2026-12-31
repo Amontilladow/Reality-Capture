@@ -15,6 +15,7 @@ import { projectKeys } from '../lib/query-keys';
 interface ChatMessage extends AssistantMessage {
   blocked?: boolean;
   draft?: AskAssistantResponse['draft'];
+  notice?: string;
 }
 
 export default function AssistantPage() {
@@ -89,7 +90,7 @@ export default function AssistantPage() {
       setMessages((prev) => [
         ...prev,
         { role: 'user', content: q },
-        { role: 'assistant', content: result.answer, blocked: result.blocked, draft: result.draft },
+        { role: 'assistant', content: result.answer, blocked: result.blocked, draft: result.draft, notice: result.notice },
       ]);
       setQuestion('');
       setError('');
@@ -181,6 +182,7 @@ export default function AssistantPage() {
                       Review draft {m.draft.type === 'rfi' ? 'RFI' : m.draft.type === 'issue' ? 'issue' : 'snag item'}
                     </button>
                   )}
+                  {m.notice && <p className="mt-2 text-xs text-ink-500">{m.notice}</p>}
                 </div>
               )}
             </div>

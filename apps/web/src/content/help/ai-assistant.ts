@@ -52,7 +52,7 @@ export const aiAssistantArticles: HelpArticle[] = [
     category: 'ai-assistant',
     title: 'Protecting confidential project information',
     summary: 'What happens to your questions and this project\'s data.',
-    whatItDoes: 'Your questions and the project data the assistant reads to answer them are sent to the AI provider configured for your account -- either M4OS\'s own default provider, or, if you\'ve connected one yourself under "AI Provider" settings, your own OpenAI-compatible, Ollama, or custom endpoint.',
+    whatItDoes: 'Your questions and the project data the assistant reads to answer them are sent to the AI provider configured for your account -- either M4OS\'s own default provider, or, if you\'ve connected one yourself under "AI Provider" settings, your own OpenAI-compatible, Ollama, or custom endpoint. If your own provider runs out of credit or rejects its key, M4OS AI (Cloudflare) can answer instead; it then receives that question and its project data, and a note under the answer tells you.',
     commonMistakes: ['Pasting information into a question that you wouldn\'t want sent to whichever AI provider is active for your account.'],
     relatedSlugs: ['understanding-ai-limitations'],
     keywords: ['ai privacy', 'confidential information'],
@@ -74,7 +74,7 @@ export const aiAssistantArticles: HelpArticle[] = [
     summary: 'The assistant doesn\'t answer, or shows a blocked/limit message.',
     troubleshootingSteps: [
       { problem: 'A warning banner appears instead of an answer', likelyCause: 'The question was judged off-topic for this project, or you\'ve reached your daily request limit (shown at the top of the page).', fix: 'Rephrase the question to be specifically about this project\'s own RFIs, issues, snagging, risk, progress, or documents. If you\'ve hit the daily limit, try again the next day.' },
-      { problem: 'Using a connected custom AI provider and getting errors', likelyCause: 'The custom endpoint is unreachable or misconfigured.', fix: 'Check the connection under "AI Provider" settings, or switch back to the default provider.' },
+      { problem: 'Using a connected custom AI provider and getting errors', likelyCause: 'The custom endpoint is unreachable or misconfigured. If it only ran out of credit or its key was rejected, M4OS AI normally answers instead and a note under the answer says so.', fix: 'Check the connection under "AI Provider" settings, or switch back to the default provider.' },
     ],
     relatedSlugs: ['understanding-ai-limitations'],
     keywords: ['ai not responding', 'ai error'],

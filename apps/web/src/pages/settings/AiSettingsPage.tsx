@@ -85,7 +85,9 @@ export default function AiSettingsPage() {
           title="AI mode"
           description={<>
             By default, the AI Assistant runs on RealityCapture’s own AI provider, nothing to set up.
-            Connect your own provider to run the assistant on your account instead. Either way, the
+            Connect your own provider to run the assistant on your account instead. If your provider runs out
+            of credit or rejects its key, RealityCapture AI (Cloudflare) answers instead, and receives those
+            questions and the project data they need. Either way, the
             assistant only answers within RealityCapture's own rules: the same domain guard, tools, and
             project permissions apply regardless of which provider answers.
           </>}

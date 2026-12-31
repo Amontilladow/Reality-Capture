@@ -41,6 +41,8 @@ export interface AskAssistantResponse {
   blocked?: boolean;
   draft?: { type: 'rfi'; fields: RfiDraftFields } | { type: 'issue'; fields: IssueDraftFields } | { type: 'snag'; fields: SnagDraftFields };
   toolsUsed: string[];
+  // Set when M4OS AI answered because the person's own provider could not.
+  notice?: string;
   remainingQuota: { dailyUsed: number; dailyLimit: number };
 }
 

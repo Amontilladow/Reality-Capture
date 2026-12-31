@@ -78,6 +78,8 @@ The `.catch()` swallows **any** error from BYO resolution: not just "no connecti
 | **B. Keep the fallback, but gate it** | Fallback still happens, but only if the company has explicitly opted in, with a configurable spend/request cap on fallback usage specifically, and a notification to the company admin when it occurs | Needs new schema (a `byo_fallback_approved` flag + a cap counter) and a notification path, so more than a trivial fix |
 | **C. Keep current behavior** | No change | Zero cost, but the risk above stands as documented |
 
+**Update, 31 Dec 2026 (approved by the owner):** when a connected provider has no credit or rejects its key, the assistant answers from Cloudflare Workers AI's free allowance, inside the per-role limits, and says so under the answer. It never moves to the paid `AI_PROVIDER` for this. The `.catch()` case above is unchanged.
+
 **Recommendation:** Option A is the smallest, safest change and directly matches this phase's own mandatory rule ("prevent automatic fallback to a paid provider unless that provider and its spending limit have been explicitly approved"). A BYO user who configured their own provider has not approved the platform's provider as a fallback, so silently using it violates that rule as written today. **This is flagged for your approval, not implemented in this pass**, since it changes user-facing error behavior for an edge case (BYO outages) that wasn't in scope for a "fix only clearly safe defects" pass without a decision.
 
 ## 6. Configurable budgets and alerts: NOT implemented
