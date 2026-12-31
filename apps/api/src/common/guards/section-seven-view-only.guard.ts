@@ -15,11 +15,15 @@ import { apiPath } from '../../config/api-prefix';
 const VIEW_ONLY_MODULE_PATTERN =
   apiPath(String.raw`\/projects\/[^/]+\/(risk|reports|progress-reports|snag-items|captures|reality)(\/|$)`);
 
+const RISK_EXPORT_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/risk\/pdf$`);
+
 /** Whether this rule refuses a write to this address. Shared with ProjectCapabilitiesService. */
 export function sectionSevenBlocksWrite(companyRole: CompanyRole, path: string): boolean {
   if (!SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(companyRole)) return false;
   // Express routes ignore letter case and a trailing slash, so compare the address the same way.
-  return VIEW_ONLY_MODULE_PATTERN.test(path.toLowerCase().replace(/\/+$/, ''));
+  const address = path.toLowerCase().replace(/\/+$/, '');
+  // Exporting the risk report changes nothing: management may (owner, 31 Dec 2026).
+  return VIEW_ONLY_MODULE_PATTERN.test(address) && !RISK_EXPORT_PATH_PATTERN.test(address);
 }
 
 @Injectable()

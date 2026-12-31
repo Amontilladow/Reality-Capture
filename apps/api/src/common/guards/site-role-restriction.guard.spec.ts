@@ -1,6 +1,6 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { SiteRoleRestrictionGuard } from './site-role-restriction.guard';
+import { SiteRoleRestrictionGuard, restrictedRoleMayWrite } from './site-role-restriction.guard';
 import type { SiteRoleService } from '../authorization/site-role.service';
 
 function makeContext(opts: { user?: unknown; method: string; path: string; params?: Record<string, string>; routePath?: string }) {
@@ -180,5 +180,30 @@ describe('SiteRoleRestrictionGuard', () => {
       }));
       expect(siteRole.isRestricted).toHaveBeenCalledWith(siteEngineerUser, projectId);
     });
+  });
+});
+
+describe('site captures and WIRs for restricted people', () => {
+  const url = (rest: string) => `/api/v1${rest}`;
+
+  it('lets them add a capture and nothing else on captures', () => {
+    for (const role of ['project_engineer', 'civil_engineer'] as const) {
+      for (const path of ['/projects/p1/captures', '/projects/p1/captures/upload-url', '/captures/sync']) {
+        expect(restrictedRoleMayWrite(role, 'POST', url(path))).toBe(true);
+      }
+      expect(restrictedRoleMayWrite(role, 'PATCH', url('/projects/p1/captures/c1'))).toBe(false);
+      expect(restrictedRoleMayWrite(role, 'POST', url('/projects/p1/captures/bulk-delete'))).toBe(false);
+    }
+  });
+
+  it('lets the construction team raise a QA/QC record and attach to it, not respond, confirm or delete', () => {
+    for (const path of ['qaqc', 'qaqc/q1/attachments', 'qaqc/q1/attachments/upload-url', 'qaqc/q1/captures']) {
+      expect(restrictedRoleMayWrite('construction_manager', 'POST', url(`/projects/p1/${path}`))).toBe(true);
+      // A site engineer by project role is not part of this.
+      expect(restrictedRoleMayWrite('civil_engineer', 'POST', url(`/projects/p1/${path}`))).toBe(false);
+    }
+    for (const path of ['qaqc/q1/respond', 'qaqc/q1/confirm', 'qaqc/bulk-delete']) {
+      expect(restrictedRoleMayWrite('construction_manager', 'POST', url(`/projects/p1/${path}`))).toBe(false);
+    }
   });
 });

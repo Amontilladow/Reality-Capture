@@ -19,7 +19,7 @@ export const qaqcArticles: HelpArticle[] = [
     whenToUse:
       'NCR: record a non-conformance. SOR: record a site observation. WIR: request an inspection of completed work before it is covered or proceeds. MIR: request inspection and acceptance of a material before it is used.',
     whoCanUse:
-      'NCR and SOR are raised by the QA/QC team and answered by the construction team (and subcontractors). WIR and MIR are raised by the construction team and answered by the QA/QC team and supervision inspectors. QA/QC confirms every record type. Company admins and super admins can always act.',
+      'NCR and SOR are raised by the QA/QC team and answered by the construction team (and subcontractors). WIR and MIR are raised by the construction team (a WIR by the Construction Manager and Project Engineers, not the Project Manager or Project Director; the Engineering Manager may also raise an NCR) and answered by the QA/QC team and supervision inspectors. QA/QC confirms every record type. Company admins and super admins can always act.',
     requiredPermissions: 'Role based, not project-permission based. Deleting a record is limited to company admins and super admins.',
     steps: [
       'Open the project, expand "Quality" and select "QA/QC". The landing page shows one card per record type with open, total and closed counts.',

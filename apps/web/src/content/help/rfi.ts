@@ -8,7 +8,7 @@ export const rfiArticles: HelpArticle[] = [
     title: 'Understanding RFI',
     summary: 'What an RFI is and how it moves from open to closed.',
     whatItDoes: 'An RFI (Request for Information) is a formal question raised against a project. An RFI raised from the New RFI form starts as Open straight away (there is no separate draft step). It is then responded to (Answered), optionally sent for review (PMC/client sign-off), and closed, or voided if it is no longer needed. It can be sent back for clarification at various points before it is closed. Closing is final: a closed RFI can never be reopened or voided.',
-    whoCanUse: 'Any project member can create an RFI. Responding, sending for review, deciding a review, and closing require specific permissions -- see the individual action articles.',
+    whoCanUse: 'Project members can create an RFI, except a Project Manager or Project Director, and site staff restricted to Issues, Snagging and captures. Responding, sending for review, deciding a review, and closing require specific permissions -- see the individual action articles.',
     relatedSlugs: ['creating-an-rfi', 'submitting-an-rfi', 'tracking-rfi-status'],
     keywords: ['rfi', 'request for information'],
   },

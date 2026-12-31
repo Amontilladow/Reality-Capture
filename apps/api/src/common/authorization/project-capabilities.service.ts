@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  PROJECT_CAPABILITIES, type AuthenticatedUser, type OrgAction, type OrgModule, type ProjectCapabilities,
+  PROJECT_CAPABILITIES, isRoleRefused, type AuthenticatedUser, type OrgAction, type OrgModule, type ProjectCapabilities,
   type ProjectCapability, type ProjectPermission,
 } from '@engineeringos/types';
 import { apiUrl } from '../../config/api-prefix';
@@ -50,6 +50,7 @@ export const CAPABILITY_RULES: Record<ProjectCapability, Rule> = {
   floorPlansCreate: { method: 'POST', path: 'drawings', category: ['drawings', 'create'], permissions: records },
   floorPlansEdit: { method: 'POST', path: 'drawings/x/pins', category: ['drawings', 'edit'], permissions: records },
   floorPlansDelete: { method: 'DELETE', path: 'drawings/x', permissions: records },
+  qaqcRespond: { method: 'POST', path: 'qaqc/x/respond' },
   snagsContribute: { method: 'POST', path: 'snag-items/x/activities' },
   rfisComment: { method: 'POST', path: 'rfis/x/comments' },
   emailSend: { method: 'POST', path: 'emails' },
@@ -93,7 +94,7 @@ export class ProjectCapabilitiesService {
     };
 
     const result = {} as ProjectCapabilities;
-    for (const name of PROJECT_CAPABILITIES) result[name] = (!subcontractor || SUBCONTRACTOR_MAY.has(name)) && await allowed(CAPABILITY_RULES[name]);
+    for (const name of PROJECT_CAPABILITIES) result[name] = !isRoleRefused(user.companyRole, name) && (!subcontractor || SUBCONTRACTOR_MAY.has(name)) && await allowed(CAPABILITY_RULES[name]);
     return result;
   }
 }

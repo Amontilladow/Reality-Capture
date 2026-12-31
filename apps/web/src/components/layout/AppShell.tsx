@@ -93,7 +93,7 @@ export function AppShell() {
   });
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
   const ownerStatus = usePlatformOwnerStatus();
-  const viewer: NavViewer = { owner: ownerStatus.data, toolboxRole: canUseToolboxByRole(user?.companyRole), isSuperAdmin };
+  const viewer: NavViewer = { owner: ownerStatus.data, toolboxRole: canUseToolboxByRole(user?.companyRole), isSuperAdmin, companyRole: user?.companyRole };
   const effectiveProjectNavGroups = projectNav(viewer, isSubcontractor);
   const companyNavGroups = companyNav(viewer);
 
@@ -254,9 +254,10 @@ export function HelpCard() {
 // Phones: the bottom tab bar (thumb reach, always visible; nav-config's
 // phoneTabs), plus "More" for the full menu drawer.
 function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string; subcontractor: boolean; onMore: () => void }) {
-  const isSuperAdmin = useAuthStore((s) => s.user?.companyRole === 'super_admin');
+  const companyRole = useAuthStore((s) => s.user?.companyRole);
+  const isSuperAdmin = companyRole === 'super_admin';
   const base = projectId ? `/projects/${projectId}` : '/projects';
-  const tabs = phoneTabs(projectId, subcontractor, isSuperAdmin);
+  const tabs = phoneTabs(projectId, subcontractor, isSuperAdmin, companyRole);
   const tabClass = (active: boolean) =>
     `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-ink-100 font-semibold [&>svg]:text-[rgb(var(--rc-nav-accent))]' : 'text-ink-500 hover:text-ink-100'}`;
   return (

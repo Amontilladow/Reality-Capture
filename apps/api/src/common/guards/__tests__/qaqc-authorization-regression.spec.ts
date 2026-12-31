@@ -35,6 +35,8 @@ function exactRolesOn(methodName: string): string[] | undefined {
 const EXPECTED_ISSUE_OR_RESPOND = [
   'qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector', 'qaqc_team_member',
   'construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager',
+  // Raise WIRs.
+  'project_engineer', 'senior_project_engineer',
   'senior_resident_engineer', 'resident_engineer', 'senior_supervision_civil_engineer', 'supervision_civil_engineer',
   'senior_supervision_mechanical_engineer', 'supervision_mechanical_engineer', 'senior_supervision_electrical_engineer',
   'supervision_electrical_engineer', 'senior_supervision_qaqc_engineer', 'supervision_qaqc_engineer',

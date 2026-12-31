@@ -59,9 +59,13 @@ describe('QA/QC constants', () => {
   it('swaps issuers and responders between NCR/SOR and WIR/MIR', () => {
     // The Engineering Manager may also raise an NCR, not an SOR.
     expect([...QAQC_ISSUE_ROLES_BY_TYPE.ncr].sort()).toEqual([...QAQC_ISSUE_ROLES_BY_TYPE.sor, 'engineering_manager'].sort());
-    expect(QAQC_ISSUE_ROLES_BY_TYPE.wir).toEqual(QAQC_ISSUE_ROLES_BY_TYPE.mir);
+    // A WIR comes from the construction team, not its Project Manager or Project Director; an MIR may still come from them.
+    for (const role of ['project_manager', 'project_director']) {
+      expect(QAQC_ISSUE_ROLES_BY_TYPE.mir).toContain(role);
+      expect(QAQC_ISSUE_ROLES_BY_TYPE.wir).not.toContain(role);
+    }
     const ncrIssuers = QAQC_ISSUE_ROLES.ncr;
     for (const role of ncrIssuers.filter((r) => r !== 'engineering_manager')) expect(QAQC_RESPOND_ROLES_BY_TYPE.wir).toContain(role);
-    for (const role of QAQC_ISSUE_ROLES.wir) expect(QAQC_RESPOND_ROLES_BY_TYPE.ncr).toContain(role);
+    for (const role of QAQC_ISSUE_ROLES.mir) expect(QAQC_RESPOND_ROLES_BY_TYPE.ncr).toContain(role);
   });
 });

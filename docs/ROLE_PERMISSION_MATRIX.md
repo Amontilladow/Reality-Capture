@@ -191,3 +191,19 @@ Owner decision needed: one delete rule for all record modules, or keep these fou
 
 - EDAR (`/projects/:projectId/engineering-review`): the reviewer decisions (start, reassign reviewer, release, bulk, hold, resume, reopen, assign actions, verify, close without change) carry `@RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)`, and `PUT settings` carries the reviewers plus company_admin. Same sets `EdarService.assertReviewer()` / `canManageEdar()` enforce, which still run. Respond, external approval and evidence stay service-only: the action's assigned engineer may do them, which depends on the record.
 - Issues: close, bulk close, delete, bulk delete, forward and verify stay service-only. Each rule depends on the record (creator, assignee) or ORs a role weight with a project grant, which route decorators (ANDed guards) cannot express without changing who passes. Each route now names its service rule in a comment.
+
+## 7. Owner decisions, 31 December 2026
+
+These replace any older statement above that disagrees with them.
+
+| Who | Rule |
+|---|---|
+| Project Manager, Project Director | Cannot create RFIs or add site captures, even as Project Lead. Cannot raise WIRs (may still raise MIRs). Evidence photos on issues and QA/QC records are unaffected |
+| Construction Manager | Raises WIRs and MIRs. Adds no site captures |
+| Project Engineers | Raise WIRs; add site captures |
+| Site engineers (project role) | Add site captures |
+| Engineering Manager | Downloads drawing PDFs; raises NCRs (not SORs) |
+| Chairman, GM, Operations Managers | Export the risk report; still change nothing in the risk register |
+| Document Control | Holds everything the Engineering Team holds |
+
+The project sidebar is ordered by department (`apps/web/src/components/layout/nav-departments.ts`). Screens ask `GET /projects/:projectId/my-access` which actions to offer (`ProjectCapabilitiesService`); every request is still checked when it is made.

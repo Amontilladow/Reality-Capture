@@ -40,7 +40,8 @@ export const QAQC_ADMIN_ROLES: readonly CompanyRole[] = ['company_admin', 'super
 export const QAQC_ISSUE_ROLES: Record<QaqcRecordType, readonly CompanyRole[]> = {
   ncr: [...QAQC_TEAM_ROLES, 'engineering_manager'],
   sor: QAQC_TEAM_ROLES,
-  wir: QAQC_CONSTRUCTION_ROLES,
+  // Not the Project Manager or Project Director (owner, 31 Dec 2026).
+  wir: ['construction_manager', 'project_engineer', 'senior_project_engineer', 'technical_director', 'engineering_manager'],
   mir: QAQC_CONSTRUCTION_ROLES,
 };
 
