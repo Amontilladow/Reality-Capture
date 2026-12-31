@@ -2,7 +2,7 @@ import { apiDelete, apiDownload, apiGet, apiPost, apiPut } from './client';
 import { presignedUpload, type PresignedTarget } from './storage-upload';
 import type {
   NexusAdjustment, NexusBoqRevision, NexusCostSummary, NexusElement, NexusElementPage, NexusExecuted, NexusModel, NexusModelDiff,
-  NexusOverview, NexusRevisionDiff, NexusSchedule, NexusScheduleRevision, NexusSimulation,
+  NexusOverview, NexusRevisionDiff, NexusSchedule, NexusScheduleRevision, NexusSimulation, NexusShareGroup, NexusShareTable, NexusStage, NexusStages,
 } from '@engineeringos/types';
 
 const base = (pid: string) => `/projects/${pid}/nexus`;
@@ -37,6 +37,13 @@ export const nexus = {
   matchingGuids: (pid: string, modelId: string, params: Record<string, string | undefined>) => apiGet<{ guids: string[] }>(`${base(pid)}/models/${modelId}/guids${query(params)}`),
   simulation: (pid: string, seriesId: string) => apiGet<NexusSimulation>(`${base(pid)}/simulation/${seriesId}`),
 
+  stages: (pid: string, modelId: string) => apiGet<NexusStages>(`${base(pid)}/models/${modelId}/stages`),
+  markStage: (pid: string, body: { modelId: string; guids: string[]; stage: NexusStage; doneOn: string; partPct: number; remove: boolean }) =>
+    apiPost<{ marked: number; removed: number }>(`${base(pid)}/stages`, body),
+  verifyStages: (pid: string, modelId: string) => apiPost<{ verified: number; leftForSomeoneElse: number }>(`${base(pid)}/stages/verify`, { modelId }),
+  stageShares: (pid: string) => apiGet<NexusShareTable>(`${base(pid)}/stage-shares`),
+  setStageShares: (pid: string, group: NexusShareGroup, shares: Partial<Record<NexusStage, number>>) => apiPut(`${base(pid)}/stage-shares`, { group, shares }),
+
   linkBoq: (pid: string, body: { modelId: string; guids: string[]; itemNo: string; quantityName: string }) =>
     apiPost<{ linked: number; alreadyMeasured: Array<{ ifcGuid: string; itemNo: string }> }>(`${base(pid)}/links/boq`, body),
   linkActivity: (pid: string, body: { modelId: string; guids: string[]; activityCode: string }) => apiPost<{ linked: number }>(`${base(pid)}/links/activity`, body),
@@ -52,7 +59,7 @@ export const nexus = {
   itemElements: (pid: string, itemNo: string) =>
     apiGet<Array<{ linkId: string; ifcGuid: string; ifcType: string | null; storey: string | null; modelName: string; quantityName: string; value: number | null; unit: string | null; measured: number; state: string }>>(
       `${base(pid)}/items/elements${query({ itemNo })}`),
-  setRule: (pid: string, body: { itemNo: string; quantityName: string; factor: number; deduction: number; addition: number }) => apiPut<{ saved: boolean; remapped: number }>(`${base(pid)}/rules`, body),
+  setRule: (pid: string, body: { itemNo: string; quantityName: string; factor: number; deduction: number; addition: number; stage?: NexusStage }) => apiPut<{ saved: boolean; remapped: number }>(`${base(pid)}/rules`, body),
   adjustments: (pid: string) => apiGet<NexusAdjustment[]>(`${base(pid)}/adjustments`),
   addAdjustment: (pid: string, body: { itemNo: string; linkId: string; adjustedQty: number; reason: string }) => apiPost(`${base(pid)}/adjustments`, body),
   review: (pid: string, kind: 'adjustments' | 'executed', id: string, approve: boolean) => apiPost(`${base(pid)}/${kind}/${id}/review`, { approve }),
