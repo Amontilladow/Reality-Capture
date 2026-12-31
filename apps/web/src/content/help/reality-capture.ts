@@ -22,7 +22,7 @@ export const realityCaptureArticles: HelpArticle[] = [
     prerequisites: ['An .ifc file. Only the IFC format is accepted for upload. Other BIM formats such as RVT or NWD are not processed.'],
     screenshots: [{ file: 'bim-list.jpg', alt: 'BIM Models list showing a Ready model', caption: 'Project > Reality capture > BIM models after the upload has been processed.' }],
     steps: [
-      'Open the project, expand "Reality capture" and select "BIM models".',
+      'Open the project and select "Reality Capture" (shown as "Site capture" on some accounts), then the BIM Models tab.',
       'Select "Upload IFC model".',
       'Drop the .ifc file in the dialog (or select it to browse). The file is listed as "queued".',
       'Select "Upload".',
@@ -63,8 +63,8 @@ export const realityCaptureArticles: HelpArticle[] = [
     keywords: ['buildlens captures', 'camera location', '360', 'photo', 'video', 'plan pins'],
     whatItDoes: 'The Captures page is the plan-and-pin tool. You upload a floor plan PDF, open it, choose "Assign camera location" to drop a camera point, and then attach photos, video or 360° images to that pin.',
     steps: [
-      'Open the project, expand "Reality capture" and select "BuildLens captures".',
-      'Select "Upload" and add the floor plan PDF.',
+      'Open the project and select "Reality Capture" (shown as "Site capture" on some accounts), then the Captures tab. If you see "Library" and "Camera map", choose "Camera map".',
+      'Select "Upload plan" and add the floor plan PDF.',
       'Open the plan and select "Assign camera location" to place a camera point.',
       'Open the pin and attach photos, video or 360° images.',
     ],
@@ -79,7 +79,7 @@ export const realityCaptureArticles: HelpArticle[] = [
     keywords: ['buildlens timeline', 'time lapse', 'progress over time', 'compare captures'],
     whatItDoes: 'The BuildLens timeline groups captures by camera location so you can see how a location evolves. A location appears only after a 360° photo, photo or video has been uploaded to it.',
     steps: [
-      'Open the project, expand "Reality capture" and select "BuildLens timeline".',
+      'Open the project and select "Reality Capture" (shown as "Site capture" on some accounts), then the Timeline tab.',
       'Select "+ Pin a camera location" if the location does not exist yet, or open a location that already has captures.',
       'Upload a 360° photo, photo or video to a location to build its timeline.',
     ],

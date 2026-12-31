@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createMascot } from './mascot.js';
+import { NAV_GROUPS, PROJECT_NAV_GROUPS } from '../components/layout/nav-config';
 
 const knowledge = JSON.parse(readFileSync(resolve(__dirname, '../../public/mascot/knowledge.json'), 'utf8'));
 const make = (fetchJson = vi.fn(async () => ({ data: { counts: { overdue: 2, dueToday: 1 }, total: 5 }, count: 3 })), userName?: string) =>
@@ -168,5 +169,31 @@ describe('Mujax matcher', () => {
     for (const p of knowledge.pages.filter((x: { admin_only?: boolean }) => x.admin_only)) {
       expect(mascot.aiResult(`Open ${p.name}.`, { projectId: 'p1' }).suggestions?.map((s) => s.id)).not.toContain(p.id);
     }
+  });
+
+  it('never calls a drawing safe for site on the consultant code alone', async () => {
+    const { mascot } = make();
+    for (const q of ['which drawings can I use on site', 'can I build from a code A drawing?', 'what is code b']) {
+      expect((await mascot.ask(q, { projectId: 'p1' })).text).toMatch(/M4 Engineering/);
+    }
+    expect(JSON.stringify(knowledge)).not.toMatch(/Code B drawings are valid|valid for site use; the comments/);
+  });
+
+  it('knows the features added in December 2026', async () => {
+    const { mascot } = make();
+    for (const [q, id] of [['how do I apply for annual leave?', 'flow-leave-request'], ['I need a new laptop', 'flow-it-request'],
+      ['how do I reopen a closed RFI', 'faq-reopen-rfi'], ['how to upload an RFI from Aconex', 'flow-upload-rfi'],
+      ['how do I release a drawing', 'flow-release-drawing'], ['is there an android app', 'flow-install-app'],
+      ['how do I start a video meeting', 'flow-huddle'], ['convert dwg to pdf', 'flow-convert-file']]) {
+      expect((await mascot.ask(q, { projectId: 'p1' })).id).toBe(id);
+    }
+  });
+
+  // A page added to the sidebar without an entry in knowledge.json fails here, so Mujax cannot fall behind the site.
+  it('has an entry for every page in the sidebar', () => {
+    const route = (p: string) => p.replace('/projects/:projectId', '').replace(/^\/projects(?=\/|$)/, '').replace(/^\//, '');
+    const known = new Set(knowledge.pages.flatMap((p: { path: string; path_in_project?: string }) => [p.path, p.path_in_project ?? p.path]).map(route));
+    const missing = [...NAV_GROUPS, ...PROJECT_NAV_GROUPS].flatMap((g) => g.items).map((i) => route(i.href ?? i.to)).filter((r) => !known.has(r));
+    expect(missing).toEqual([]);
   });
 });

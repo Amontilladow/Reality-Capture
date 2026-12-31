@@ -20,7 +20,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     videoChapter: 'drawings',
     keywords: ['drawing register', 'site drawings', 'hub', 'latest drawing', 'gfc', 'document control'],
     whatItDoes:
-      'The Site Drawing Hub is the project\'s drawing register. Each drawing has a drawing number, a title, a current revision and a document-control status. The Hub tells you which drawings are safe to build from and which are still under review, rejected or superseded.',
+      'The Site Drawing Hub is the Site Drawings part of the Projects Documents Hub: the project\'s drawing register. Each drawing has a drawing number, a title, a current revision, the consultant\'s status (Code A, B, C, UR or D) and a separate M4 Engineering release status. The construction team may only use drawings that are released for construction. The Hub also has a tab for each other document type: materials, calculations and method statements.',
     whenToUse:
       'Open it before you issue a drawing to site, before you start work from a drawing, and whenever someone asks "is this the latest revision?".',
     whoCanUse:
@@ -31,11 +31,11 @@ export const siteDrawingHubArticles: HelpArticle[] = [
       {
         file: 'sdh-register.jpg',
         alt: 'The Site drawing hub with the Register overview tiles and the drawing table',
-        caption: 'Project > Site drawings. The tiles summarise the register; the table lists every drawing.',
+        caption: 'The Site Drawings register. The tiles summarise the register; the table lists every drawing.',
       },
     ],
     steps: [
-      'Open the project, expand "Project" in the left sidebar and select "Site drawings". The page is titled "Site drawing hub".',
+      'Open the project and select "Projects Documents Hub" in the left sidebar. It opens on Site Drawings.',
       'Read the "Register overview" tiles: Total drawings, Current authorized, Superseded, Under review, Requiring attention, Newly received (7d) and Revision activity (7d).',
       'Use the search box ("Search drawing number, title…") and the filters Discipline, Building / zone, Floor / level, Subcontractor and Workflow status to narrow the table. Select "Reset filters" to clear them.',
       'Read each row: Drawing No., Title (with building and level underneath), Discipline, Originator, Subcontractor, Rev., Status, Source, Last verified and Offline.',
@@ -44,10 +44,10 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     howToTrackProgress:
       'A warning triangle next to a status means "Under Review" or "Status Unknown": the drawing is not yet approved, so do not build from it. The "Requiring attention" tile counts these.',
     practicalExample:
-      'A site engineer on Marina Heights Tower is about to set out the Level 1 slab. She opens Project > Site drawings, searches "slab", and sees MHT-S-102 (Ground Floor, Approved) and MHT-S-103 (Level 1, Under Review with a warning triangle). Because MHT-S-103 is still under review, she does not set out from it and asks the document controller for its approval status.',
+      'A site engineer on Marina Heights Tower is about to set out the Level 1 slab. She opens the Projects Documents Hub, searches "slab", and sees MHT-S-102 (Ground Floor, released for construction) and MHT-S-103 (Level 1, Code A but pending engineering review). Because MHT-S-103 is not released yet, she does not set out from it and asks the Technical Manager when it will be.',
     commonMistakes: [
-      'Building from a drawing whose status is "Under Review" or "Status Unknown". Only "Approved" and "Approved for Construction" are valid for site use.',
-      'Looking in "Floor plans" for the drawing register. Floor plans is for placing Issue and Snag pins; the controlled register is "Site drawings".',
+      'Building from a drawing because the consultant gave it Code A or Code B. It must also show "Released for Construction" by M4 Engineering.',
+      'Looking in "Floor plans" for the drawing register. Floor plans is for placing Issue and Snag pins; the controlled register is the "Projects Documents Hub".',
       'Assuming a "Final" or "As-Built" document is the current construction drawing. Those classifications are never shown as "Valid for site use" even when approved.',
     ],
     troubleshootingSteps: [
@@ -77,7 +77,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
       },
     ],
     steps: [
-      'Go to Project > Site drawings and select "Register a drawing" (top right).',
+      'Open the Projects Documents Hub, open the "More" menu at the top right and select "Register a drawing".',
       'Drag a PDF into the drop area, or select it to browse. The file uploads straight away.',
       'Wait for the message "Fields auto-filled from the drawing. Check them before registering." If auto-fill fails you will see "Auto-fill failed, but the file uploaded fine. Fill in the fields below manually."',
       'Check Drawing number, Revision and Title. These three are required. If the number is already used in this project, the form tells you and blocks registration, because drawing numbers must be unique.',
@@ -114,7 +114,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     requiredPermissions: 'Any project member can start an import. Deleting an import log entry needs manage_project_records (it never deletes the drawings that were created).',
     prerequisites: ['A .zip, .rar or .pdf file of up to 500 MB. Other formats such as .7z are rejected: extract them and upload the PDFs, or re-save as .zip.', 'Know which source system the package came from.'],
     steps: [
-      'Go to Project > Site drawings and select "Import package".',
+      'Open the Projects Documents Hub on Site Drawings and select "Import package".',
       'Drop the file into the dialog "Import drawing package", or select it to browse.',
       'Choose the "Source system". When you re-import a later package of the same drawings, pick the same source, otherwise the drawings are added as new drawings instead of new revisions.',
       'Select "Start import". A progress bar shows the upload.',
@@ -167,21 +167,19 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     videoChapter: 'drawings',
     keywords: ['status', 'approved for construction', 'gfc', 'superseded', 'current', 'under review', 'withdrawn', 'status unknown', 'as-built'],
     whatItDoes:
-      'Every revision carries one document-control status. The system decides "safe to build from" in one place, so every screen agrees.',
+      'Every Site Drawing revision carries two statuses that are never merged: the consultant\'s status, shown as a code, and the M4 Engineering release status. Only a current revision that M4 Engineering has released is cleared for construction. A consultant\'s Code A or Code B does not release a drawing by itself.',
     whenToUse: 'Whenever you need to decide whether a drawing can be issued to site.',
     steps: [
-      'Under Review: received but not yet approved. Not valid for site use. A warning triangle is shown.',
-      'Approved: valid for site use.',
-      'Approved for Construction: valid for site use (the Good-For-Construction status).',
-      'Rejected: not valid. The drawing needs a new revision.',
+      'Check the M4 Engineering status first. "Released for Construction" is cleared for construction, and the PDF carries the green M4 ENGINEERING RELEASED stamp.',
+      'Any other M4 Engineering status (Pending Engineering Review, Under Engineering Review, Under Rectification, Pending Final Verification, On Hold, Review Required) means not released. The construction team can view the drawing with an amber PENDING REVIEW stamp but cannot download it.',
+      'Code A: approved by the consultant. Code B: approved by the consultant with comments. Both still need the M4 Engineering release.',
+      'Code C: revise and resubmit. Code UR: under review. Code D: rejected. None of these can be released.',
       'Superseded: a later revision has replaced it. You can still view it, but it can no longer be downloaded.',
-      'Withdrawn: removed from use.',
-      'Status Unknown: the source status could not be mapped. Not valid until someone sets a status. A warning triangle is shown.',
     ],
     reviewEditApproveClose:
       'Open the drawing and select a status under "Set status:". For many drawings at once, select the checkboxes and use "Set status" at the top of the table; you are asked to confirm.',
     commonMistakes: [
-      'Treating "Approved" as current when a later revision exists. Check the "Current revision" and "Valid for site use" badges in the Revision history tab.',
+      'Relying on the "Valid for site use" badge alone. It reflects the consultant\'s code only, so also check that the drawing says "Released for construction".',
       'Confusing document classification with status. "Final" and "As-Built" documents can be approved but are never shown as "Current construction".',
     ],
     relatedSlugs: ['opening-a-drawing-and-checking-revisions', 'understanding-the-site-drawing-hub'],
