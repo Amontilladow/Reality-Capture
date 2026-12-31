@@ -8,7 +8,7 @@ import { SnaggingModule } from '../snagging/snagging.module';
 import { RfisModule } from '../rfis/rfis.module';
 import { QaqcModule } from '../qaqc/qaqc.module';
 import { RiskModule } from '../risk/risk.module';
-import { AiClientModule } from '../ai-platform/ai-service-client/ai-client.module';
+import { BriefingsModule } from '../ai-platform/briefings/briefings.module';
 import { AiUsageModule } from '../ai-platform/usage/ai-usage.module';
 import { BimModule } from '../bim/bim.module';
 
@@ -19,10 +19,10 @@ import { BimModule } from '../bim/bim.module';
   // RiskAnalyticsService's own getExecutiveSummary() directly on the existing
   // services; every module already exports what's needed. RiskModule ->
   // ReportsModule is a one-way edge (RiskModule itself only imports
-  // DatabaseModule/AiClientModule), so no circular-dependency risk.
-  // AiClientModule is the same AI reasoning layer RiskModule already uses,
+  // DatabaseModule/BriefingsModule/AiUsageModule), so no circular-dependency risk.
+  // BriefingsModule is the same AI reasoning layer RiskModule already uses,
   // reused (not reimplemented) for the Reports AI briefing.
-  imports: [StorageModule, IssuesModule, SnaggingModule, RfisModule, QaqcModule, RiskModule, AiClientModule, BimModule, AiUsageModule],
+  imports: [StorageModule, IssuesModule, SnaggingModule, RfisModule, QaqcModule, RiskModule, BriefingsModule, BimModule, AiUsageModule],
   controllers: [ReportsController, CompanyReportsController],
   providers: [ReportsService],
 })

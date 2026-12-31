@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
-import { AiClientModule } from '../ai-platform/ai-service-client/ai-client.module';
+import { BriefingsModule } from '../ai-platform/briefings/briefings.module';
 import { AiUsageModule } from '../ai-platform/usage/ai-usage.module';
 import { RiskGraphService } from './risk-graph.service';
 import { RelationshipExtractionService } from './relationship-extraction.service';
@@ -13,7 +13,7 @@ import { RiskController } from './risk.controller';
 import { RiskEntitySync } from './risk-side-effects';
 
 @Module({
-  imports: [DatabaseModule, AiClientModule, AiUsageModule],
+  imports: [DatabaseModule, BriefingsModule, AiUsageModule],
   controllers: [RiskController],
   providers: [RiskGraphService, RelationshipExtractionService, SignalsService, ScoringService, RiskService, RiskAnalyticsService, RiskReportsService, RiskEntitySync],
   exports: [RiskGraphService, RiskService, RiskAnalyticsService, RiskEntitySync],

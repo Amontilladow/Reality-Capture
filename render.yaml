@@ -207,7 +207,8 @@ services:
       - key: MUJAX_AI_PROVIDER
         value: auto
       # auto sends assistant questions, with the project data they need, to Cloudflare first, then to
-      # AI_PROVIDER. platform: AI_PROVIDER only.
+      # AI_PROVIDER. platform: AI_PROVIDER only. The report and risk briefings follow the same switch, with
+      # engineeringos-ai-service as their backup.
       - key: ASSISTANT_AI_PROVIDER
         value: auto
       # Phase 6 security fix: this was previously missing from render.yaml
