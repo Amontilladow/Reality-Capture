@@ -1,7 +1,7 @@
 import { Processor, Process } from '@nestjs/bull';
 import type { Job } from 'bull';
 import { Logger } from '@nestjs/common';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import * as exifr from 'exifr';
 import { DatabaseService } from '../../../database/database.service';
 import { StorageService } from '../../storage/storage.service';
@@ -18,7 +18,7 @@ export interface ImageProcessingJob {
 
 interface RenditionSpec {
   type: 'thumbnail_sm' | 'thumbnail_lg' | 'preview';
-  build: (pipeline: sharp.Sharp) => sharp.Sharp;
+  build: (pipeline: Sharp) => Sharp;
   quality: number;
 }
 

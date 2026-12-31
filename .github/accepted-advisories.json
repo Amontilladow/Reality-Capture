@@ -8,12 +8,9 @@
     "GHSA-v53p-9fqp-m79j": "nodemailer",
     "GHSA-r7g4-qg5f-qqm2": "nodemailer",
     "GHSA-x8j4-g9rr-8j87": "react-router",
-    "GHSA-f88m-g3jw-g9cj": "sharp",
-    "GHSA-rgj7-g3m4-5g8c": "sharp",
-    "GHSA-wq5f-xc86-pv6w": "sharp",
     "GHSA-mrhx-c7xc-m3w5": "zod"
   },
   "python": {
-    "pillow==10.3.0": "major version upgrade"
+    "pillow==13.0.0": "No fixed version yet. Affects ImageMath only, which nothing in the service uses."
   }
 }
