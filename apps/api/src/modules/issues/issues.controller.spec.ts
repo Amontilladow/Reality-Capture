@@ -27,7 +27,7 @@ describe('IssuesController', () => {
   const cases: Array<[keyof IssuesController, unknown[], string, unknown[]]> = [
     ['create', [u, 'p1', dto], 'create', ['c1', 'p1', 'u1', dto]],
     ['getScreenshotUploadUrl', [u, 'p1'], 'getScreenshotUploadUrl', ['c1', 'p1']],
-    ['getSummary', [u, 'p1'], 'getSummary', ['c1', 'p1']],
+    ['getSummary', [u, 'p1'], 'getSummary', ['c1', 'p1', 'u1']],
     ['getDashboard', [u, 'p1'], 'getDashboard', ['c1', 'p1']],
     ['bulkClose', [u, 'p1', dto], 'bulkClose', ['c1', 'p1', 'u1', 'engineering_manager', dto]],
     ['broadcastReminder', [u, 'p1', dto], 'broadcastReminder', ['c1', 'p1', 'u1', dto]],
@@ -117,7 +117,7 @@ describe('ElementIssuesController and IssueLookupController', () => {
   const u = { id: 'u1', companyId: 'c1' } as AuthenticatedUser;
   it('looks up issues by element and the project of an issue', async () => {
     const svc = stub();
-    expect(await new ElementIssuesController(svc as unknown as IssuesService).getByElement(u, 'e1')).toEqual({ data: { from: 'getByElement', args: ['c1', 'e1'] }, error: null });
+    expect(await new ElementIssuesController(svc as unknown as IssuesService).getByElement(u, 'e1')).toEqual({ data: { from: 'getByElement', args: ['c1', 'e1', 'u1'] }, error: null });
     expect(await new IssueLookupController(svc as unknown as IssuesService).lookup(u, 'i1')).toEqual({ data: { from: 'lookupProjectForIssue', args: ['c1', 'i1'] }, error: null });
   });
 });
