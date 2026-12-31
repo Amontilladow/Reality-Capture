@@ -14,6 +14,7 @@ import { EditProjectModal } from '../../components/projects/EditProjectModal';
 import { ManageMembersModal } from '../../components/projects/ManageMembersModal';
 import { EmailComposerModal } from '../../components/email/EmailComposerModal';
 import { RecentActivityList, BimProcessing } from '../../components/overview/ProjectDashboard';
+import { Greeting } from '../../components/command-center/Greeting';
 import { ProjectSummary } from '../../components/command-center/ProjectSummary';
 import { AttentionCenter, type AttentionFilter } from '../../components/command-center/AttentionCenter';
 import { usePreferences } from '../../components/command-center/hooks';
@@ -74,7 +75,7 @@ export default function ProjectDetail() {
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === currentUser?.id && m.role === 'subcontractor');
   const myProjectRole = (membersQuery.data ?? []).find((m) => m.userId === currentUser?.id)?.role;
 
-  // The Overview is a summary: where the project stands, four figures and
+  // The Overview is a summary: a greeting with the time, where the project stands, four figures and
   // one list of what needs attention. Everything else (activity, BIM,
   // buildings and captures, project details) is folded. Creating records,
   // the calendar and personal notes live on their own pages, never here.
@@ -171,7 +172,8 @@ export default function ProjectDetail() {
         }
       />
 
-      <div className="p-4 sm:p-6 space-y-6">
+      <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
+        <Greeting />
         <ProjectSummary projectId={projectId} brief={brief} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowOverdue={showOverdue} />
         <AttentionCenter ref={attentionRef} projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError}
           filter={attentionFilter} onFilter={setAttentionFilter} hour12={hour12} />

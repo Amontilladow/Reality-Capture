@@ -20,6 +20,7 @@ vi.mock('../../components/command-center/hooks', () => ({ usePreferences: () => 
 vi.mock('../../components/overview/useProjectBriefing', () => ({ useProjectBriefing: () => ({ conclusion: 'All clear', bimModels: [] }) }));
 vi.mock('../../components/overview/overview-data', () => ({ useRecentActivity: () => ({ entries: [] }), bimSummary: () => 'No models' }));
 vi.mock('../../components/overview/ProjectDashboard', () => ({ RecentActivityList: () => null, BimProcessing: () => null }));
+vi.mock('../../components/command-center/Greeting', () => ({ Greeting: () => <div>greeting and clock</div> }));
 vi.mock('../../components/command-center/ProjectSummary', () => ({ ProjectSummary: (p: { onShowOverdue: () => void }) => <button onClick={p.onShowOverdue}>project summary</button> }));
 vi.mock('../../components/command-center/AttentionCenter', async () => {
   const { forwardRef } = await import('react');
@@ -91,9 +92,10 @@ describe('ProjectDetail', () => {
     expect(screen.getByText('15 Jan 2026')).toBeInTheDocument();
   });
 
-  it('is a summary: no create buttons, calendar or clock', async () => {
+  it('is a summary with a greeting, and no create buttons', async () => {
     renderPage();
     expect(await screen.findByText('project summary')).toBeInTheDocument();
+    expect(screen.getByText('greeting and clock')).toBeInTheDocument();
     for (const name of [/new issue/i, /upload drawing/i, /create rfi/i, /new inspection/i, /personal task/i, /reminder/i, /view$/i]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
       if (name.source !== 'view$') expect(screen.queryByRole('link', { name })).toBeNull();

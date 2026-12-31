@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// Live time for the calendar: the device's clock, shown in the user's
+// Live time for the greeting and the calendar: the device's clock, shown in the user's
 // chosen time zone (or the device's own). Intl does the zone and daylight
 // saving maths, so a DST change shows up at the next tick with no reload.
 
@@ -25,6 +25,12 @@ export function useNow(intervalMs = 1000): Date {
   return now;
 }
 
+export function greetingFor(hour: number): 'Good morning' | 'Good afternoon' | 'Good evening' {
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
 /** The parts of `now` in a time zone: hour (0-23), YYYY-MM-DD date, and display strings. */
 export function zonedParts(now: Date, timeZone: string | undefined, hour12: boolean | undefined) {
   const tz = timeZone || undefined;
@@ -38,9 +44,6 @@ export function zonedParts(now: Date, timeZone: string | undefined, hour12: bool
     date: `${parts.year}-${parts.month}-${parts.day}`,
     time: now.toLocaleTimeString(undefined, { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12 }),
     seconds: now.toLocaleTimeString(undefined, { timeZone: tz, second: '2-digit' }).padStart(2, '0'),
-    weekday: now.toLocaleDateString(undefined, { timeZone: tz, weekday: 'long' }),
-    fullDate: now.toLocaleDateString(undefined, { timeZone: tz, day: 'numeric', month: 'long', year: 'numeric' }),
-    zoneName: new Intl.DateTimeFormat(undefined, { timeZone: tz, timeZoneName: 'short' }).formatToParts(now).find((p) => p.type === 'timeZoneName')?.value ?? '',
   };
 }
 
