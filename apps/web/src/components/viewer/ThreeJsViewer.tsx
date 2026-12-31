@@ -9,6 +9,8 @@ interface ScreenHotspot extends Hotspot {
 }
 
 const LOAD_TIMEOUT_MS = 60_000;
+const LOUPE_PX = 176;
+const LOUPE_ZOOM = 3;
 
 export function ThreeJsViewer({
   imageUrl,
@@ -18,6 +20,8 @@ export function ThreeJsViewer({
   view,
   onViewChange,
   onRetry,
+  loupe = false,
+  snapshotRef,
 }: {
   imageUrl: string;
   hotspots: Hotspot[];
@@ -33,7 +37,15 @@ export function ThreeJsViewer({
   onViewChange?: (view: { lon: number; lat: number; fov: number }) => void;
   /** Called on retry, so the caller can fetch a fresh link (signed links expire). */
   onRetry?: () => void;
+  /** Magnify the photo under the cursor or finger. */
+  loupe?: boolean;
+  /** Filled with a function that returns the current view as a PNG data URL. */
+  snapshotRef?: React.MutableRefObject<(() => string) | null>;
 }) {
+  const loupeCanvas = useRef<HTMLCanvasElement>(null);
+  const cursor = useRef<{ x: number; y: number } | null>(null);
+  const loupeOn = useRef(loupe);
+  loupeOn.current = loupe;
   const containerRef = useRef<HTMLDivElement>(null);
   const [screenHotspots, setScreenHotspots] = useState<ScreenHotspot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -152,6 +164,35 @@ export function ThreeJsViewer({
     window.addEventListener('pointerup', onPointerUp);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', onResize);
+    const onHover = (e: PointerEvent) => {
+      const box = renderer.domElement.getBoundingClientRect();
+      cursor.current = { x: e.clientX - box.left, y: e.clientY - box.top };
+    };
+    const onLeave = () => { cursor.current = null; };
+    renderer.domElement.addEventListener('pointermove', onHover);
+    renderer.domElement.addEventListener('pointerdown', onHover);
+    renderer.domElement.addEventListener('pointerleave', onLeave);
+    if (snapshotRef) snapshotRef.current = () => { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); };
+
+    // The loupe is rendered from the photo itself with a narrower view, so it shows real detail, not stretched pixels.
+    function drawLoupe() {
+      const lens = loupeCanvas.current;
+      const at = cursor.current;
+      if (!lens) return;
+      lens.style.display = loupeOn.current && at ? 'block' : 'none';
+      const ctx = loupeOn.current && at ? lens.getContext('2d') : null;
+      if (!ctx || !at) return;
+      const w = width / LOUPE_ZOOM;
+      const h = height / LOUPE_ZOOM;
+      camera.setViewOffset(width, height, at.x - w / 2, at.y - h / 2, w, h);
+      renderer.render(scene, camera);
+      camera.clearViewOffset();
+      const dpr = renderer.getPixelRatio();
+      const size = LOUPE_PX * dpr;
+      ctx.drawImage(renderer.domElement, (width * dpr - size) / 2, (height * dpr - size) / 2, size, size, 0, 0, LOUPE_PX, LOUPE_PX);
+      lens.style.left = `${at.x - LOUPE_PX / 2}px`;
+      lens.style.top = `${at.y - LOUPE_PX / 2}px`;
+    }
     // Split layouts resize the pane without resizing the window.
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
     observer?.observe(container);
@@ -182,6 +223,7 @@ export function ThreeJsViewer({
       target.z = 500 * Math.sin(phi) * Math.sin(theta);
       camera.lookAt(target);
 
+      drawLoupe();
       renderer.render(scene, camera);
 
       // Project hotspots to screen space each frame.
@@ -212,6 +254,10 @@ export function ThreeJsViewer({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
+      renderer.domElement.removeEventListener('pointermove', onHover);
+      renderer.domElement.removeEventListener('pointerdown', onHover);
+      renderer.domElement.removeEventListener('pointerleave', onLeave);
+      if (snapshotRef) snapshotRef.current = null;
       window.removeEventListener('resize', onResize);
       observer?.disconnect();
       geometry.dispose();
@@ -268,6 +314,9 @@ export function ThreeJsViewer({
           )}
         </button>
       ))}
+
+      <canvas ref={loupeCanvas} width={LOUPE_PX} height={LOUPE_PX} aria-hidden="true" data-testid="loupe"
+        className="pointer-events-none absolute hidden rounded-full border-2 border-signal shadow-xl" />
 
       <button
         onClick={resetView}

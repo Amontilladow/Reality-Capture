@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitPlanToModel, planToModel, type CameraLocation } from '@engineeringos/types';
-import { disciplineOf, modelHeading, nearestStation, panoLon, stationInModel, type PlanLink } from './reality';
+import { disciplineOf, modelHeading, nearestStation, panoLon, stationInModel, type PlanLink, directionTo } from './reality';
 
 // A 30 m x 20 m plan (aspect 2/3), rotated 90 degrees into the model and shifted.
 const points = [
@@ -43,4 +43,10 @@ describe('plan registration', () => {
   it('groups IFC types into disciplines', () => {
     expect(['IFCWALLSTANDARDCASE', 'IfcBeam', 'IfcDuctSegment', 'IfcBuildingElementProxy'].map(disciplineOf)).toEqual(['Architecture', 'Structure', 'MEP', 'Other']);
   });
+});
+
+it('directionTo looks from a camera towards a point, in degrees', () => {
+  const d = directionTo({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 1 });
+  expect(d.heading).toBeCloseTo(90);
+  expect(d.pitch).toBeCloseTo(45);
 });

@@ -36,13 +36,14 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
   const progressCode = useInput();
   const progressPct = useInput();
   const progressDate = useInput(new Date().toISOString().slice(0, 10));
+  const progressStart = useInput();
 
   const importFile = useNexusAction(projectId, (f: File) => nexus.importSchedule(projectId, f),
     (r) => { setChosen(r.id); return `Revision ${r.revisionNo} imported: ${r.activities} activities.`; });
   const baseline = useNexusAction(projectId, (id: string) => nexus.approveBaseline(projectId, id), () => 'Baseline approved.');
   const progress = useNexusAction(projectId, () => {
     const pct = Number(progressPct.value);
-    return nexus.addProgress(projectId, { activityCode: progressCode.value.trim(), asOf: progressDate.value, pct, ...(pct === 100 ? { actualFinish: progressDate.value } : {}) });
+    return nexus.addProgress(projectId, { activityCode: progressCode.value.trim(), asOf: progressDate.value, pct, ...(progressStart.value ? { actualStart: progressStart.value } : {}), ...(pct === 100 ? { actualFinish: progressDate.value } : {}) });
   }, () => 'Progress recorded.');
 
   const data = schedule.data;
@@ -146,6 +147,7 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
                 <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); progress.mutate(undefined); }}>
                   <label className="text-xs">Activity ID<input required className="field-input w-32" {...progressCode.bind} /></label>
                   <label className="text-xs">Complete %<input required type="number" min={0} max={100} className="field-input w-32" {...progressPct.bind} /></label>
+                  <label className="text-xs">Actual start (optional)<input type="date" className="field-input w-48" {...progressStart.bind} /></label>
                   <label className="text-xs">As of<input required type="date" className="field-input w-48" {...progressDate.bind} /></label>
                   <button type="submit" className="btn btn-secondary" disabled={progress.isPending}>Record</button>
                 </form>

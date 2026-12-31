@@ -39,6 +39,13 @@ export function nearestStation(point: Vec3, stations: Array<{ id: string; positi
 export const modelHeading = (lon: number, yawOffset: number) => wrapDegrees(lon + yawOffset);
 export const panoLon = (heading: number, yawOffset: number) => wrapDegrees(heading - yawOffset);
 
+/** Compass heading and tilt, in degrees, that look from a camera towards a model point. */
+export function directionTo(from: Vec3, to: Vec3): { heading: number; pitch: number } {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  return { heading: (Math.atan2(dz, dx) * 180) / Math.PI, pitch: (Math.atan2(to.y - from.y, Math.hypot(dx, dz)) * 180) / Math.PI };
+}
+
 export type DisciplineGroup = 'Architecture' | 'Structure' | 'MEP' | 'Other';
 export function disciplineOf(ifcType: string): DisciplineGroup {
   const t = ifcType.toUpperCase();

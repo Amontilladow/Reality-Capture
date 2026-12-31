@@ -98,6 +98,9 @@ interface BimViewerProps {
   showEdges?: boolean;
   // Move picked points onto a corner of the clicked element when the cursor is within a few pixels of one.
   snapCorners?: boolean;
+  // The caller keeps a selection of many elements and paints it with applyStatusOverlay, so a click
+  // only reports the element (onSelect) and paints nothing itself.
+  multiSelect?: boolean;
 }
 
 // Core BIM model viewer. Loads a pre-generated Fragments file (never parses
@@ -110,7 +113,7 @@ interface BimViewerProps {
 // enhancements on top of this foundation; not implemented here, and not
 // silently stubbed either. See engineering-review/archive/MASTER_BACKLOG.md for status.
 export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function BimViewer(
-  { fragmentsUrl, onSelect, onModelReady, onPick, markers, onMarkerClick, onLook, showEdges, snapCorners },
+  { fragmentsUrl, onSelect, onModelReady, onPick, markers, onMarkerClick, onLook, showEdges, snapCorners, multiSelect },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -122,11 +125,13 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
   const highlightedRef = useRef<OBC.ModelIdMap>({});
   const statusOverlayGroupsRef = useRef<OBC.ModelIdMap[]>([]);
   const componentsRef = useRef<OBC.Components | null>(null);
+  // Overlay changes run one at a time: a second one starting early would leave the first one's colours behind.
+  const overlayQueueRef = useRef<Promise<void>>(Promise.resolve());
   const hiddenRef = useRef<OBC.ModelIdMap>({});
   const edgesRef = useRef<ModelEdges | null>(null);
   // Latest callbacks and markers for listeners registered once per model.
-  const live = useRef({ onSelect, onPick, onLook, markers, snapCorners });
-  live.current = { onSelect, onPick, onLook, markers, snapCorners };
+  const live = useRef({ onSelect, onPick, onLook, markers, snapCorners, multiSelect });
+  live.current = { onSelect, onPick, onLook, markers, snapCorners, multiSelect };
   const stationViewRef = useRef(false);
   const markerLayerRef = useRef<HTMLDivElement>(null);
 
@@ -164,6 +169,12 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       await fragments.resetHighlight(modelIdMap);
     }
     statusOverlayGroupsRef.current = [];
+  }
+
+  function queueOverlay(task: () => Promise<void>): Promise<void> {
+    const run = overlayQueueRef.current.then(task);
+    overlayQueueRef.current = run.catch(() => {});
+    return run;
   }
 
   useImperativeHandle(ref, () => ({
@@ -286,7 +297,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       world.renderer.three.render(world.scene.three, world.camera.three);
       return world.renderer.three.domElement.toDataURL('image/png');
     },
-    applyStatusOverlay: async (groups) => {
+    applyStatusOverlay: (groups) => queueOverlay(async () => {
       const fragments = fragmentsRef.current;
       if (!fragments) return;
       await clearStatusOverlay();
@@ -299,8 +310,8 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
         maps.push(modelIdMap);
       }
       statusOverlayGroupsRef.current = maps;
-    },
-    clearStatusOverlay,
+    }),
+    clearStatusOverlay: () => queueOverlay(clearStatusOverlay),
     setHiddenGuids: async (guids) => {
       const fragments = fragmentsRef.current;
       const components = componentsRef.current;
@@ -441,7 +452,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       }
 
       const modelIdMap: OBC.ModelIdMap = { [result.fragments.modelId]: new Set([result.localId]) };
-      await highlightModelIdMap(modelIdMap);
+      if (!live.current.multiSelect) await highlightModelIdMap(modelIdMap);
 
       const guids = await fragments.modelIdMapToGuids(modelIdMap);
       live.current.onSelect?.(guids[0] ?? null);

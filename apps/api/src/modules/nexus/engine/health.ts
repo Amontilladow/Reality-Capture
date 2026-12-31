@@ -30,6 +30,6 @@ export function scheduleHealth({ activities, relationships, dataDate }: HealthIn
     check('high_float', 'Total float over 44 days', codes(open.filter((a) => a.totalFloatH !== null && days(a.totalFloatH, a) > 44)), open.length, 5),
     check('negative_float', 'Negative float', codes(open.filter((a) => a.totalFloatH !== null && a.totalFloatH < 0)), open.length, 0),
     check('high_duration', 'Duration over 44 days', codes(open.filter((a) => days(a.originalDurationH, a) > 44)), open.length, 5),
-    check('future_actuals', 'Actual dates after the status date', dataDate ? activities.filter((a) => (a.actualStart ?? '') > dataDate || (a.actualFinish ?? '') > dataDate).map((a) => a.code) : [], activities.length, 0),
+    check('future_actuals', 'Actual dates after the status date', dataDate ? activities.filter((a) => (a.actualStart ?? '').slice(0, 10) > dataDate.slice(0, 10) || (a.actualFinish ?? '').slice(0, 10) > dataDate.slice(0, 10)).map((a) => a.code) : [], activities.length, 0),
   ];
 }
