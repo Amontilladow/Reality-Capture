@@ -73,7 +73,7 @@ export class IssuesController {
   @Get('summary')
   @ApiOperation({ summary: 'Get issue count summary by status and priority' })
   async getSummary(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.dashboard.getSummary(u.companyId, pid));
+    return ok(await this.dashboard.getSummary(u.companyId, pid, u.id));
   }
 
   // Declared before ':id' (like 'summary') so the router doesn't read it as an id.
@@ -372,7 +372,7 @@ export class ElementIssuesController {
   @Get(':elementId/issues')
   @ApiOperation({ summary: 'Get all open issues for a BIM element' })
   async getByElement(@CurrentUser() u: AuthenticatedUser, @Param('elementId') eid: string) {
-    return ok(await this.svc.getByElement(u.companyId, eid));
+    return ok(await this.svc.getByElement(u.companyId, eid, u.id));
   }
 }
 

@@ -1,8 +1,9 @@
-import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { SubcontractorRfiAccessService } from '../authorization/subcontractor-rfi-access.service';
 import { isPublicRoute } from '../decorators/public.decorator';
 import { apiPath } from '../../config/api-prefix';
+import { UUID_PATTERN } from '../authorization/project-access.service';
 
 // A 'subcontractor' project member (PROJECT_ROLES) is a real outside
 // party (not a same-company employee like every SiteRoleRestrictionGuard
@@ -35,7 +36,8 @@ import { apiPath } from '../../config/api-prefix';
 //     attachments (PATCH/DELETE :id, the 3 attachment routes): allowed
 //     only if that RFI is 'subcontractor'-raised AND created by this exact
 //     user (SubcontractorRfiAccessService.ownsRfi()). Reads (list/get/
-//     comments/summary) and create (POST base) are never blocked here;
+//     comments/summary) and create (POST base) pass, except that any route on
+//     one record 404s when that record is another subcontractor's;
 //     create() itself forces raisedByOrganizationSlot server-side (see
 //     RfisService.create()), so there's nothing to spoof by allowing it
 //     through. Cross-subcontractor read isolation ("own company's RFIs
@@ -55,6 +57,13 @@ const RFI_BASE_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/rfis(\/|$)`)
 // segment (or it's a literal word like "summary"), so this safely returns
 // undefined for those.
 const RFI_ID_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/rfis\/([^/]+)`);
+
+// Fixed words that can follow /rfis/ or /issues/ where a record id otherwise
+// sits. Anything else in that position is treated as a record id.
+const RFI_COLLECTION_ROUTES = new Set(['summary', 'bulk-delete', 'read-file']);
+const ISSUE_COLLECTION_ROUTES = new Set([
+  'summary', 'dashboard', 'bulk-delete', 'bulk-close', 'bulk-export', 'reminders', 'warn-user', 'screenshot-upload-url',
+]);
 
 // Every project-scoped controller nests under /projects/<id>/..., but the
 // route param itself isn't consistently named :projectId; ProjectsController
@@ -80,6 +89,10 @@ const PROJECT_ID_FROM_PATH_PATTERN = apiPath(String.raw`\/projects\/([^/]+)`);
 // /projects, GET /subscription, ...) already has this same "no :projectId
 // to key off" blind spot and is left exactly as-is; changing those is a
 // separate decision, not something to fold in silently here.
+// The mobile offline queue names its project in the query string. A subcontractor
+// may not add captures, by this address or the project one.
+const CAPTURE_SYNC_PATH_PATTERN = apiPath(String.raw`\/captures\/sync$`);
+
 const COMPANY_WIDE_RESTRICTED_PATH_PATTERN = apiPath(String.raw`\/reports\/company-summary(\/|$)`);
 
 // Every one of these is gated @RequireProjectPermission('manage_rfis', ...)
@@ -177,7 +190,9 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
 
     // Express routes ignore letter case and a trailing slash, so compare the address the same way.
     const path = (request.path ?? request.url).toLowerCase().replace(/\/+$/, '');
-    const projectId = PROJECT_ID_FROM_PATH_PATTERN.exec(path)?.[1];
+    const queryProjectId = CAPTURE_SYNC_PATH_PATTERN.test(path) ? String(request.query?.projectId ?? '') : '';
+    const projectId = PROJECT_ID_FROM_PATH_PATTERN.exec(path)?.[1]
+      ?? (UUID_PATTERN.test(queryProjectId) ? queryProjectId : undefined);
 
     if (!projectId) {
       if (COMPANY_WIDE_RESTRICTED_PATH_PATTERN.test(path)) {
@@ -196,7 +211,7 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
     if (!isSubcontractor) return true;
 
     if (ISSUES_BASE_PATH_PATTERN.test(path)) {
-      return this.checkIssuesAccess(user, path, request.method);
+      return this.checkIssuesAccess(user, projectId, path, request.method);
     }
 
     if (SUBMITTALS_BASE_PATH_PATTERN.test(path)) {
@@ -227,11 +242,17 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
       });
     }
 
+    const viewedId = RFI_ID_PATTERN.exec(path)?.[1];
+    if (viewedId && !RFI_COLLECTION_ROUTES.has(viewedId)
+      && !(await this.subcontractorAccess.canViewRfi(user, projectId, viewedId))) {
+      throw new NotFoundException(`RFI ${viewedId} not found.`);
+    }
+
     const writeMethods = new Set(['PATCH', 'PUT', 'DELETE']);
     const isAttachmentUploadUrl = request.method === 'POST' && /\/attachments\/upload-url$/.test(path);
     const isAttachmentAdd = request.method === 'POST' && /\/attachments$/.test(path) && !isAttachmentUploadUrl;
     if (!writeMethods.has(request.method) && !isAttachmentUploadUrl && !isAttachmentAdd) {
-      return true; // reads, create, submit, comments; never ownership-gated here
+      return true; // reads, create, submit, comments on a visible RFI; not ownership-gated
     }
 
     const idMatch = RFI_ID_PATTERN.exec(path);
@@ -282,7 +303,7 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
   // Owner's org-category RBAC sprint: Issues matrix grant for Subcontractor
   // ("C,V; own company's issues only"); see ISSUES_BASE_PATH_PATTERN's
   // own comment for the overall shape.
-  private async checkIssuesAccess(user: { companyId: string; id: string }, path: string, method: string): Promise<boolean> {
+  private async checkIssuesAccess(user: { companyId: string; id: string }, projectId: string, path: string, method: string): Promise<boolean> {
     if (ISSUES_RESTRICTED_ACTION_PATTERN.test(path)) {
       throw new ForbiddenException({
         code: 'SUBCONTRACTOR_RFI_ONLY',
@@ -290,9 +311,15 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
       });
     }
 
+    const viewedId = ISSUES_ID_PATTERN.exec(path)?.[1];
+    if (viewedId && !ISSUE_COLLECTION_ROUTES.has(viewedId)
+      && !(await this.subcontractorAccess.canViewIssue(user, projectId, viewedId))) {
+      throw new NotFoundException(`Issue ${viewedId} not found.`);
+    }
+
     const writeMethods = new Set(['PATCH', 'PUT', 'DELETE']);
     if (!writeMethods.has(method)) {
-      return true; // reads, create, comments, attachments; own-company isolation enforced at the service layer (IssuesService.findAll()/findOne())
+      return true; // reads, create, comments, attachments; the list is narrowed in IssuesService.findAll()
     }
 
     const idMatch = ISSUES_ID_PATTERN.exec(path);
