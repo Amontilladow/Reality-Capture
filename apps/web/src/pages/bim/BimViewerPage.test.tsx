@@ -41,7 +41,6 @@ vi.mock('../../components/bim-viewer/SpatialTree', () => ({
   SpatialTree: ({ onSelect }: { onSelect: (n: { id: string; ifcGuid: string; name: string | null }) => void }) => <button onClick={() => onSelect({ id: 'n1', ifcGuid: 'storey-guid', name: 'L1' })}>Tree node</button>,
 }));
 vi.mock('../../components/bim-viewer/ElementList', () => ({ ElementList: () => <div>Element list</div> }));
-vi.mock('../../components/bim-viewer/ProgressPanel', () => ({ ProgressPanel: () => <div>Progress panel</div> }));
 vi.mock('../../components/bim-viewer/ElementSearch', () => ({
   ElementSearch: ({ onSelect }: { onSelect: (e: { ifcGuid: string }) => void }) => <button onClick={() => onSelect({ ifcGuid: 'door-guid' })}>Search result</button>,
 }));
@@ -119,23 +118,7 @@ describe('BimViewerPage', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: 'All elements' }));
     expect(screen.getByText('Element list')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Progress' }));
-    expect(screen.getByText('Progress panel')).toBeInTheDocument();
-  });
-
-  it('colours elements by status once the model is ready', async () => {
-    vi.mocked(bim.getElementStatusMap).mockResolvedValue([
-      { ifcGuid: 'g1', constructionStatus: 'complete' }, { ifcGuid: 'g2', constructionStatus: null }, { ifcGuid: 'g3', constructionStatus: 'complete' },
-    ] as never);
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Model loaded' }));
-    await user.click(screen.getByRole('button', { name: 'Show progress overlay' }));
-    await waitFor(() => expect(handle.applyStatusOverlay).toHaveBeenCalledWith([
-      { guids: ['g1', 'g3'], color: '#22C55E' }, { guids: ['g2'], color: '#9CA3AF' },
-    ]));
-    await user.click(screen.getByRole('button', { name: 'Hide progress overlay' }));
-    await waitFor(() => expect(handle.clearStatusOverlay).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /progress/i })).not.toBeInTheDocument();
   });
 
   it('jumps to an element and restores the camera from a link', async () => {

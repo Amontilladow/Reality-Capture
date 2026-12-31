@@ -13,8 +13,6 @@ vi.mock('../../lib/api/bim.api', async (importOriginal) => {
     getCapturesForElement: vi.fn(),
     getIssuesForElement: vi.fn(),
     createPinForElement: vi.fn(),
-    updateElementStatus: vi.fn(),
-    getElementStatusHistory: vi.fn(),
   };
 });
 vi.mock('../../lib/api/projects.api', () => ({
@@ -60,7 +58,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   bim.getCapturesForElement.mockResolvedValue([]);
   bim.getIssuesForElement.mockResolvedValue([]);
-  bim.getElementStatusHistory.mockResolvedValue([]);
 });
 
 describe('PropertyPanel', () => {
@@ -75,18 +72,15 @@ describe('PropertyPanel', () => {
     expect(screen.getByText(/Select an element in the viewer/)).toBeInTheDocument();
   });
 
-  it('renders element details, properties (minus nulls), quantities, materials and classifications', async () => {
+  it('renders element details, properties (minus nulls), materials and classifications, but no construction status or quantities', async () => {
     wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
     expect(screen.getByText('Basic Wall 200')).toBeInTheDocument();
     expect(screen.getByText('WALL')).toBeInTheDocument();
     expect(screen.getByText('Level 02 (BUILDINGSTOREY)')).toBeInTheDocument();
-    expect(screen.getByText('In progress')).toBeInTheDocument();
-    expect(screen.getByText('40%')).toBeInTheDocument();
+    for (const gone of ['Construction status', 'Quantities', 'In progress', '40%']) expect(screen.queryByText(gone)).not.toBeInTheDocument();
     expect(screen.getByText('FireRating')).toBeInTheDocument();
     expect(screen.getByText('true')).toBeInTheDocument();
     expect(screen.queryByText('Empty')).not.toBeInTheDocument();
-    expect(screen.getByText(`${(12345.5).toLocaleString()} m2`)).toBeInTheDocument();
-    expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.getByText('Material')).toBeInTheDocument();
     expect(screen.getByText('EF_25_10, Walls')).toBeInTheDocument();
     expect(screen.getByText('None')).toBeInTheDocument();
@@ -169,33 +163,4 @@ describe('PropertyPanel', () => {
     expect(screen.getByRole('link', { name: 'View in Snagging' })).toHaveAttribute('href', '/projects/p1/snagging?snagId=s9');
   });
 
-  it('updates construction status with completion %, and shows an error on failure', async () => {
-    const user = userEvent.setup();
-    bim.updateElementStatus.mockRejectedValueOnce(new Error('nope')).mockResolvedValueOnce({} as never);
-    wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: 'Update' }));
-    await user.click(screen.getByRole('combobox', { name: 'Status' }));
-    await user.click(await screen.findByRole('option', { name: 'Complete' }));
-    const pct = screen.getByLabelText('Completion %');
-    await user.clear(pct);
-    await user.type(pct, '100');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Failed to update status. Try again.')).toBeInTheDocument();
-    expect(bim.updateElementStatus).toHaveBeenCalledWith('p1', 'el-1', { status: 'complete', completionPct: 100, captureId: undefined });
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument());
-  });
-
-  it('shows status history on demand', async () => {
-    const user = userEvent.setup();
-    bim.getElementStatusHistory.mockResolvedValue([
-      { id: 'h1', toStatus: 'in_progress', completionPct: 40, performedByName: 'Sara', createdAt: '2026-12-01T10:00:00Z', captureTitle: 'Photo 1' },
-    ] as never);
-    wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
-    expect(bim.getElementStatusHistory).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Show history' }));
-    expect(await screen.findByText('in progress')).toBeInTheDocument();
-    expect(screen.getByText(/evidence: Photo 1/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hide history' })).toBeInTheDocument();
-  });
 });

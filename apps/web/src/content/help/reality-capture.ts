@@ -39,8 +39,8 @@ export const realityCaptureArticles: HelpArticle[] = [
     summary: 'Open a model, move around it, find an element and read its details.',
     difficulty: 'intermediate',
     videoChapter: 'advanced',
-    keywords: ['bim viewer', 'spatial tree', 'all elements', 'fit to model', 'search elements', 'progress overlay'],
-    whatItDoes: 'The viewer shows the model in 3D with a left panel (Spatial tree, All elements, Progress), a search box, "Fit to model", "Show progress overlay" and a light/dark toggle. Selecting an element shows its details in the right panel.',
+    keywords: ['bim viewer', 'spatial tree', 'all elements', 'fit to model', 'search elements'],
+    whatItDoes: 'The viewer shows the model in 3D with a left panel (Spatial tree, All elements), a search box, "Fit to model" and a light/dark toggle. Selecting an element shows its details in the right panel.',
     screenshots: [{ file: 'bim-viewer.jpg', alt: 'The BIM viewer showing a house model and the Spatial tree', caption: 'The viewer with the Spatial tree open.' }],
     steps: [
       'On the BIM models page, select "Open viewer" on a Ready model.',

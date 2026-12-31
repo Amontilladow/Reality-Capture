@@ -364,7 +364,7 @@ export default function RealityPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="text-sm font-semibold break-words">{element.data?.ifcName || element.data?.ifcType || (element.isError ? 'Element not in this model' : 'Element')}</div>
-                      <div className="text-ink-500">{element.data ? [element.data.ifcType, element.data.spatialNodeName, element.data.constructionStatus?.replace(/_/g, ' ')].filter(Boolean).join(' · ') : element.isError ? '' : 'Loading…'}</div>
+                      <div className="text-ink-500">{element.data ? [element.data.ifcType, element.data.spatialNodeName].filter(Boolean).join(' · ') : element.isError ? '' : 'Loading…'}</div>
                     </div>
                     <button className="btn-ghost !px-2 !py-2" onClick={() => { setGuid(null); setIsolated(null); }}>Close</button>
                   </div>

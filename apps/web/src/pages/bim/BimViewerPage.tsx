@@ -6,10 +6,9 @@ import { BimViewer, type BimViewerHandle } from '../../components/bim-viewer/Bim
 import { SpatialTree } from '../../components/bim-viewer/SpatialTree';
 import { ElementList } from '../../components/bim-viewer/ElementList';
 import { PropertyPanel } from '../../components/bim-viewer/PropertyPanel';
-import { ProgressPanel } from '../../components/bim-viewer/ProgressPanel';
 import { ElementSearch } from '../../components/bim-viewer/ElementSearch';
 import { IssueFormModal } from '../../components/issues/IssueFormModal';
-import { getModelViewerData, getModelHierarchy, getElementByGuid, listBimModels, getElementStatusMap, getIfcDownloadUrl, CONSTRUCTION_STATUS_COLORS, type BimElementDetail } from '../../lib/api/bim.api';
+import { getModelViewerData, getModelHierarchy, getElementByGuid, listBimModels, getIfcDownloadUrl, type BimElementDetail } from '../../lib/api/bim.api';
 import { ElementEditor } from '../../components/bim-viewer/ElementEditor';
 import { PendingChangesBar } from '../../components/bim-viewer/PendingChangesBar';
 import { useModelEdits } from '../../components/bim-viewer/model-edits';
@@ -34,8 +33,7 @@ export default function BimViewerPage() {
   const [jumpApplied, setJumpApplied] = useState(false);
   const [cameraJumpApplied, setCameraJumpApplied] = useState(false);
   const [modelReady, setModelReady] = useState(false);
-  const [sidebarTab, setSidebarTab] = useState<'tree' | 'list' | 'progress'>('tree');
-  const [showStatusOverlay, setShowStatusOverlay] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<'tree' | 'list'>('tree');
   // Phone layout: the side panels open as sheets over the 3D view.
   const [treeOpen, setTreeOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -74,34 +72,6 @@ export default function BimViewerPage() {
     queryFn: () => getModelHierarchy(projectId!, modelId!),
     enabled: Boolean(projectId && modelId),
   });
-
-  // F2 colour-coded overlay: only fetched once the model has loaded (needs
-  // guidsToModelIdMap, which needs a loaded FragmentsModel) and the
-  // overlay toggle is on. Refetches (and the effect below reapplies it)
-  // whenever a status is saved elsewhere, via this same query key.
-  const statusMapQuery = useQuery({
-    queryKey: bimKeys.statusMap(projectId, modelId),
-    queryFn: () => getElementStatusMap(projectId!, modelId!),
-    enabled: Boolean(projectId && modelId) && showStatusOverlay,
-  });
-
-  useEffect(() => {
-    if (!modelReady) return;
-    if (!showStatusOverlay || !statusMapQuery.data) {
-      viewerRef.current?.clearStatusOverlay();
-      return;
-    }
-    const byStatus = new Map<string, string[]>();
-    for (const row of statusMapQuery.data) {
-      const status = row.constructionStatus ?? 'not_started';
-      if (!byStatus.has(status)) byStatus.set(status, []);
-      byStatus.get(status)!.push(row.ifcGuid);
-    }
-    const groups = [...byStatus.entries()].map(([status, guids]) => ({
-      guids, color: CONSTRUCTION_STATUS_COLORS[status] ?? CONSTRUCTION_STATUS_COLORS.not_started,
-    }));
-    viewerRef.current?.applyStatusOverlay(groups);
-  }, [modelReady, showStatusOverlay, statusMapQuery.data]);
 
   const deletedGuids = modelEdits.edits.filter((e) => e.op === 'deleteElement').map((e) => e.guid).join(',');
   useEffect(() => {
@@ -271,11 +241,6 @@ export default function BimViewerPage() {
         {ready && (
           <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-2 sm:gap-4 [&>*]:shrink-0">
             <ElementSearch projectId={projectId} modelId={modelId} onSelect={handleSelectFromSearch} />
-            <button
-              className={showStatusOverlay ? 'btn-primary' : 'btn-secondary'} onClick={() => setShowStatusOverlay((v) => !v)} title="Colour-code every element by construction status"
-            >
-              {showStatusOverlay ? 'Hide progress overlay' : 'Show progress overlay'}
-            </button>
             <button className="btn-secondary" onClick={() => viewerRef.current?.fitToModel()}>
               Fit to model
             </button>
@@ -321,13 +286,6 @@ export default function BimViewerPage() {
             >
               All elements
             </button>
-            <button
-              type="button"
-              onClick={() => setSidebarTab('progress')}
-              className={`flex-1 px-4 py-2 ${sidebarTab === 'progress' ? 'border-b-2 border-blueprint text-blueprint font-semibold' : 'border-b-2 border-transparent text-ink-500 hover:text-ink-100'}`}
-            >
-              Progress
-            </button>
           </div>
           <div className="flex-1 overflow-hidden">
             {sidebarTab === 'tree' ? (
@@ -341,15 +299,13 @@ export default function BimViewerPage() {
                   />
                 )}
               </div>
-            ) : sidebarTab === 'list' ? (
+            ) : (
               <ElementList
                 projectId={projectId}
                 modelId={modelId}
                 selectedGuid={selectedGuid}
                 onSelect={(el) => { handleSelectFromSearch(el); setDetailsOpen(true); }}
               />
-            ) : (
-              <ProgressPanel projectId={projectId} />
             )}
           </div>
         </aside>
