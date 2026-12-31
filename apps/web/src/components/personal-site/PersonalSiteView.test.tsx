@@ -56,7 +56,7 @@ describe('Personal website view', () => {
     expect(screen.getByRole('img', { name: 'With picture' })).toHaveAttribute('src', `https://pics.test/${A}`);
     expect(screen.queryByRole('img', { name: 'Without picture' })).toBeNull();
     expect(container.querySelectorAll('.ps-draw').length).toBe(1);
-    expect(screen.getByRole('img', { name: 'Photograph of Test Person' })).toHaveAttribute('src', `https://pics.test/${C}`);
+    expect(screen.getByRole('img', { name: 'Test Person at work' })).toHaveAttribute('src', `https://pics.test/${C}`);
   });
 
   it('the Contact page form sends the message, shows no email address, and offers LinkedIn', async () => {
@@ -124,6 +124,29 @@ describe('Personal website view', () => {
     render(<PersonalSiteView data={data} mode="public" page="experience" renderLink={link} />);
     expect(screen.getByRole('heading', { name: 'Example role' })).toBeInTheDocument();
     expect(screen.getByText(/Jan 2020/)).toHaveTextContent('Jan 2020 – Present');
+  });
+
+  it('shows the real key figure in the page, and the count-up never goes below 0 or past the end', async () => {
+    const { countProgress } = await import('./personal-site-motion');
+    expect(countProgress(-16)).toBe(0);
+    expect(countProgress(0)).toBe(0);
+    expect(countProgress(5000)).toBe(1);
+    const data = toPublicOwnerProfile({ ...content, personalSite: { ...content.personalSite, keyFacts: [{ label: 'In the industry', value: '19+ years' }] } }, { hasPhoto: false, hasCv: false, publishedAt: null });
+    const { container } = render(<PersonalSiteView data={data} mode="public" page="home" renderLink={link} />);
+    expect(container.querySelector('[data-count]')?.textContent).toBe('19');
+    expect(screen.getByText('19+ years', { selector: '.sr-only' })).toBeInTheDocument();
+  });
+
+  it('has a phone menu that opens, lists every page and closes', () => {
+    const data = toPublicOwnerProfile(content, { hasPhoto: false, hasCv: false, publishedAt: null });
+    const { container } = render(<PersonalSiteView data={data} mode="public" page="experience" renderLink={link} />);
+    const open = screen.getByRole('button', { name: 'Menu' });
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(open);
+    expect(container.querySelector('#ps-menu')).toHaveClass('is-open');
+    expect(container.querySelectorAll('#ps-menu a.ps-menu-link').length).toBeGreaterThan(2);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(container.querySelector('#ps-menu')).not.toHaveClass('is-open');
   });
 
   it('maps paths to pages and spots an empty draft', () => {

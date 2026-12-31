@@ -1,64 +1,224 @@
-/* Personal website (moe.m4os.com). Calm and senior (owner's feedback, 30 Dec 2026): one warm light page, near-black
-   type, one muted accent, plain buttons. Nothing loops or flashes; content fades in once as it scrolls into view and
-   project pictures zoom slightly when pointed at. Motion uses transform and opacity only and is off for visitors who
-   ask their device for reduced motion. Text never sits over a picture: each has its own grid cell. */
+/* MOE, the personal website at moe.m4os.com (owner's brief and two reference designs, 31 Dec 2026): premium editorial
+   plus an experimental portfolio grid. Warm ivory and near-black panels with rounded corners laid on a near-black
+   frame, a visible square grid in the dark panels, oversized condensed capitals set against light capitals, bracketed
+   labels and buttons, monochrome photographs, and a subtle mint for figures, buttons and the current page.
+   A brand of its own, separate from M4OS: own MA monogram, own type and colours.
 
-.ps-root {
-  --paper: #F5F3EF; --panel: #E9E5DE; --ink: #15171A; --body: #3D4248; --muted: #6B7178;
-  --line: #DAD5CC; --line-strong: #B7B0A4; --accent: #1F5F5B;
-  background: var(--paper); color: var(--ink);
+   Rules carried over from the owner's feedback (30 Dec 2026): nothing loops, flashes or scrolls sideways; no text is
+   ever cut off or sits over a picture (every text block and every picture has its own grid cell); motion is a single
+   fade, once, and is off for visitors who ask their device for reduced motion. Content is visible without JavaScript
+   and in print; the fade only hides a block while the script runs and the block is still below the screen. */
+
+/* Oswald (SIL OFL 1.1, licence in assets/fonts/OFL-Oswald.txt), self-hosted, one variable file (weights 200-700). */
+@font-face {
+  font-family: 'Oswald';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 700;
+  src: url('../../assets/fonts/oswald-latin-wght-normal.woff2') format('woff2');
 }
 
+.ps-site {
+  --frame: #141412; --ivory: #F2EEE6; --ivory-2: #E7E1D5; --charcoal: #262623; --ink: #121210; --ink-2: #1E1E1B;
+  --mint: #CBEFDC; --mint-2: #A6DCC2; --mint-deep: #2E6E5A; --steel: #4E7380;
+  --body: #46443F; --muted: #6E6A62; --line: #D6CFC1; --line-strong: #B5AC9C;
+  --d-body: #CFCAC0; --d-muted: #9A958B; --d-line: rgba(242, 238, 230, .09);
+  --display: 'Oswald', 'Arial Narrow', ui-sans-serif, sans-serif;
+  --sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --inset: clamp(.375rem, 1vw, .75rem);
+  --radius: clamp(1.25rem, 2.6vw, 2.25rem);
+  --max: 90rem;
+  background: var(--frame); color: var(--ink); font-family: var(--sans);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+.ps-site ::selection { background: var(--mint); color: var(--ink); }
+
+/* Panels: rounded sheets on the near-black frame. Light and dark alternate, so each change reads as one sheet laid
+   beside another rather than a hard cut. */
+.ps-panel { position: relative; margin: 0 var(--inset) var(--inset); border-radius: var(--radius); overflow: clip; }
+.ps-panel-top { border-top-left-radius: 0; border-top-right-radius: 0; margin-top: 0; }
+.ps-light { background: var(--ivory); color: var(--ink); }
+.ps-dark { background: var(--charcoal); color: var(--ivory); --body: var(--d-body); --muted: var(--d-muted); --line: rgba(242, 238, 230, .14); --line-strong: rgba(242, 238, 230, .28); }
+.ps-black { background: var(--ink); color: var(--ivory); --body: var(--d-body); --muted: var(--d-muted); --line: rgba(242, 238, 230, .14); --line-strong: rgba(242, 238, 230, .28); }
+/* The visible square grid of the dark panels (reference 1). Lines sit under every text block and picture. */
+.ps-grid-bg { background-image: linear-gradient(var(--d-line) 1px, transparent 1px), linear-gradient(90deg, var(--d-line) 1px, transparent 1px); background-size: clamp(5rem, 9vw, 8.5rem) clamp(5rem, 9vw, 8.5rem); background-position: -1px -1px; }
+
+/* Layout */
+.ps-wrap { width: 100%; max-width: var(--max); margin-inline: auto; padding-inline: var(--gutter); }
+.ps-pad { padding-block: clamp(4rem, 9vw, 8rem); }
+
 /* Type */
-.ps-name { font-weight: 600; letter-spacing: -0.035em; line-height: 1; font-size: clamp(2.5rem, 4vw, 3.75rem); overflow-wrap: break-word; text-wrap: balance; }
-.ps-h2 { font-weight: 600; letter-spacing: -0.025em; line-height: 1.12; font-size: clamp(1.75rem, 3vw, 2.75rem); text-wrap: balance; max-width: 22ch; }
-.ps-label { font-size: .75rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.ps-figure { font-weight: 600; letter-spacing: -0.03em; line-height: 1; font-size: clamp(2rem, 3.2vw, 2.75rem); white-space: nowrap; }
+.ps-display { font-family: var(--display); font-weight: 600; text-transform: uppercase; line-height: .92; letter-spacing: -0.005em; }
+.ps-thin { font-family: var(--sans); font-weight: 300; text-transform: uppercase; line-height: .95; letter-spacing: -0.02em; }
+.ps-name { font-size: clamp(3rem, 13.5vw, 7rem); overflow-wrap: anywhere; }
+.ps-thin.ps-name { font-size: clamp(2.6rem, 11.5vw, 6rem); }
+/* Wide screens: each side of the name sizes itself to its own column (container units), so the bold and the light
+   halves always fit beside the portrait without wrapping inside a word. */
+.ps-namecol { container-type: inline-size; min-width: 0; }
+@media (min-width: 1024px) {
+  .ps-namecol .ps-name { font-size: min(7.5rem, 24cqi); overflow-wrap: normal; }
+  .ps-namecol .ps-thin.ps-name { font-size: min(6.5rem, 17.2cqi); }
+}
+.ps-title { font-size: clamp(3rem, 11vw, 9rem); overflow-wrap: anywhere; }
+.ps-h2 { font-family: var(--display); font-weight: 600; text-transform: uppercase; line-height: 1; letter-spacing: 0; font-size: clamp(2rem, 4.4vw, 4rem); text-wrap: balance; }
+.ps-h2 .ps-indent { padding-left: clamp(0rem, 9vw, 9rem); }
+.ps-h3 { font-family: var(--display); font-weight: 500; text-transform: uppercase; line-height: 1.1; letter-spacing: .01em; font-size: clamp(1.25rem, 1.7vw, 1.6rem); }
+.ps-caption { font-family: var(--display); font-weight: 500; text-transform: uppercase; line-height: 1.15; letter-spacing: .02em; font-size: .95rem; }
+.ps-lead { font-size: clamp(1.0625rem, 1.25vw, 1.2rem); line-height: 1.6; color: var(--body); }
+.ps-body { font-size: 1rem; line-height: 1.7; color: var(--body); }
+.ps-small { font-size: .875rem; line-height: 1.6; color: var(--body); }
+.ps-bracket { font-size: .8rem; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.ps-bracket::before { content: "[ "; content: "[ " / ""; } .ps-bracket::after { content: " ]"; content: " ]" / ""; }
+.ps-label { font-family: var(--display); font-size: .78rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ps-index { font-size: .75rem; font-weight: 500; letter-spacing: .08em; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ps-muted { color: var(--muted); }
+.ps-measure { max-width: 38rem; }
+.ps-rule { border-top: 1px solid var(--line); }
+.ps-dot::after { content: ""; display: inline-block; width: .3rem; height: .3rem; margin-left: .6rem; border-radius: 999px; background: currentColor; vertical-align: middle; }
 
-/* Hero */
-.ps-hero { background: var(--paper); }
-.ps-portrait { position: relative; aspect-ratio: 1 / 1; max-height: 36rem; margin-inline: auto; width: 100%; max-width: 26rem; }
-.ps-portrait::before { content: ""; position: absolute; inset: 12% 6% 0; background: var(--panel); border-radius: 50% 50% 0 0 / 30% 30% 0 0; z-index: 0; }
-.ps-portrait img { position: relative; z-index: 1; }
+/* Figures, with the mint bar under the number (reference 2) */
+.ps-figure { font-family: var(--display); font-weight: 500; line-height: 1; font-size: clamp(2.4rem, 3.5vw, 3.6rem); white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.ps-figure-bar { display: block; width: 2.75rem; height: .35rem; margin-top: .5rem; background: var(--mint-2); }
+
+/* Brand: the MOE logo leads; the full name is a quieter, widely spaced second line beside or under it */
+.ps-fullname { font-family: var(--sans); font-size: .66rem; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; white-space: nowrap; line-height: 1.2; }
+
+/* Header: sticks to the top; turns solid once the page scrolls */
+.ps-header { position: sticky; top: 0; z-index: 40; margin: var(--inset) var(--inset) 0; transition: background-color 300ms ease, border-color 300ms ease; border-bottom: 1px solid transparent; }
+.ps-header.is-scrolled { background: color-mix(in srgb, var(--ivory) 94%, transparent); border-color: var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.ps-navcell { position: relative; display: inline-flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 2.75rem; min-width: 7.5rem; padding-inline: 1rem; border-left: 1px solid var(--line); font-family: var(--display); font-size: .82rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.ps-navcell:last-child { border-right: 1px solid var(--line); }
+.ps-navcell::after { content: ""; width: .28rem; height: .28rem; border-radius: 999px; background: currentColor; opacity: .7; transition: background-color 200ms ease, transform 200ms ease; }
+.ps-navcell:hover::after { transform: scale(1.6); }
+.ps-navcell[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--mint-2); }
+.ps-navcell[aria-current="page"]::after { background: var(--mint-deep); opacity: 1; transform: scale(1.6); }
+.ps-menu-btn { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid currentColor; font-family: var(--display); font-size: .82rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; }
+.ps-burger { position: relative; width: 1rem; height: .6rem; }
+.ps-burger::before, .ps-burger::after { content: ""; position: absolute; left: 0; right: 0; height: 1.5px; background: currentColor; transition: transform 300ms ease, top 300ms ease; }
+.ps-burger::before { top: 0; } .ps-burger::after { top: calc(100% - 1.5px); }
+[aria-expanded="true"] .ps-burger::before { top: calc(50% - .75px); transform: rotate(45deg); }
+[aria-expanded="true"] .ps-burger::after { top: calc(50% - .75px); transform: rotate(-45deg); }
+
+.ps-menu-top { padding-top: calc(var(--inset) + .75rem); }
+.ps-frame-pad { padding: var(--inset); }
+
+/* Phone and tablet menu: a full-screen dark grid panel with large condensed links */
+.ps-menu { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; overflow-y: auto; opacity: 0; visibility: hidden; transition: opacity 300ms ease, visibility 0s linear 300ms; }
+.ps-menu.is-open { opacity: 1; visibility: visible; transition: opacity 300ms ease; }
+.ps-menu-link { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-block: 1rem; border-top: 1px solid rgba(242, 238, 230, .14); font-family: var(--display); font-weight: 600; text-transform: uppercase; font-size: clamp(2.25rem, 11vw, 3.75rem); line-height: 1; transform: translateY(10px); opacity: 0; transition: transform 500ms cubic-bezier(.2,.7,.2,1), opacity 500ms ease, color 200ms ease; transition-delay: calc(var(--i, 0) * 50ms + 80ms); }
+.ps-menu.is-open .ps-menu-link { transform: none; opacity: 1; }
+.ps-menu-link[aria-current="page"] { color: var(--mint); }
+
+/* Buttons: bracketed labels with one cut corner (reference 1) */
+.ps-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.6rem; background: var(--charcoal); color: var(--ivory); font-family: var(--display); font-size: .85rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; clip-path: polygon(0 0, 100% 0, 100% calc(100% - .7rem), calc(100% - .7rem) 100%, 0 100%); transition: background-color 250ms ease, color 250ms ease; }
+.ps-btn::before { content: "[ "; content: "[ " / ""; white-space: pre; } .ps-btn::after { content: " ]"; content: " ]" / ""; white-space: pre; }
+.ps-btn:hover { background: var(--steel); }
+.ps-btn:disabled { opacity: .55; cursor: not-allowed; }
+.ps-btn-mint { background: var(--mint); color: var(--ink); }
+.ps-btn-mint:hover { background: var(--ivory); color: var(--ink); }
+.ps-btn-line { background: transparent; color: inherit; clip-path: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ps-btn-line:hover { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.ps-arrow, .ps-arrow-up { display: inline-block; transition: transform 250ms ease; }
+a:hover .ps-arrow { transform: translateX(4px); }
+a:hover .ps-arrow-up { transform: translate(3px, -3px); }
+.ps-link { background-image: linear-gradient(currentColor, currentColor); background-size: 100% 1px; background-position: 0 100%; background-repeat: no-repeat; padding-bottom: 2px; transition: background-size 300ms ease; }
+.ps-link:hover { background-size: 0 1px; }
+.ps-site a:focus-visible, .ps-site button:focus-visible { outline: 2px solid var(--mint-deep); outline-offset: 3px; }
+.ps-dark a:focus-visible, .ps-dark button:focus-visible, .ps-black a:focus-visible, .ps-black button:focus-visible, .ps-menu a:focus-visible, .ps-menu button:focus-visible { outline-color: var(--mint); }
+
+/* The hero portrait: monochrome cut-out with a soft ghost echo, a mint glow and a thin frame (references 1 and 2).
+   It has its own grid column; the name never runs over it. */
+.ps-portrait { position: relative; width: 100%; max-width: 26rem; margin-inline: auto; aspect-ratio: 6 / 5; isolation: isolate; }
 @media (min-width: 1024px) { .ps-portrait { aspect-ratio: 4 / 5; } }
+.ps-portrait-frame { position: absolute; inset: 18% 2% 0 18%; border: 1px solid var(--line-strong); z-index: -2; }
+.ps-portrait-glow { position: absolute; inset: 22% 6% 4% 14%; z-index: -3; background: radial-gradient(60% 55% at 60% 45%, rgba(166, 220, 194, .55), rgba(203, 196, 230, .25) 55%, transparent 75%); filter: blur(18px); }
+.ps-portrait-echo { position: absolute; inset: 0; z-index: -1; transform: translate(-14%, 2%) scale(1.04); opacity: .16; filter: grayscale(1) blur(2px); }
+.ps-portrait img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.ps-mono { filter: grayscale(1) contrast(1.06); }
 
-/* Buttons */
-.ps-btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border-radius: .375rem; background: var(--ink); color: #fff; border: 1px solid var(--ink); font-size: .875rem; font-weight: 600; transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease; }
-.ps-btn:hover { background: var(--accent); border-color: var(--accent); }
-.ps-btn-quiet { background: transparent; color: var(--ink); border-color: var(--line-strong); }
-.ps-btn-quiet:hover { background: transparent; color: var(--accent); border-color: var(--accent); }
-.ps-btn:focus-visible, .ps-card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* Side rail (reference 2): rotated text and the year, desktop only */
+.ps-rail { writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--display); font-size: .75rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 
-/* Project cards */
-.ps-card-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: .5rem; background: var(--panel); }
-.ps-card-media img { transition: transform 900ms cubic-bezier(.2,.7,.2,1); }
-.ps-card-link:hover .ps-card-media img { transform: scale(1.04); }
-.ps-arrow { display: inline-block; transition: transform 200ms ease; }
-.ps-card-link:hover .ps-arrow { transform: translate(3px, -3px); }
-.ps-card-link:hover h3 { color: var(--accent); }
-.ps-blueprint { color: var(--accent); background-color: #E4E9E5; background-image: linear-gradient(rgba(31,95,91,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(31,95,91,.08) 1px, transparent 1px); background-size: 16px 16px; }
+/* Photographs: monochrome cards with an uppercase caption and a dot (reference 1) */
+.ps-media { position: relative; overflow: hidden; background: var(--ink-2); }
+.ps-light .ps-media { background: var(--ivory-2); }
+.ps-media img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.05) brightness(.96); transition: filter 700ms ease, transform 1200ms cubic-bezier(.2,.7,.2,1); }
+@media (hover: hover) {
+  .ps-card:hover .ps-media img { filter: grayscale(.1) contrast(1.02); transform: scale(1.03); }
+  .ps-dark .ps-card:hover .ps-caption, .ps-black .ps-card:hover .ps-caption { color: var(--mint); }
+  .ps-light .ps-card:hover .ps-caption { color: var(--mint-deep); }
+}
+.ps-caption { transition: color 250ms ease; }
+.ps-sketch { color: var(--mint-2); background-color: var(--ink-2); background-image: linear-gradient(rgba(203,239,220,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(203,239,220,.07) 1px, transparent 1px); background-size: 18px 18px; }
+.ps-light .ps-sketch { color: var(--mint-deep); background-color: var(--ivory-2); background-image: linear-gradient(rgba(46,110,90,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(46,110,90,.08) 1px, transparent 1px); }
 
-/* Second photo */
-.ps-second { position: relative; aspect-ratio: 4 / 5; max-width: 22rem; width: 100%; border-radius: .5rem; background: var(--panel); overflow: hidden; }
+/* Project grid: four across on wide screens with the second and fourth columns set lower (a staggered,
+   experimental layout), two across on tablets, one on phones (six shown there, with a link to all). */
+.ps-projects { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.75rem clamp(1rem, 2vw, 1.75rem); }
+.ps-projects .ps-media { aspect-ratio: 4 / 5; }
+@media (min-width: 640px) {
+  .ps-projects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ps-projects > li:nth-child(2n) { margin-top: 3rem; }
+}
+@media (min-width: 1024px) {
+  .ps-projects { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ps-projects > li:nth-child(2n) { margin-top: 0; }
+  .ps-projects > li:nth-child(4n+2), .ps-projects > li:nth-child(4n) { margin-top: 4.5rem; }
+}
+@media (max-width: 639px) { .ps-projects > li.is-extra { display: none; } }
+.ps-projects-wide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3.5rem clamp(1rem, 2.5vw, 2.5rem); }
+.ps-projects-wide .ps-media { aspect-ratio: 3 / 2; }
+@media (min-width: 768px) { .ps-projects-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ps-projects-wide > li:nth-child(2n) { margin-top: 5rem; } }
 
-/* Motion: a single fade, once */
-.ps-fade { animation: ps-fade 700ms cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
-@keyframes ps-fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.ps-reveal { opacity: 0; transform: translateY(16px); transition: opacity 700ms cubic-bezier(.2,.7,.2,1), transform 700ms cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
-.ps-reveal.is-in { opacity: 1; transform: none; }
+/* Experience rows */
+.ps-role { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 2.5rem; padding-block: clamp(2rem, 4vw, 3rem); border-top: 1px solid var(--line); }
+@media (min-width: 1024px) { .ps-role { grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1.35fr); } }
+.ps-bullets { display: grid; gap: .65rem; }
+.ps-bullets li { position: relative; padding-left: 1.25rem; }
+.ps-bullets li::before { content: ""; position: absolute; left: 0; top: .8em; width: .5rem; height: 1px; background: var(--muted); }
 
-/* Project line drawings, for a project with no picture yet */
-.ps-draw path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1400ms cubic-bezier(.4,0,.2,1); }
-.is-in .ps-draw path { stroke-dashoffset: 0; }
+/* Lists with rules */
+.ps-list > li { padding-block: .9rem; border-top: 1px solid var(--line); }
+.ps-list > li:last-child { border-bottom: 1px solid var(--line); }
+.ps-cells { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
+.ps-cells > * { padding: 1.75rem 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 768px) {
+  .ps-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ps-cells > * { padding: 2rem 2rem 2rem 0; }
+  .ps-cells > *:nth-child(2n) { padding-left: 2rem; border-left: 1px solid var(--line); }
+}
 
-/* Home-page links in the header */
-.ps-underline { background-image: linear-gradient(currentColor, currentColor); background-size: 0 1px; background-position: 0 100%; background-repeat: no-repeat; transition: background-size 250ms ease; }
-.ps-underline:hover, .ps-underline:focus-visible, .ps-underline[aria-current="page"] { background-size: 100% 1px; }
+/* Form */
+.ps-field label { display: block; padding-bottom: .2rem; font-family: var(--display); font-size: .78rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ps-input { display: block; width: 100%; min-height: 3rem; padding: .6rem 0; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; font-size: 1.0625rem; font-family: inherit; transition: border-color 200ms ease, box-shadow 200ms ease; }
+.ps-input:focus { outline: none; border-bottom-color: var(--ink); box-shadow: 0 1px 0 0 var(--ink); }
+textarea.ps-input { min-height: 9rem; resize: vertical; line-height: 1.6; }
+.ps-notice { border-left: 3px solid var(--mint-2); padding: 1.25rem 1.5rem; background: var(--ivory-2); }
+.ps-error { color: #9B2C1F; }
+
+/* Footer: the MOE logo, full width and quiet, scaled to the screen so it never overflows */
+.ps-signature { opacity: .08; user-select: none; }
+
+/* Motion: a single fade, once, and only while the script runs */
+.ps-fade { animation: ps-fade 800ms cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
+@keyframes ps-fade { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.ps-js [data-reveal]:not(.is-in) { opacity: 0; transform: translateY(18px); }
+[data-reveal] { transition: opacity 800ms cubic-bezier(.2,.7,.2,1), transform 800ms cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
+.ps-draw path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.ps-js .ps-draw path { stroke-dashoffset: 1; transition: stroke-dashoffset 1600ms cubic-bezier(.4,0,.2,1); }
+.ps-js .is-in .ps-draw path { stroke-dashoffset: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .ps-fade { animation: none; }
-  .ps-reveal { opacity: 1; transform: none; transition: none; }
-  .ps-card-media img, .ps-arrow { transition: none; }
-  .ps-card-link:hover .ps-card-media img, .ps-card-link:hover .ps-arrow { transform: none; }
-  .ps-draw path { stroke-dashoffset: 0; transition: none; }
+  .ps-js [data-reveal]:not(.is-in) { opacity: 1; transform: none; }
+  [data-reveal], .ps-media img, .ps-arrow, .ps-arrow-up, .ps-menu, .ps-menu-link, .ps-header, .ps-btn { transition: none; }
+  .ps-menu-link { transform: none; opacity: 1; }
+  .ps-card:hover .ps-media img { transform: none; }
+  .ps-js .ps-draw path { stroke-dashoffset: 0; transition: none; }
+}
+@media print {
+  .ps-js [data-reveal]:not(.is-in) { opacity: 1; transform: none; }
+  .ps-header, .ps-menu, .ps-signature { display: none; }
+  .ps-site, .ps-dark, .ps-black { background: #fff; color: #000; }
 }

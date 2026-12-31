@@ -10,7 +10,7 @@ import { APPROVED_MIGRATION_CEILING, HELD_MIGRATION_NUMBERS, selectMigrations } 
 import { deriveAction } from '../../common/interceptors/audit.interceptor';
 import { makeFakeDb, type FakeRule } from '../../test-utils/fake-db';
 import { OwnerProfileAdminController, PublicOwnerProfileController } from './owner-profile.controllers';
-import { OwnerProfileService, ownerProfileIncomingKey, sniffOwnerProfileFile } from './owner-profile.service';
+import { OwnerProfileService, ownerProfileIncomingKey, sniffImageType, sniffOwnerProfileFile } from './owner-profile.service';
 
 const OWNER = { id: '11111111-1111-4111-8111-111111111111', email: 'owner@example.test', companyId: 'c-1', companyRole: 'super_admin' } as any;
 const cfg = (env: Record<string, string>) => ({ get: (k: string) => env[k] }) as any;
@@ -137,6 +137,26 @@ describe('Owner profile: public route', () => {
   it('the public controller rejects any other file name with 404', async () => {
     const ctrl = new PublicOwnerProfileController({ publicFileUrl: jest.fn() } as any);
     await expect(ctrl.file('../draft')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('serves the PUBLISHED photo bytes with their real type (cacheable, not a changing signed link)', async () => {
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]);
+    const { svc, storage } = make({ OWNER_PROFILE_PUBLIC: 'true' }, [{ match: /FROM owner_profile/, result: [PUBLISHED_ROW] }], storageDouble(webp));
+    const r = await svc.publicPhotoBytes();
+    expect(storage.download).toHaveBeenCalledWith('owner-profile/photo/p');
+    expect(r.contentType).toBe('image/webp');
+  });
+
+  it('serves no picture the published page does not show', async () => {
+    const { svc, storage } = make({ OWNER_PROFILE_PUBLIC: 'true' }, [{ match: /FROM owner_profile/, result: [PUBLISHED_ROW] }]);
+    await expect(svc.publicImageBytes('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')).rejects.toBeInstanceOf(NotFoundException);
+    expect(storage.download).not.toHaveBeenCalled();
+  });
+
+  it('names image types from their bytes', () => {
+    expect(sniffImageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+    expect(sniffImageType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe('image/png');
+    expect(sniffImageType(Buffer.from('<svg>'))).toBe('application/octet-stream');
   });
 });
 

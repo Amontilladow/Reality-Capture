@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { MoeLogo } from '../components/personal-site/MoeLogo';
+import '../components/personal-site/personal-site.css';
 import { Link, useLocation } from 'react-router-dom';
-import { API_BASE, fetchPublishedProfile, sendOwnerMessage } from './published-profile';
+import { API_BASE, loadPublishedProfile, readBuiltSnapshot, sendOwnerMessage } from './published-profile';
 import { PersonalSiteView } from '../components/personal-site/PersonalSiteView';
 import { pageForPath, pageTitle, PERSONAL_SITE_PAGES, type PersonalSiteData, type PersonalSitePage } from '../components/personal-site/personal-site-data';
 
@@ -57,14 +59,27 @@ function setPersonJsonLd(data: PersonalSiteData) {
   document.head.appendChild(el);
 }
 
-export function PersonalSiteApp({ load = fetchPublishedProfile }: { load?: () => Promise<PersonalSiteData | null> }) {
+export function PersonalSiteApp({ load = loadPublishedProfile, snapshot = readBuiltSnapshot }: {
+  load?: () => Promise<PersonalSiteData | null | 'error'>;
+  snapshot?: () => PersonalSiteData | null;
+}) {
   const location = useLocation();
-  const [state, setState] = useState<Load>({ state: 'loading' });
+  // The copy built into the page shows at once; the server's answer replaces it (audit, 31 Dec 2026: no blank page
+  // while the server answers, and the site stays up if it is down).
+  const [state, setState] = useState<Load>(() => {
+    const built = snapshot();
+    return built ? { state: 'ready', data: built } : { state: 'loading' };
+  });
   const page: PersonalSitePage | null = pageForPath(location.pathname);
 
   useEffect(() => {
     let live = true;
-    load().then((data) => { if (live) setState(data ? { state: 'ready', data } : { state: 'unavailable' }); });
+    load().then((data) => {
+      if (!live) return;
+      if (data === 'error') { setState((s) => (s.state === 'ready' ? s : { state: 'unavailable' })); return; }
+      if (!data) { setState({ state: 'unavailable' }); return; }
+      setState((s) => (s.state === 'ready' && JSON.stringify(s.data) === JSON.stringify(data) ? s : { state: 'ready', data }));
+    });
     return () => { live = false; };
   }, [load]);
 
@@ -87,19 +102,26 @@ export function PersonalSiteApp({ load = fetchPublishedProfile }: { load?: () =>
     setCanonical(`${SITE_URL}${path === '/' ? '/' : path}`);
     setMeta('og:url', `${SITE_URL}${path === '/' ? '/' : path}`, 'property');
     setPersonJsonLd(d);
-    window.scrollTo?.(0, 0);
   }, [state, page]);
 
+  useEffect(() => { window.scrollTo?.(0, 0); }, [page]);
+
   if (state.state === 'loading') {
-    return <div className="min-h-screen bg-base-950" aria-busy="true" />;
+    return (
+      <div className="ps-site flex min-h-screen items-center justify-center text-[color:var(--ivory)]" aria-busy="true">
+        <MoeLogo tone="ivory" className="h-8 w-auto opacity-40" />
+      </div>
+    );
   }
   if (state.state === 'unavailable') {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-base-950 px-6 text-center font-sans">
-        <div className="space-y-4">
-          <img src="/logo-mark.png" alt="" className="mx-auto h-12 w-12" />
-          <h1 className="text-2xl font-bold text-ink-100">This profile is not available yet</h1>
-          <p className="text-sm text-ink-300">Please check back soon.</p>
+      <main className="ps-site flex min-h-screen items-center justify-center ps-frame-pad">
+        <div className="ps-panel ps-light flex w-full flex-1 items-center justify-center self-stretch px-6 py-24 text-center">
+          <div className="space-y-6">
+            <MoeLogo tone="ink" title="MOE" className="mx-auto h-9 w-auto" />
+            <h1 className="ps-h2">This profile is not available yet</h1>
+            <p className="ps-small">Please check back soon.</p>
+          </div>
         </div>
       </main>
     );
@@ -112,10 +134,14 @@ export function PersonalSiteApp({ load = fetchPublishedProfile }: { load?: () =>
 
   if (!page) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-base-950 px-6 text-center font-sans">
-        <div className="space-y-4">
-          <h1 className="text-2xl font-bold text-ink-100">Page not found</h1>
-          {renderLink('home', 'Go to the profile', 'btn-primary', false)}
+      <main className="ps-site flex min-h-screen ps-frame-pad">
+        <div className="ps-panel ps-light m-0 flex w-full flex-1 items-center justify-center px-6 py-24 text-center">
+          <div className="space-y-8">
+            <p className="ps-bracket">404</p>
+            <h1 className="ps-title"><span className="ps-display block">Page</span>{' '}<span className="ps-thin block">not found</span></h1>
+            <p className="ps-small">The page you opened does not exist or has moved.</p>
+            {renderLink('home', <span className="ps-btn">Go to the home page</span>, 'inline-block', false)}
+          </div>
         </div>
       </main>
     );

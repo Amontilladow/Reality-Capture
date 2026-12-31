@@ -1,9 +1,10 @@
 import {
   Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Ip, Logger, NotFoundException, Param, ParseEnumPipe, Post, Put, Redirect,
-  ServiceUnavailableException, UseGuards,
+  Res, ServiceUnavailableException, StreamableFile, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -152,30 +153,47 @@ export class PublicOwnerProfileController {
   @ApiOperation({ summary: 'The published About the Developer profile' })
   async get() { return ok(await this.svc.publicProfile()); }
 
-  // A site picture the published page shows (an authorised project's image or the second portrait).
+  // A site picture the published page shows (an authorised project's image or the second portrait). The bytes come
+  // from the API with a long cache: an image id names one upload and never changes, so a returning visitor's browser
+  // reuses it instead of downloading it again through a new short-lived link every visit.
   @Public()
   @Get('image/:id')
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
-  @Header('Cache-Control', 'no-store')
+  @Header('Cache-Control', 'public, max-age=31536000, immutable')
   @Header('Cross-Origin-Resource-Policy', 'cross-origin')
-  @Redirect()
+  @Header('X-Content-Type-Options', 'nosniff')
   @ApiOperation({ summary: 'Open a published site picture' })
-  async image(@Param('id') id: string) {
-    return { url: await this.svc.publicImageUrl(id), statusCode: 302 };
+  async image(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const { body, contentType } = await this.svc.publicImageBytes(id);
+    res.set({ 'Content-Type': contentType, 'Content-Length': String(body.length) });
+    return new StreamableFile(body);
   }
 
-  // A 302 to a short-lived signed link, so the storage bucket itself stays private.
-  // Helmet's default Cross-Origin-Resource-Policy (same-origin) would stop moe.m4os.com from showing the photo,
-  // because browsers check that header on the redirect too; these two published files are meant for any site.
+  // The published photo: bytes with a one-hour cache (the address stays the same when the owner replaces it).
+  // Helmet's default Cross-Origin-Resource-Policy (same-origin) would stop moe.m4os.com from showing it.
+  @Public()
+  @Get('photo')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Header('Cache-Control', 'public, max-age=3600')
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiOperation({ summary: 'Open the published photo' })
+  async photo(@Res({ passthrough: true }) res: Response) {
+    const { body, contentType } = await this.svc.publicPhotoBytes();
+    res.set({ 'Content-Type': contentType, 'Content-Length': String(body.length) });
+    return new StreamableFile(body);
+  }
+
+  // The published CV: a 302 to a short-lived signed link, so the storage bucket itself stays private.
   @Public()
   @Get(':kind')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Header('Cache-Control', 'no-store')
   @Header('Cross-Origin-Resource-Policy', 'cross-origin')
   @Redirect()
-  @ApiOperation({ summary: 'Download the published CV (cv) or open the published photo (photo)' })
+  @ApiOperation({ summary: 'Download the published CV (cv)' })
   async file(@Param('kind') kind: string) {
-    if (kind !== 'cv' && kind !== 'photo') throw new NotFoundException({ code: 'NOT_FOUND', message: 'Not found.' });
+    if (kind !== 'cv') throw new NotFoundException({ code: 'NOT_FOUND', message: 'Not found.' });
     return { url: await this.svc.publicFileUrl(kind), statusCode: 302 };
   }
 }
