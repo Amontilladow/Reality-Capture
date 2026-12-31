@@ -36,7 +36,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     ],
     steps: [
       'Open the project and select "Projects Documents Hub" in the left sidebar. It opens on Site Drawings.',
-      'Read the "Register overview" tiles: Total drawings, Current authorized, Superseded, Under review, Requiring attention, Newly received (7d) and Revision activity (7d).',
+      'Read the "Register overview" tiles: Total drawings, Consultant approved (Code A or B, released or not), Superseded, Under review, Requiring attention, Newly received (7d) and Revision activity (7d).',
       'Use the search box ("Search drawing number, title…") and the filters Discipline, Building / zone, Floor / level, Subcontractor and Workflow status to narrow the table. Select "Reset filters" to clear them.',
       'Read each row: Drawing No., Title (with building and level underneath), Discipline, Originator, Subcontractor, Rev., Status, Source, Last verified and Offline.',
       'Select a row to open the drawing. See "Opening a drawing and checking its revisions".',
