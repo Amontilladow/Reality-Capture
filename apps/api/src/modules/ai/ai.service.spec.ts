@@ -18,6 +18,9 @@ function makeService(opts: {
   usageAllowed?: boolean;
   usageReason?: 'daily_limit' | 'rate_limit';
   siteRoleRestricted?: boolean;
+  cloudflare?: unknown;
+  assistantProvider?: string;
+  neurons?: unknown;
 } = {}) {
   const domainGuard = new DomainGuardService();
 
@@ -30,6 +33,9 @@ function makeService(opts: {
     getRemaining: jest.fn().mockResolvedValue({ dailyUsed: 1, dailyLimit: 30 }),
     release: jest.fn().mockResolvedValue(undefined),
     log: jest.fn(),
+    reserveNeurons: jest.fn().mockResolvedValue(opts.neurons ?? { key: 'k' }),
+    settleNeurons: jest.fn().mockResolvedValue(undefined),
+    markNeuronsExhausted: jest.fn().mockResolvedValue(undefined),
   };
 
   const tools = {
@@ -72,12 +78,12 @@ function makeService(opts: {
       yield { type: 'usage', inputTokens: 12, outputTokens: 6 };
     }),
   };
-  const providerFactory = { getProvider: jest.fn().mockReturnValue(provider) };
+  const providerFactory = { getProvider: jest.fn().mockReturnValue(provider), getCloudflareProvider: jest.fn().mockReturnValue(opts.cloudflare ?? null) };
 
   const aiConnections = { getProviderForUser: jest.fn().mockResolvedValue(null), recordFailure: jest.fn().mockResolvedValue(undefined) };
   const siteRole = { isRestricted: jest.fn().mockResolvedValue(opts.siteRoleRestricted ?? false) };
 
-  const config = { get: jest.fn().mockReturnValue(6) };
+  const config = { get: jest.fn((key: string) => (key === 'ai.assistant.provider' ? opts.assistantProvider ?? 'auto' : 6)) };
 
   const svc = new AiService(
     domainGuard,
@@ -603,5 +609,51 @@ describe('AiService: provider out of credit', () => {
     await expect(svc.ask(user, 'project-1', { question: 'Summarize the current project.' })).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(usage.checkAndReserve).toHaveBeenCalled();
     expect(usage.release).toHaveBeenCalledWith(user.id);
+  });
+});
+
+describe('AiService with Cloudflare set up', () => {
+  const cloudflare = () => ({
+    generateResponse: jest.fn().mockResolvedValue({ text: 'From Cloudflare.', neurons: 60 }),
+    classifyRequest: jest.fn().mockResolvedValue({ inDomain: true, neurons: 1 }),
+    selectTools: jest.fn().mockResolvedValue({ toolCalls: [{ name: 'getOpenRfis' }], neurons: 5 }),
+    getModelInfo: () => ({ provider: 'cloudflare', model: 'gemma' }),
+  });
+  const question = 'Summarize open RFIs.';
+
+  it('answers from Cloudflare, still inside the per-role quota, and logs it', async () => {
+    const { svc, usage, tools, provider } = makeService({ cloudflare: cloudflare() });
+    await expect(svc.ask(user, 'project-1', { question })).resolves.toMatchObject({ answer: 'From Cloudflare.' });
+    expect(tools.getOpenRfis).toHaveBeenCalledTimes(1);
+    expect(usage.checkAndReserve).toHaveBeenCalledTimes(1);
+    expect(usage.log).toHaveBeenCalledWith(expect.objectContaining({ status: 'allowed', provider: 'cloudflare', aiMode: 'realitycapture' }));
+    expect(provider.generateResponse).not.toHaveBeenCalled();
+  });
+
+  it("leaves Cloudflare out when switched off, and for a person's own provider", async () => {
+    const cf = cloudflare();
+    const off = makeService({ cloudflare: cf, assistantProvider: 'platform' });
+    await expect(off.svc.ask(user, 'project-1', { question })).resolves.toMatchObject({ answer: 'Here is the answer.' });
+    const byo = makeService({ cloudflare: cf });
+    byo.aiConnections.getProviderForUser.mockResolvedValue(byo.provider);
+    await expect(byo.svc.ask(user, 'project-1', { question })).resolves.toMatchObject({ answer: 'Here is the answer.' });
+    expect(cf.generateResponse).not.toHaveBeenCalled();
+    expect(byo.usage.reserveNeurons).not.toHaveBeenCalled();
+  });
+
+  it('says clearly that the free allowance is used up, and does not count the question', async () => {
+    const { svc, usage, providerFactory } = makeService({ cloudflare: cloudflare(), neurons: { refused: 'neuron_limit' } });
+    providerFactory.getProvider.mockImplementation(() => { throw new Error('not configured'); });
+    const failed = svc.ask(user, 'project-1', { question });
+    await expect(failed).rejects.toBeInstanceOf(AssistantQuotaExceededError);
+    await expect(failed).rejects.toThrow(/today's free allowance/);
+    expect(usage.release).toHaveBeenCalledWith('user-1');
+    expect(usage.log).toHaveBeenCalledWith(expect.objectContaining({ status: 'blocked', blockReason: 'neuron_limit' }));
+  });
+
+  it('does not call a borderline question off-topic just because the allowance is used up', async () => {
+    const { svc, providerFactory } = makeService({ cloudflare: cloudflare(), neurons: { refused: 'neuron_limit' } });
+    providerFactory.getProvider.mockImplementation(() => { throw new Error('not configured'); });
+    await expect(svc.ask(user, 'project-1', { question: 'What building is this for?' })).rejects.toThrow(/today's free allowance/);
   });
 });

@@ -22,7 +22,7 @@ export interface GenerateResponseInput {
 // provider reports it) a final usage chunk so token accounting still works.
 export type StreamChunk =
   | { type: 'text'; text: string }
-  | { type: 'usage'; inputTokens?: number; outputTokens?: number };
+  | { type: 'usage'; inputTokens?: number; outputTokens?: number; neurons?: number };
 
 // Every vendor SDK call gets an explicit bound. The SDK defaults are up to
 // 10 minutes, which would let one slow provider hold an API request (and
@@ -41,6 +41,7 @@ export interface GenerateResponseResult {
 export interface ClassifyRequestResult {
   inDomain: boolean;
   reason?: string;
+  neurons?: number;
 }
 
 // Real function-calling (owner request: "the assistant must understand the
@@ -75,6 +76,7 @@ export interface SelectToolsResult {
   // when this is true, so a real "no data tool needed" answer is never
   // clobbered by the fallback.
   failed?: boolean;
+  neurons?: number;
 }
 
 export interface AIProviderModelInfo {

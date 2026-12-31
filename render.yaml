@@ -194,8 +194,8 @@ services:
         sync: false
       - key: CUSTOM_OPENAI_MODEL
         sync: false
-      # Cloudflare Workers AI for Mujax, the in-app guide (modules/mujax). Both are filled in manually in
-      # the dashboard; until both are set Mujax skips Cloudflare. The token needs only "Workers AI: Read".
+      # Cloudflare Workers AI for Mujax and the AI assistant. Both are filled in manually in
+      # the dashboard; until both are set Cloudflare is skipped. The token needs only "Workers AI: Read".
       - key: CLOUDFLARE_ACCOUNT_ID
         sync: false
       - key: CLOUDFLARE_API_TOKEN
@@ -205,6 +205,10 @@ services:
         value: "9000"
       # auto (Cloudflare, then AI_PROVIDER above), cloudflare, platform or off.
       - key: MUJAX_AI_PROVIDER
+        value: auto
+      # auto sends assistant questions, with the project data they need, to Cloudflare first, then to
+      # AI_PROVIDER. platform: AI_PROVIDER only.
+      - key: ASSISTANT_AI_PROVIDER
         value: auto
       # Phase 6 security fix: this was previously missing from render.yaml
       # entirely. CredentialEncryptionService (common/crypto/): which

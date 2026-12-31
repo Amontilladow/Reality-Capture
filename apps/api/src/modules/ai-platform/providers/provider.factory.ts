@@ -58,7 +58,7 @@ export class ProviderFactory implements OnModuleInit {
     return this.provider;
   }
 
-  // Cloudflare Workers AI, used by Mujax (modules/mujax) alongside getProvider(), never instead of it.
+  // Cloudflare Workers AI, used by Mujax (modules/mujax) and the AI assistant (modules/ai) before getProvider().
   // Returns null until both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are set.
   getCloudflareProvider(): AIProvider | null {
     if (this.cloudflare) return this.cloudflare;

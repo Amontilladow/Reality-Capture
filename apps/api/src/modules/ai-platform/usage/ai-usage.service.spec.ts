@@ -96,6 +96,16 @@ describe('AiUsageService', () => {
       expect(incrbyMock).toHaveBeenLastCalledWith((r as { key: string }).key, 18 - NEURON_RESERVATION);
     });
 
+    it('lets the assistant reserve its own amount from the same counter, with no Mujax limit', async () => {
+      const { svc } = makeService();
+      incrbyMock.mockResolvedValueOnce(500).mockResolvedValueOnce(450);
+      const r = await svc.reserveNeurons(null, 120);
+      expect(incrMock).not.toHaveBeenCalled();
+      expect(incrbyMock).toHaveBeenLastCalledWith(expect.stringMatching(/^ai:cloudflare:neurons:/), 120);
+      await svc.settleNeurons((r as { key: string }).key, 70, 120);
+      expect(incrbyMock).toHaveBeenLastCalledWith((r as { key: string }).key, -50);
+    });
+
     it('refuses a call that would pass the daily limit and gives the reservation back', async () => {
       const { svc } = makeService();
       incrMock.mockResolvedValueOnce(2);

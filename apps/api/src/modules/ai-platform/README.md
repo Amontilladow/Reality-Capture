@@ -13,5 +13,5 @@ dependency cycle with the assistant.
 Feature modules that use these:
 
 - `modules/mujax`: AI answers for Mujax, the in-app guide. Cloudflare Workers AI first (free daily Neurons, counted in `usage/`), then the platform provider, else the browser's built-in answer. `GET /mujax/status` (super admin) shows today's use.
-- `modules/ai`: the AI assistant (chat, tools, domain guard, system prompt).
+- `modules/ai`: the AI assistant (chat, tools, domain guard, system prompt). Cloudflare first (`providers/cloudflare-first.provider.ts`, same daily Neurons as Mujax), then the platform provider. `ASSISTANT_AI_PROVIDER=platform` skips Cloudflare.
 - `modules/ai-connections`: each company's own provider keys and model choice.

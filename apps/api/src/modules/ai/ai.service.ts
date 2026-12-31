@@ -9,6 +9,7 @@ import { AiConnectionsService } from '../ai-connections/ai-connections.service';
 import { SiteRoleService } from '../../common/authorization/site-role.service';
 import { AI_SYSTEM_PROMPT } from './ai-system-prompt';
 import { ContextMarkupFilter, stripContextMarkup } from './answer-sanitizer';
+import { AiAllowanceUsedError, ALLOWANCE_USED, CloudflareFirstProvider } from '../ai-platform/providers/cloudflare-first.provider';
 import { describeAiProviderError } from '../ai-platform/providers/provider-errors';
 import type { AskAssistantDto } from './dto/ask-assistant.dto';
 import type { AIMessage, AIProvider, ToolDefinition } from '../ai-platform/providers/ai-provider.interface';
@@ -50,6 +51,8 @@ export interface AskStreamOptions {
 export class AssistantQuotaExceededError extends Error {
   constructor(message: string, public readonly reason: 'daily_limit' | 'rate_limit') { super(message); }
 }
+
+const ALLOWANCE_USED_MESSAGE = "M4OS AI has used today's free allowance. It starts again at 00:00 UTC (4:00 am in the UAE). To continue now, connect your own AI provider in Settings.";
 
 // Prevents retrieved/stored free-text (an issue description, an RFI
 // question someone typed) from forging a closing </context> tag and
@@ -102,7 +105,7 @@ const TOOL_CATALOG: ToolDefinition[] = [
   { name: 'getOpenSnags', description: 'List of open snag/punch-list items on this project.' },
   { name: 'getSnagDetails', description: 'Full details of the specific snag item the user is currently viewing in the app.' },
   { name: 'getFloorPlanDetails', description: 'Listing of the current drawings/floor plans for this project, per level. Not for counting changes.' },
-  { name: 'getSiteDrawings', description: 'The project drawing register (Drawings page / Site Drawing Hub): total number of drawings, count per workflow/review status, and each drawing with number, title, discipline, level, revision and status. Use for "how many drawings", "which drawings are under review / approved", "list drawings".' },
+  { name: 'getSiteDrawings', description: 'The project drawing register (Drawings page / Site Drawing Hub): total number of drawings, count per workflow/review status, and each drawing with number, title, discipline, level, revision, consultant status and whether M4 Engineering released it for construction. Use for "which drawings can be used on site / built from", "how many drawings", "which drawings are under review / approved", "list drawings".' },
   { name: 'getProjectDocumentsHub', description: 'The Projects Documents Hub categories other than drawings: main contractor materials, subcontractor materials, main contractor calculations, subcontractor calculations and method statements. Per category: total, count per discipline, and each document with number, title, discipline, contractor, submitted by, revision and status. Each category is counted separately; never add them to the drawing count. Use for questions about materials, material submittals, calculations, method statements or contractor documents.' },
   { name: 'getDrawingChanges', description: 'How many drawings were revised or newly added (today, last 7 days, last 30 days, all time), per level, plus the most recent revisions with revision from/to. Use for "how many drawings changed / were revised / were updated / are new" questions.' },
   { name: 'getRiskSummary', description: "Executive summary of this project's risk posture." },
@@ -193,14 +196,29 @@ export class AiService {
   // in their place; it never bypasses the domain guard, tools, permissions
   // or draft-then-confirm flow above/below it, it only changes which model
   // runs and who pays for it. Falls back to RealityCapture's own provider
-  // (ProviderFactory) when the user has no connection configured.
+  // (platformProvider() below) when the user has no connection configured.
   private async resolveProvider(user: AuthenticatedUser): Promise<{ provider: AIProvider; mode: 'realitycapture' | 'byo' }> {
     const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id).catch((err: unknown) => {
       this.logger.warn(`BYO provider resolution failed, falling back to RealityCapture AI: ${errorMessage(err)}`);
       return null;
     });
     if (byo) return { provider: byo, mode: 'byo' };
-    return { provider: this.providerFactory.getProvider(), mode: 'realitycapture' };
+    return { provider: this.platformProvider(), mode: 'realitycapture' };
+  }
+
+  // Cloudflare Workers AI first when it is set up, then AI_PROVIDER. ASSISTANT_AI_PROVIDER=platform skips Cloudflare.
+  private platformProvider(): AIProvider {
+    const cloudflare = this.config.get<string>('ai.assistant.provider') === 'platform' ? null : this.providerFactory.getCloudflareProvider();
+    if (!cloudflare) return this.providerFactory.getProvider();
+    return new CloudflareFirstProvider(cloudflare, this.usage, () => this.providerFactory.getProvider());
+  }
+
+  private allowanceUsed(user: AuthenticatedUser, projectId: string): AssistantQuotaExceededError {
+    this.usage.log({
+      companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
+      status: 'blocked', provider: 'cloudflare', blockReason: 'neuron_limit',
+    });
+    return new AssistantQuotaExceededError(ALLOWANCE_USED_MESSAGE, 'daily_limit');
   }
 
   async getRemainingQuota(user: AuthenticatedUser) {
@@ -211,25 +229,29 @@ export class AiService {
   // for "weak" domain-guard matches, always on RealityCapture's own
   // provider. Fails closed; any error getting or calling the provider is
   // treated as "not in domain" rather than risking a false allow.
-  private async classifyBorderline(question: string, user: AuthenticatedUser): Promise<boolean> {
+  private async classifyBorderline(question: string, user: AuthenticatedUser, projectId: string): Promise<boolean> {
     // Platform provider first. If it is unavailable (not configured, or the call errored), fall back to the
     // user's own connected provider for this one-word scope check, so a missing platform key can no longer
     // block every weak-match question for users who connected their own AI. Still fails closed when neither
     // can classify.
+    let allowanceUsed = false;
     try {
-      const result = await this.providerFactory.getProvider().classifyRequest(question);
-      if (result.inDomain || result.reason !== 'classification_unavailable') return result.inDomain;
+      const result = await this.platformProvider().classifyRequest(question);
+      allowanceUsed = result.reason === ALLOWANCE_USED;
+      if (result.inDomain || (result.reason !== 'classification_unavailable' && !allowanceUsed)) return result.inDomain;
     } catch (err) {
       this.logger.warn(`classifyBorderline: platform provider unavailable: ${errorMessage(err)}`);
     }
     try {
       const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id);
-      if (!byo) return false;
-      return (await byo.classifyRequest(question)).inDomain;
+      if (byo) return (await byo.classifyRequest(question)).inDomain;
     } catch (err) {
       this.logger.warn(`classifyBorderline failed, defaulting to blocked: ${errorMessage(err)}`);
       return false;
     }
+    // Say why, instead of calling a fair question off-topic.
+    if (allowanceUsed) throw this.allowanceUsed(user, projectId);
+    return false;
   }
 
   async ask(user: AuthenticatedUser, projectId: string, dto: AskAssistantDto, stream?: AskStreamOptions): Promise<AskAssistantResult> {
@@ -282,7 +304,7 @@ export class AiService {
     // configured) or the call errors, the question is blocked rather than
     // silently let through; same "ambiguous defaults to blocked"
     // philosophy as the regex guard itself.
-    if (guard.strength === 'weak' && !(await this.classifyBorderline(dto.question, user))) {
+    if (guard.strength === 'weak' && !(await this.classifyBorderline(dto.question, user, projectId))) {
       this.usage.log({
         companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
         status: 'blocked', blockReason: 'weak_match_failed_classification',
@@ -333,6 +355,10 @@ export class AiService {
       });
       return { ...result, remainingQuota: { dailyUsed: reservation.dailyUsed, dailyLimit: reservation.dailyLimit } };
     } catch (err) {
+      if (err instanceof AiAllowanceUsedError) {
+        await this.usage.release(user.id);
+        throw this.allowanceUsed(user, projectId);
+      }
       this.usage.log({
         companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
         status: 'error', aiMode: mode, latencyMs: Date.now() - startedAt,
