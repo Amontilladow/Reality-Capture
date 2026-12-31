@@ -50,6 +50,10 @@ describe('ProjectDoorCard', () => {
     const photos = container.querySelectorAll<HTMLElement>('.door-photo');
     expect(photos).toHaveLength(2);
     expect(photos[0].style.backgroundImage).toContain('https://files.example/cover.jpg');
+    // A blurred copy behind each half fills any band left by a wide photo shown at full width.
+    const fills = container.querySelectorAll<HTMLElement>('.door-photo-fill');
+    expect(fills).toHaveLength(2);
+    expect(fills[1].style.backgroundImage).toContain('https://files.example/cover.jpg');
   });
 
   it('offers Set photo only when allowed (super admin)', () => {
