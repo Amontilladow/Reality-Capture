@@ -8,7 +8,8 @@
     "build": "nest build",
     "start": "node dist/main",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "test:cov": "jest --coverage"
   },
   "dependencies": {
     "@nestjs/common": "^10.3.0",
@@ -49,6 +50,8 @@
       "^.+\\.js$": ["ts-jest", { "isolatedModules": true, "tsconfig": { "allowJs": true, "module": "commonjs", "esModuleInterop": true } }]
     },
     "transformIgnorePatterns": ["/node_modules/(?!(\\.pnpm/postgres@[^/]+/node_modules/)?postgres/)"],
+    "collectCoverageFrom": ["**/*.ts"],
+    "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   }
 }

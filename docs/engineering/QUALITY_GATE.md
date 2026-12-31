@@ -1,0 +1,104 @@
+# M4OS Quality Gate
+
+How a change to M4OS is tested and released. For commands and debugging, see [TESTING_RUNBOOK.md](TESTING_RUNBOOK.md).
+
+## 1. The rule
+
+A change is complete when its checks have passed, not when its code is written. The product owner approves every merge and every deployment. Nobody else, and no automation, does either.
+
+## 2. The gate
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`. Its last job, **Quality Gate**, passes only if every job below succeeded. A failed, skipped or cancelled job fails the gate.
+
+| Job | What it proves | Level |
+|---|---|---|
+| Typecheck, build, lint | Every package compiles, builds and passes lint | Static |
+| Unit tests | API, IFC service, mobile and extension logic; API and IFC coverage floors | 1 |
+| Web tests | React components and page logic; web coverage floor | 1 |
+| Database integration tests | Real SQL and row-level security as `app_user` on PostgreSQL 16. Fails if a database suite was skipped | 2 |
+| Full system tests | The built API and IFC worker with real PostgreSQL and Redis, used over HTTP with real sign-ins | 2 |
+| AI service tests | Python type check, FastAPI routes, OCR; coverage floor | 1 and 2 |
+| Python dependency audit | Reports only, does not block | Security |
+
+Three points about how it runs:
+
+1. A newer push cancels the older run on a pull request. Runs on `main` are never cancelled, so every commit there has its own result.
+2. There are no path filters in this workflow. A required check that does not start stays pending and blocks the pull request, and the parts of M4OS are too connected to skip safely.
+3. The Node dependency audit is printed in the log and does not block yet.
+
+Other workflows (Android, Windows agents, GIS preparation, converter builds, Lighthouse) run only when their own files change and are not part of the gate.
+
+### Status
+
+| Phase | Content | Status |
+|---|---|---|
+| 1 | Audit | Done |
+| 2 | Gate, coverage floors, full system tests, documentation | This document |
+| 3 | Deeper coverage: access control, Documents Hub, IFC lifecycle, tasks and issues | Planned |
+| 4 | Browser tests with Playwright | Planned |
+| 5 | Blocking security checks, pinned actions in every workflow | Planned |
+| 6 | Quality Gate required on `main`; deployment waits for it | Planned, needs the owner's approval |
+
+**Until phase 6, GitHub reports the gate but does not enforce it.**
+
+## 3. Release rules
+
+| Check | Requirement |
+|---|---|
+| Build, TypeScript, lint | Must pass |
+| Unit, integration and full system tests | Must pass |
+| Browser tests | Must pass for affected workflows, from phase 4 |
+| Coverage | Not below the package's floor |
+| Security | No new unresolved critical or high finding |
+| Regression test | Required with every defect fix |
+| Merge and deployment | Product owner's approval |
+
+Never do any of these to get a pass: delete, skip or weaken a test; lower a coverage floor; add `|| true`; re-run a failure until it goes away without finding the cause.
+
+## 4. Coverage
+
+Floors are in `.github/coverage-floors.json`: line coverage per package, set just below what was measured when the gate was introduced.
+
+1. A floor only goes up. Raise it when coverage has clearly improved.
+2. There is no 100% target. Cover the behaviour that matters: permissions, state changes, data loss, error handling.
+3. The API figure counts unit tests only. Database and full system tests come on top of it.
+
+## 5. Choosing the test
+
+Use the lowest level that can really catch the fault.
+
+| What changed | Test | Where |
+|---|---|---|
+| A rule or calculation | Unit | `*.spec.ts` or `*.test.tsx` beside the code |
+| SQL, migrations, tenant isolation | Database | `*.db.spec.ts` or `*.pg.spec.ts` beside the code |
+| Permissions on a route, sign-in, queues, storage, API and worker together | Full system | `apps/api/test/stack/*.stack.ts` |
+| Python service | pytest | `apps/ai-service/tests/` |
+
+A permission rule always needs a test with real guards and a real database. A mocked permission check proves nothing about access.
+
+## 6. Fixing a defect
+
+1. Reproduce it.
+2. Write a test that fails because of it. Run it and see it fail for that reason.
+3. Fix the code.
+4. Run the new test, then the package's other tests.
+5. Name the test after the behaviour that must hold ("refuses an expired token"), and give the cause in the pull request.
+
+If a test cannot be written, say so in the pull request, with the reason.
+
+## 7. Workflow for every task
+
+1. **Understand.** Read the request, the affected modules and their tests. Note what could regress.
+2. **Plan.** Set the scope, the acceptance criteria and the tests needed.
+3. **Implement.** Make the smallest change that does the job, in the existing style.
+4. **Test.** Run the affected suites locally, then the gate through a pull request.
+5. **Fix.** Find the real cause of any failure. After a reasonable number of attempts, stop and report it.
+6. **Report.** What changed, tests run, passed, failed and skipped (with reasons), coverage change, remaining risks, pull request link.
+7. **Wait.** Merge and deploy only on the product owner's word.
+
+## 8. Test data
+
+1. Synthetic companies, people and files only. Addresses end in `.test`.
+2. No production credentials in tests or CI. The CI workflow uses no repository secrets.
+3. Test databases must be on localhost. The full system tests create and drop only their own database, `m4os_stack_test`.
+4. Never commit a customer's IFC, drawing or document as a fixture.

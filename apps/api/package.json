@@ -9,6 +9,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
+    "test:stack": "jest --config test/stack/jest.config.json --runInBand",
     "lint": "eslint src --ext .ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node -r ts-node/register src/database/run-migrations.ts",

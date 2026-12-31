@@ -33,3 +33,8 @@ dump.rdb
 
 # desloppify local scan state
 .desloppify/
+
+# Test output
+coverage/
+.coverage
+test-results/

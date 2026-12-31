@@ -1,0 +1,9 @@
+{
+  "rootDir": ".",
+  "testRegex": "\\.stack\\.ts$",
+  "transform": { "^.+\\.ts$": ["ts-jest", { "isolatedModules": true, "tsconfig": "<rootDir>/../../tsconfig.json" }] },
+  "testEnvironment": "node",
+  "globalSetup": "<rootDir>/global-setup.mjs",
+  "globalTeardown": "<rootDir>/global-teardown.mjs",
+  "testTimeout": 30000
+}

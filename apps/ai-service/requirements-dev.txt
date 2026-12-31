@@ -2,6 +2,7 @@
 # image (Dockerfile only COPYs and pip-installs requirements.txt).
 -r requirements.txt
 pytest==8.2.0
+pytest-cov==7.1.0
 mypy==2.5.0
 # tests/test_embeddings.py only: checks the ONNX embeddings against the
 # sentence-transformers + PyTorch pipeline they replaced, so stored vectors stay
