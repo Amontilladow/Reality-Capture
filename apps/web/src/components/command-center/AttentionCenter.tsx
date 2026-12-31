@@ -1,23 +1,36 @@
 import { Loading } from '../ui/AnimatedIcon';
 import { forwardRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { AttentionClass, AttentionItem, CommandCenterSummary } from '../../lib/api/workspace.api';
-import { recordHref, RECORD_LABEL } from '../../lib/record-links';
+import { useQuery } from '@tanstack/react-query';
+import { getPriorities, type AttentionClass, type AttentionItem, type CommandCenterSummary, type RankedItem } from '../../lib/api/workspace.api';
+import { recordHref, RECORD_LABEL, dueLabel } from '../../lib/record-links';
+import { meKeys } from '../../lib/query-keys';
 import { StatusBadge } from '../ui/Badge';
 import { Listbox } from '../ui/Listbox';
-import type { StatusTone } from '../../lib/status-tone';
 
-const CLASS_LABEL: Record<AttentionClass, string> = { critical: 'Critical', overdue: 'Overdue', due_soon: 'Due soon', pending: 'Pending', info: 'For information' };
-const CLASS_TONE: Record<AttentionClass, StatusTone> = { critical: 'critical', overdue: 'danger', due_soon: 'warning', pending: 'info', info: 'neutral' };
-const CLASS_BAR: Record<AttentionClass, string> = { critical: 'bg-signal', overdue: 'bg-danger', due_soon: 'bg-warn', pending: 'bg-ink-300', info: 'bg-ink-100/20' };
-const TYPES: AttentionItem['type'][] = ['drawing', 'rfi', 'qaqc', 'inspection', 'submittal', 'issue', 'snag'];
-const COLLAPSED = 6;
+const CLASS_BAR: Record<AttentionClass, string> = { critical: 'bg-signal', overdue: 'bg-danger', due_soon: 'bg-warn', pending: 'bg-ink-100/20', info: 'bg-ink-100/10' };
+const COLLAPSED = 5;
+const MINE_LIMIT = 50; // the most the API returns
 
-export type AttentionFilter = 'all' | AttentionClass;
+export type AttentionFilter = 'all' | 'overdue' | 'mine';
 
-// Everything on the project that needs someone, across modules, ranked
-// Critical → Overdue → Due soon → Pending → For information. "Overdue" is
-// only ever an item with a real due date in the past.
+interface Row {
+  key: string;
+  type: string;
+  typeLabel: string;
+  href: string | null;
+  reference: string | null;
+  title: string;
+  detail: string | null;
+  bar: AttentionClass;
+  due: string;
+  overdue: boolean;
+}
+
+// The one list on the Overview: everything on the project that needs
+// someone, most urgent first (critical, overdue, due soon, pending, for
+// information). "Mine" is the caller's own ranked work on this project,
+// including their private tasks, so nothing is listed in two places.
 export const AttentionCenter = forwardRef<HTMLElement, {
   projectId: string;
   data?: CommandCenterSummary;
@@ -25,107 +38,142 @@ export const AttentionCenter = forwardRef<HTMLElement, {
   isError: boolean;
   filter: AttentionFilter;
   onFilter: (f: AttentionFilter) => void;
-}>(function AttentionCenter({ projectId, data, isLoading, isError, filter, onFilter }, ref) {
-  const [type, setType] = useState<'all' | AttentionItem['type']>('all');
+  hour12?: boolean;
+}>(function AttentionCenter({ projectId, data, isLoading, isError, filter, onFilter, hour12 }, ref) {
+  const [type, setType] = useState('all');
   const [expanded, setExpanded] = useState(false);
-  const all = data?.attention.items ?? [];
-  const items = all.filter((a) => (filter === 'all' || a.class === filter) && (type === 'all' || a.type === type));
-  const visible = expanded ? items : items.slice(0, COLLAPSED);
-  const counts = data?.attention.counts;
-  const presentTypes = TYPES.filter((t) => all.some((a) => a.type === t));
+  const mineQuery = useQuery({ queryKey: meKeys.priorities(projectId), queryFn: () => getPriorities(projectId, MINE_LIMIT) });
+  const mine = mineQuery.data;
+
+  const loading = filter === 'mine' ? mineQuery.isLoading : isLoading;
+  const failed = filter === 'mine' ? mineQuery.isError : isError;
+  const all: Row[] = filter === 'mine'
+    ? (mine?.items ?? []).map((i) => mineRow(i, mine!.today, hour12))
+    : (data?.attention.items ?? [])
+        .filter((a) => filter === 'all' || (a.dueDate !== null && a.dueDate < data!.today))
+        .map((a) => projectRow(a, projectId, data!.today));
+  const types = [...new Map(all.map((r) => [r.type, r.typeLabel]))];
+  const rows = expanded && type !== 'all' ? all.filter((r) => r.type === type) : all;
+  const visible = expanded ? rows : rows.slice(0, COLLAPSED);
+  const total = filter === 'mine' ? mine?.total : filter === 'overdue' ? data?.kpis.overdueItems : data?.attention.total;
+
+  const pick = (f: AttentionFilter) => { onFilter(f); setExpanded(false); setType('all'); };
+  const segments: { key: AttentionFilter; label: string; n?: number }[] = [
+    { key: 'all', label: 'All', n: data?.attention.total },
+    { key: 'overdue', label: 'Overdue', n: data?.kpis.overdueItems },
+    { key: 'mine', label: 'Mine', n: mine?.total },
+  ];
 
   return (
     <section ref={ref} id="attention" className="panel overflow-hidden scroll-mt-24" aria-labelledby="attention-title">
-      <div className="px-6 pt-6 pb-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="attention-title" className="text-base font-bold text-ink-100">Attention center</h2>
-          {presentTypes.length > 1 && (
-            <Listbox value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Filter by module" className="field-input !h-10 !w-auto !rounded-full !px-4">
-              <option value="all">All modules</option>
-              {presentTypes.map((t) => <option key={t} value={t}>{RECORD_LABEL[t]}</option>)}
-            </Listbox>
-          )}
-        </div>
-        <div role="tablist" aria-label="Filter by urgency" className="chip-row">
-          {(['all', 'critical', 'overdue', 'due_soon', 'pending', 'info'] as AttentionFilter[]).map((f) => {
-            const n = f === 'all' ? data?.attention.total : counts?.[f];
-            const active = filter === f;
-            return (
-              <button key={f} role="tab" aria-selected={active} type="button" onClick={() => { onFilter(f); setExpanded(false); }}
-                className={`h-8 px-4 rounded-full text-xs font-medium border transition-colors ${active ? 'bg-signal text-on-signal border-transparent' : 'border-ink-100/15 text-ink-300 hover:text-ink-100'}`}>
-                {f === 'all' ? 'All' : CLASS_LABEL[f]}{n !== undefined ? ` · ${n}` : ''}
-              </button>
-            );
-          })}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4 sm:pt-6">
+        <h2 id="attention-title" className="text-lg font-display font-bold tracking-tight text-ink-100">Needs attention</h2>
+        <div role="group" aria-label="Show" className="inline-flex rounded-full border border-ink-100/15">
+          {segments.map((s) => (
+            <button key={s.key} type="button" aria-pressed={filter === s.key} onClick={() => pick(s.key)}
+              className={`h-10 px-4 rounded-full text-sm font-medium tabular-nums transition-colors ${filter === s.key ? 'bg-ink-100 text-base-950' : 'text-ink-300 hover:text-ink-100'}`}>
+              {s.label}{s.n !== undefined && ` ${s.n}`}
+            </button>
+          ))}
         </div>
       </div>
-      {isLoading && <div className="px-6 pb-6"><Loading /></div>}
-      {isError && <p className="px-6 pb-6 text-sm text-danger">Couldn't load what needs attention.</p>}
-      {!isLoading && !isError && items.length === 0 && (
-        <p className="px-6 pb-6 text-sm text-ink-500">{all.length === 0 ? 'Nothing on this project needs attention right now.' : 'Nothing matches this filter.'}</p>
-      )}
-      {items.length > 0 && (
-        <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-2 border-t border-ink-100/10 text-eyebrow font-medium uppercase text-ink-500">
-          <span className="col-span-5">Item</span><span className="col-span-2">Responsible</span><span className="col-span-2">Due</span><span className="col-span-2">Status</span><span className="col-span-1" />
+      {expanded && types.length > 1 && (
+        <div className="px-6 pb-4">
+          <Listbox value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter by record type" className="field-input !h-10 !w-auto">
+            <option value="all">All record types</option>
+            {types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Listbox>
         </div>
       )}
-      <ul>
-        {visible.map((a) => <AttentionRow key={a.key} a={a} projectId={projectId} today={data!.today} />)}
-      </ul>
-      {items.length > COLLAPSED && (
-        <button type="button" onClick={() => setExpanded((e) => !e)} className="w-full h-12 border-t border-ink-100/10 text-xs font-medium text-blueprint hover:bg-ink-100/5">
-          {expanded ? 'Show fewer' : `Show all ${items.length}`}
+      {loading && <div className="px-6 pb-6"><Loading /></div>}
+      {failed && <p className="px-6 pb-6 text-sm text-danger">Couldn't load this list. Reload the page to try again.</p>}
+      {!loading && !failed && rows.length === 0 && <p className="px-6 pb-6 text-sm text-ink-500">{EMPTY[filter]}</p>}
+      <ul>{visible.map((r) => <AttentionRow key={r.key} r={r} />)}</ul>
+      {all.length > COLLAPSED && (
+        <button type="button" onClick={() => { setExpanded((e) => !e); setType('all'); }} className="w-full h-12 border-t border-ink-100/10 text-sm font-medium text-blueprint hover:bg-ink-100/5">
+          {expanded ? 'Show fewer' : `Show all ${all.length}`}
         </button>
+      )}
+      {expanded && total !== undefined && total > all.length && (
+        <p className="px-6 pb-4 text-xs text-ink-500">Showing the {all.length} most urgent of {total}. Open the record's own page for the rest.</p>
       )}
     </section>
   );
 });
 
-function AttentionRow({ a, projectId, today }: { a: AttentionItem; projectId: string; today: string }) {
-  const href = recordHref(a.type, projectId, a.id, a.recordType);
-  const due = a.dueDate ? dueText(a.dueDate, today) : a.since ? `${elapsed(a.since)} ago` : '–';
+const EMPTY: Record<AttentionFilter, string> = {
+  all: 'Nothing on this project needs attention right now.',
+  overdue: 'Nothing is overdue.',
+  mine: 'Nothing is assigned to you or waiting on you.',
+};
+
+function AttentionRow({ r }: { r: Row }) {
   return (
-    <li className="relative grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center px-6 py-4 border-t border-ink-100/10">
-      <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-1 ${CLASS_BAR[a.class]}`} />
-      <div className="md:col-span-5 min-w-0">
-        <div className="flex items-center gap-2 text-xs text-ink-500">
-          <span className="font-medium text-ink-300">{RECORD_LABEL[a.type === 'drawing' && a.recordType && a.recordType !== 'SITE_DRAWING' ? 'document' : a.type]}</span>
-          {a.reference && <span className="tabular-nums">{a.reference}</span>}
-          <span>· {a.label}</span>
-        </div>
-        {href ? (
-          <Link to={href} className="block text-sm font-medium text-ink-100 hover:text-blueprint truncate">{a.title}</Link>
+    <li className="relative flex items-start justify-between gap-4 px-6 py-4 border-t border-ink-100/10 hover:bg-ink-100/5">
+      <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-1 ${CLASS_BAR[r.bar]}`} />
+      <div className="min-w-0">
+        {r.href ? (
+          // The link covers the row, so the whole row opens the record.
+          <Link to={r.href} className="block text-base font-semibold text-ink-100 line-clamp-2 break-words after:absolute after:inset-0">{r.title}</Link>
         ) : (
-          <span className="block text-sm font-medium text-ink-100 truncate">{a.title}</span>
+          <span className="block text-base font-semibold text-ink-100 line-clamp-2 break-words">{r.title}</span>
         )}
+        <p className="flex flex-wrap gap-x-4 text-sm text-ink-300">
+          <span className="tabular-nums">{r.reference ?? r.typeLabel}</span>
+          {r.detail && <span>{r.detail}</span>}
+        </p>
       </div>
-      <div className="md:col-span-2 text-sm text-ink-300 truncate"><span className="md:hidden text-xs text-ink-500">Responsible: </span>{a.responsible ?? 'Unassigned'}</div>
-      <div className={`md:col-span-2 text-sm tabular-nums ${a.class === 'overdue' ? 'text-danger font-medium' : 'text-ink-300'}`}>
-        <span className="md:hidden text-xs text-ink-500">{a.dueDate ? 'Due: ' : 'Waiting: '}</span>{due}
-      </div>
-      <div className="md:col-span-2 flex flex-wrap items-center gap-2">
-        <StatusBadge tone={CLASS_TONE[a.class]} label={CLASS_LABEL[a.class]} />
-        <span className="text-xs text-ink-500">{a.status.replace(/_/g, ' ').toLowerCase()}</span>
-      </div>
-      <div className="md:col-span-1 md:text-right">
-        {href && <Link to={href} className="text-xs font-medium text-blueprint hover:text-blueprint-hover">Open</Link>}
+      <div className="shrink-0 flex flex-col items-end gap-2 text-sm tabular-nums">
+        <span className={r.overdue ? 'font-semibold text-danger' : 'text-ink-300'}>{r.due}</span>
+        {r.bar === 'critical' && <StatusBadge tone="critical" label="Critical" />}
       </div>
     </li>
   );
 }
 
-function dueText(date: string, today: string) {
+function projectRow(a: AttentionItem, projectId: string, today: string): Row {
+  const typeKey = a.type === 'drawing' && a.recordType && a.recordType !== 'SITE_DRAWING' ? 'document' : a.type;
+  return {
+    key: a.key,
+    type: typeKey,
+    typeLabel: RECORD_LABEL[typeKey],
+    href: recordHref(a.type, projectId, a.id, a.recordType),
+    reference: a.reference,
+    title: a.title,
+    // Nobody is assigned to a drawing, so say what it is waiting for instead.
+    detail: a.type === 'drawing' ? a.label : a.responsible ?? 'Unassigned',
+    bar: a.class,
+    due: a.dueDate ? shortDue(a.dueDate, today) : a.since ? `${elapsed(a.since)} ${a.class === 'info' ? 'ago' : 'waiting'}` : 'No due date',
+    overdue: a.dueDate !== null && a.dueDate < today,
+  };
+}
+
+const RELATION: Partial<Record<RankedItem['relation'], string>> = { awaiting_review: 'Waiting for your review', awaiting_response: 'Waiting for your answer' };
+
+function mineRow(i: RankedItem, today: string, hour12?: boolean): Row {
+  const overdue = i.dueState === 'overdue';
+  return {
+    key: `${i.source}:${i.id}`,
+    type: i.source,
+    typeLabel: RECORD_LABEL[i.source],
+    href: recordHref(i.source, i.projectId, i.id, i.recordType),
+    reference: i.reference,
+    title: i.title,
+    detail: RELATION[i.relation] ?? null,
+    bar: i.priority === 'critical' ? 'critical' : overdue ? 'overdue' : i.dueState === 'today' || i.dueState === 'tomorrow' ? 'due_soon' : 'pending',
+    due: i.dueDate && i.dueTime && !overdue ? dueLabel(i.dueDate, i.dueTime, today, hour12) : i.dueDate ? shortDue(i.dueDate, today) : 'No due date',
+    overdue,
+  };
+}
+
+function shortDue(date: string, today: string) {
   const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-  if (diff < 0) return `${-diff}d overdue`;
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Tomorrow';
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return diff < 0 ? `${-diff}d overdue` : dueLabel(date, null, today);
 }
 
 function elapsed(iso: string) {
   const mins = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 60) return `${mins}m`;
   const h = Math.floor(mins / 60);
-  if (h < 48) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
+  return h < 48 ? `${h}h` : `${Math.floor(h / 24)}d`;
 }

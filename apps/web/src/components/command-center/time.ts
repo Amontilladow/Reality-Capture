@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// Live time for the welcome panel: the device's clock, shown in the user's
+// Live time for the greeting and the calendar: the device's clock, shown in the user's
 // chosen time zone (or the device's own). Intl does the zone and daylight
 // saving maths, so a DST change shows up at the next tick with no reload.
 
@@ -44,9 +44,6 @@ export function zonedParts(now: Date, timeZone: string | undefined, hour12: bool
     date: `${parts.year}-${parts.month}-${parts.day}`,
     time: now.toLocaleTimeString(undefined, { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12 }),
     seconds: now.toLocaleTimeString(undefined, { timeZone: tz, second: '2-digit' }).padStart(2, '0'),
-    weekday: now.toLocaleDateString(undefined, { timeZone: tz, weekday: 'long' }),
-    fullDate: now.toLocaleDateString(undefined, { timeZone: tz, day: 'numeric', month: 'long', year: 'numeric' }),
-    zoneName: new Intl.DateTimeFormat(undefined, { timeZone: tz, timeZoneName: 'short' }).formatToParts(now).find((p) => p.type === 'timeZoneName')?.value ?? '',
   };
 }
 

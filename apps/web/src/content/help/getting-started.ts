@@ -126,6 +126,8 @@ export const gettingStartedArticles: HelpArticle[] = [
     whatItDoes: 'The left sidebar is the main way to move around: company-wide sections when you\'re not inside a project, and that project\'s own modules once you are. Inside a project the sidebar is: Overview; Projects Documents Hub; Issues (with Issues and Floor plans as tabs); Quality (Snagging, QA/QC, RFIs); Reality Capture, shown as Site capture on some accounts (models, captures and timeline as tabs); Reports (Progress, Analytics and Risk as tabs); Library; Team & messages (Inbox, Huddle); My workspace (My tasks, Requests, Calendar, Saved items); Toolbox (GIS preparation, Scan & Share, Script reader, Remote desktop, Peditor, Magical converter, Recover files, Share files); and AI assistant. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.',
     whoCanUse: 'Every signed-in user — which modules actually appear in a project depends on your access.',
     steps: [
+      'Start on the project\'s Overview. It shows where the project stands, four key figures and one "Needs attention" list; choose "Overdue" or "Mine" to narrow the list, and select a line to open the record.',
+      'To create something, open its own page: Issues, RFIs, QA/QC, Projects Documents Hub, My tasks or Calendar.',
       'On desktop, the sidebar is always visible on the left.',
       'On mobile or a narrow tablet, select the menu icon in the top-left header to open the sidebar as a drawer; it closes automatically once you pick a destination.',
       'Use "All projects" at the top of a project\'s sidebar to return to your project list.',

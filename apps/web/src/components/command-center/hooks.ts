@@ -17,14 +17,11 @@ export function usePreferences() {
   });
   const prefs = query.data;
   const timeZone = prefs?.timezone || browserTimeZone();
-  const perspective: 'management' | 'engineer' =
-    prefs?.perspective && prefs.perspective !== 'auto' ? prefs.perspective : prefs?.defaultPerspective ?? 'engineer';
   return {
     prefs,
     timeZone,
     hour12: hour12For(prefs?.clockFormat),
-    perspective,
-    update: (patch: Partial<Pick<WorkspacePreferences, 'timezone' | 'clockFormat' | 'perspective'>>) => mutation.mutate(patch),
+    update: (patch: Partial<Pick<WorkspacePreferences, 'timezone' | 'clockFormat'>>) => mutation.mutate(patch),
   };
 }
 

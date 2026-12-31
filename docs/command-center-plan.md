@@ -1,5 +1,7 @@
 # Project Command Center: architecture review and plan
 
+> **Changed on 31 December 2026 (owner's request).** The Overview is now a summary: a one-line greeting with a live clock, one status sentence, four figures, one "Needs attention" list (All, Overdue, Mine) and folded sections. The quick actions, calendar, sticky notes, Today's priorities, My workspace panel and the engineer/management switch were removed from it. They live on each module's page, My tasks and Calendar. The saved `perspective` preference stays in the API but the web app no longer reads it. The rest of this page describes the original design.
+
 ## 1. What exists today (inspected)
 
 | Area | Found | Notes |

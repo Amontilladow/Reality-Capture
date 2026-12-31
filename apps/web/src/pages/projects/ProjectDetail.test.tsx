@@ -12,34 +12,20 @@ configure({ asyncUtilTimeout: 8000 });
 const h = vi.hoisted(() => ({
   stubAll: (real: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(real).map(([k, v]) => [k, typeof v === 'function' ? vi.fn() : v])),
-  prefs: { perspective: 'engineer' as 'engineer' | 'management', hour12: false, update: (() => {}) as (p: unknown) => void },
 }));
 vi.mock('../../lib/api/projects.api', async (orig) => h.stubAll(await orig()));
 vi.mock('../../lib/api/captures.api', async (orig) => h.stubAll(await orig()));
-vi.mock('../../lib/api/issues.api', () => ({ getIssueSummary: vi.fn().mockResolvedValue({ closedThisWeek: 3 }) }));
 vi.mock('../../lib/api/workspace.api', () => ({ getCommandCenter: vi.fn().mockResolvedValue({ project: { lastUpdatedAt: null } }) }));
-vi.mock('../../components/command-center/hooks', () => ({ usePreferences: () => h.prefs }));
+vi.mock('../../components/command-center/hooks', () => ({ usePreferences: () => ({ hour12: false }) }));
 vi.mock('../../components/overview/useProjectBriefing', () => ({ useProjectBriefing: () => ({ conclusion: 'All clear', bimModels: [] }) }));
 vi.mock('../../components/overview/overview-data', () => ({ useRecentActivity: () => ({ entries: [] }), bimSummary: () => 'No models' }));
 vi.mock('../../components/overview/ProjectDashboard', () => ({ RecentActivityList: () => null, BimProcessing: () => null }));
-vi.mock('../../components/overview/ExecutiveBriefing', () => ({
-  BriefingBanner: () => <div>briefing banner</div>,
-  RiskIndexCard: (p: { closedThisWeek?: number }) => <div>risk index closed={String(p.closedThisWeek)}</div>,
-}));
-vi.mock('../../components/command-center/WelcomePanel', () => ({ WelcomePanel: (p: { subtitle: string }) => <div>{p.subtitle}</div> }));
-vi.mock('../../components/command-center/StickyNotes', () => ({ StickyNotes: () => null }));
-vi.mock('../../components/command-center/TodaysPriorities', () => ({ TodaysPriorities: () => <div>todays priorities</div> }));
-vi.mock('../../components/command-center/KpiSnapshot', () => ({ KpiSnapshot: () => <div>kpi snapshot</div> }));
+vi.mock('../../components/command-center/Greeting', () => ({ Greeting: () => <div>greeting and clock</div> }));
+vi.mock('../../components/command-center/ProjectSummary', () => ({ ProjectSummary: (p: { onShowOverdue: () => void }) => <button onClick={p.onShowOverdue}>project summary</button> }));
 vi.mock('../../components/command-center/AttentionCenter', async () => {
   const { forwardRef } = await import('react');
-  return { AttentionCenter: forwardRef(() => <div>attention center</div>) };
+  return { AttentionCenter: forwardRef<HTMLDivElement, { filter: string }>((p, ref) => <div ref={ref}>attention {p.filter}</div>) };
 });
-vi.mock('../../components/command-center/MyWorkspacePanel', () => ({ MyWorkspacePanel: () => null }));
-vi.mock('../../components/command-center/QuickActions', () => ({ QuickActions: () => null }));
-vi.mock('../../components/command-center/PerspectiveSwitch', () => ({
-  PerspectiveSwitch: (p: { value: string; onChange: (v: string) => void }) => <button onClick={() => p.onChange('management')}>perspective {p.value}</button>,
-}));
-vi.mock('../../components/workspace/TaskFormModal', () => ({ TaskFormModal: () => null }));
 vi.mock('../../components/projects/EditProjectModal', () => ({ EditProjectModal: (p: { open: boolean }) => (p.open ? <div>edit project modal</div> : null) }));
 vi.mock('../../components/projects/ManageMembersModal', () => ({ ManageMembersModal: (p: { open: boolean }) => (p.open ? <div>members modal</div> : null) }));
 vi.mock('../../components/email/EmailComposerModal', () => ({ EmailComposerModal: () => null }));
@@ -82,8 +68,6 @@ function renderPage() {
 describe('ProjectDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.prefs.perspective = 'engineer';
-    h.prefs.update = vi.fn();
     useAuthStore.setState({ user: { id: 'me', companyRole: 'civil_engineer' } as never, accessToken: 't', isHydrated: true });
     vi.mocked(projectsApi.getProject).mockResolvedValue(project as never);
     vi.mocked(projectsApi.getMembers).mockResolvedValue([{ userId: 'me', role: 'engineer' }, { userId: 'u2', role: 'viewer' }] as never);
@@ -103,26 +87,28 @@ describe('ProjectDetail', () => {
     expect(await screen.findByRole('heading', { name: 'Yamm Beach Villas' })).toBeInTheDocument();
     expect(screen.getAllByText('Active · Foundation · YBV · Abu Dhabi, UAE').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('2 members')).toHaveTextContent('2');
-    expect(await screen.findByText('1 building · 2 levels · pick a location to see its captures')).toBeInTheDocument();
+    expect(await screen.findByText('1 building · 2 levels')).toBeInTheDocument();
     expect(screen.getByText('Beach villas on piles.')).toBeInTheDocument();
     expect(screen.getByText('15 Jan 2026')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /New issue/ })).toHaveAttribute('href', '/projects/p1/issues?new=1');
   });
 
-  it('orders the engineer view without a top briefing, and management with one', async () => {
+  it('is a summary with a greeting, and no create buttons', async () => {
     renderPage();
-    await screen.findByText("Here's your engineering overview for today.");
-    // Engineers get the briefing only inside "Project health".
-    expect(screen.getAllByText('briefing banner')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'perspective engineer' }));
-    expect(h.prefs.update).toHaveBeenCalledWith({ perspective: 'management' });
+    expect(await screen.findByText('project summary')).toBeInTheDocument();
+    expect(screen.getByText('greeting and clock')).toBeInTheDocument();
+    for (const name of [/new issue/i, /upload drawing/i, /create rfi/i, /new inspection/i, /personal task/i, /reminder/i, /view$/i]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      if (name.source !== 'view$') expect(screen.queryByRole('link', { name })).toBeNull();
+    }
   });
 
-  it('greets management with the project name', async () => {
-    h.prefs.perspective = 'management';
+  it('shows the overdue items when the overdue figure is chosen', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
     renderPage();
-    expect(await screen.findByText("Here's where Yamm Beach Villas stands today.")).toBeInTheDocument();
-    expect(await screen.findByText('risk index closed=3')).toBeInTheDocument();
+    expect(await screen.findByText('attention all')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'project summary' }));
+    expect(screen.getByText('attention overdue')).toBeInTheDocument();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
   });
 
   it('loads captures for a picked location and shows its note', async () => {

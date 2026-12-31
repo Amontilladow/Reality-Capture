@@ -35,7 +35,7 @@ export default function QaqcListPage() {
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const [discipline, setDiscipline] = useState('');
-  // ?new=1 (the Overview's quick actions) opens the form straight away.
+  // ?new=1 opens the form straight away.
   const [newParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(newParams.get('new') === '1');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
