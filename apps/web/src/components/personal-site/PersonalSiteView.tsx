@@ -342,7 +342,7 @@ export function PersonalSiteView({
     <div ref={root} className="ps-site min-h-full">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:bg-[color:var(--ivory)] focus:px-4 focus:py-2">Skip to content</a>
       <SiteHeader items={navItems} page={page} renderLink={renderLink} name={data.displayName} />
-      <main id="main">{body}</main>
+      <main id="main"><div key={page} className="ps-page">{body}</div></main>
       <footer className="text-[color:var(--ivory)]">
         <div className="ps-wrap pt-16">
           <div className="grid gap-10 border-b border-[rgba(242,238,230,.14)] pb-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">

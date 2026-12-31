@@ -1,4 +1,5 @@
-import { useCountUpOnView } from '../../lib/hooks/use-count-up';
+import { useInViewOnce } from '../../lib/hooks/use-count-up';
+import { AnimatedNumber } from './AnimatedNumber';
 
 // A percentage as a ring that fills to its share once, with the figure in
 // the middle counting up with it. For a share of a whole (compliance,
@@ -10,7 +11,7 @@ export function RingStat({ value, label, size = 64 }: {
   size?: number;
 }) {
   const pct = value === null ? null : Math.max(0, Math.min(100, Math.round(value)));
-  const [ref, shown] = useCountUpOnView<HTMLSpanElement>(pct);
+  const [ref, seen] = useInViewOnce<HTMLSpanElement>();
   const r = 15.9155; // circumference 100 in a 36 box
   return (
     <span
@@ -31,7 +32,7 @@ export function RingStat({ value, label, size = 64 }: {
         )}
       </svg>
       <span aria-hidden="true" className="text-sm font-semibold tabular-nums text-ink-100">
-        {pct === null ? '–' : `${shown ?? pct}%`}
+        {pct === null ? '–' : <AnimatedNumber value={seen ? pct : 0} suffix="%" />}
       </span>
     </span>
   );

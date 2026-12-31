@@ -1,7 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { useSlidingPill } from '../../lib/hooks/use-sliding-pill';
 
 export interface PageTab { to: string; label: string; badge?: number }
+
+const PILL = '-z-10 inset-0 rounded-full bg-blueprint/10 ring-1 ring-inset ring-blueprint/50';
 
 // One page with tabs (user test 19 Dec 2026): pages that hold the same kind
 // of content (Reports, Drawings, Reality Capture, RFIs) share one sidebar row
@@ -11,6 +14,7 @@ export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
   // On a phone the row scrolls sideways; keep the page you are on in sight.
   const nav = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+  useSlidingPill(nav, `page:${label}`, pathname);
   useEffect(() => {
     const row = nav.current;
     const active = row?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -24,10 +28,15 @@ export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
           to={t.to}
           end
           className={({ isActive }) =>
-            `inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${isActive ? 'bg-blueprint/10 text-ink-100 ring-1 ring-inset ring-blueprint/50' : 'text-ink-500 hover:text-ink-100 hover:bg-ink-100/5'}`}
+            `relative isolate inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${isActive ? 'text-ink-100' : 'text-ink-500 hover:text-ink-100 hover:bg-ink-100/5'}`}
         >
-          {t.label}
-          {t.badge ? <span className="rounded-full bg-blueprint/20 px-2 text-xs tabular-nums text-ink-100">{t.badge}</span> : null}
+          {({ isActive }) => (
+            <>
+              {isActive && <span aria-hidden="true" data-pill="" className={`pointer-events-none absolute ${PILL}`} />}
+              {t.label}
+              {t.badge ? <span className="rounded-full bg-blueprint/20 px-2 text-xs tabular-nums text-ink-100">{t.badge}</span> : null}
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -67,8 +76,10 @@ export const rfiTabs = (pid: string): PageTab[] => [
 export function FilterTabs<T extends string>({ label, value, onChange, tabs }: {
   label: string; value: T; onChange: (v: T) => void; tabs: Array<{ value: T; label: string; count?: number }>;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  useSlidingPill(list, `filter:${useId()}`, value);
   return (
-    <div role="tablist" aria-label={label} className="chip-row">
+    <div ref={list} role="tablist" aria-label={label} className="chip-row">
       {tabs.map((t) => (
         <button
           key={t.value}
@@ -76,8 +87,9 @@ export function FilterTabs<T extends string>({ label, value, onChange, tabs }: {
           role="tab"
           aria-selected={t.value === value}
           onClick={() => onChange(t.value)}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${t.value === value ? 'bg-blueprint/10 text-ink-100 ring-1 ring-inset ring-blueprint/50' : 'text-ink-500 hover:text-ink-100 hover:bg-ink-100/5'}`}
+          className={`relative isolate inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${t.value === value ? 'text-ink-100' : 'text-ink-500 hover:text-ink-100 hover:bg-ink-100/5'}`}
         >
+          {t.value === value && <span aria-hidden="true" data-pill="" className={`pointer-events-none absolute ${PILL}`} />}
           {t.label}
           {t.count !== undefined && <span className="tabular-nums text-ink-500">{t.count}</span>}
         </button>

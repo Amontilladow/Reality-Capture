@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { CommandCenterSummary } from '../../lib/api/workspace.api';
 import { RingStat } from '../ui/RingStat';
-import { useCountUpOnView } from '../../lib/hooks/use-count-up';
+import { useInViewOnce } from '../../lib/hooks/use-count-up';
+import { AnimatedNumber } from '../ui/AnimatedNumber';
 
 // Four numbers, all aggregated server-side from live records. Each says
 // how it's counted, right under the number, so nobody has to guess.
@@ -44,8 +45,8 @@ function Kpi({ as, label, value, note, loading, danger, suffix, ring }: {
   /** Show the figure as a filling ring (a percentage of a whole). */
   ring?: boolean;
 }) {
-  // The figure counts up once when the card first scrolls into view.
-  const [ref, counted] = useCountUpOnView<HTMLSpanElement>(typeof value === 'number' ? value : null);
+  // The figure rolls up when the card first scrolls into view, and again on a live change.
+  const [ref, seen] = useInViewOnce<HTMLSpanElement>();
   const body: ReactNode = (
     <>
       <span className="flex items-center justify-between gap-2 text-xs text-ink-300">
@@ -58,7 +59,7 @@ function Kpi({ as, label, value, note, loading, danger, suffix, ring }: {
         <RingStat value={value} label={label} />
       ) : (
         <span ref={ref} className={`text-2xl font-semibold tabular-nums ${danger && (value ?? 0) > 0 ? 'text-danger' : value === null ? 'text-ink-500' : 'text-ink-100'}`}>
-          {value === null ? '–' : value === undefined ? '–' : `${counted ?? value}${suffix ?? ''}`}
+          {typeof value === 'number' ? <AnimatedNumber value={seen ? value : 0} suffix={suffix} /> : '–'}
         </span>
       )}
       {note && <span className="text-xs text-ink-500 line-clamp-2">{note}</span>}

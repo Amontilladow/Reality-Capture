@@ -1,3 +1,4 @@
+import { SortablePages } from '../components/pdf-forge/SortablePages';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -567,15 +568,8 @@ function ReorderPanel({ pageCount, busy, edit }: PanelProps) {
   const changed = order.some((n, i) => n !== i + 1);
   return (
     <>
-      <p className="text-sm text-ink-500">Tap a page number, then move it.</p>
-      <div className="flex flex-wrap gap-2" role="listbox" aria-label="Page order">
-        {order.map((n, i) => (
-          <button key={n} type="button" role="option" aria-selected={at === i} onClick={() => setAt(i)}
-            className={`min-w-10 min-h-10 px-2 rounded-md border text-sm font-bold tabular-nums ${at === i ? 'border-blueprint bg-blueprint text-base-950' : n !== i + 1 ? 'border-blueprint/60 text-ink-100 bg-base-900' : 'border-base-600 text-ink-300 bg-base-900'}`}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <p className="text-sm text-ink-500">Drag a page to its new place, or tap it and use the buttons.</p>
+      <SortablePages order={order} selected={at} onSelect={setAt} onReorder={(next, to) => { setOrder(next); setAt(to); }} />
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" disabled={at === null || at === 0} onClick={() => move(0)} className="justify-center min-h-11">To the start</Button>
         <Button variant="secondary" disabled={at === null || at === order.length - 1} onClick={() => move(order.length)} className="justify-center min-h-11">To the end</Button>

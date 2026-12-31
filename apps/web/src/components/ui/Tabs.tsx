@@ -1,5 +1,6 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { useSlidingPill } from '../../lib/hooks/use-sliding-pill';
 
 export interface TabItem {
   key: string;
@@ -22,6 +23,8 @@ export function Tabs({
   onChange: (key: string) => void;
 }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const list = useRef<HTMLDivElement>(null);
+  useSlidingPill(list, `tabs:${useId()}`, active);
 
   function focusIndex(i: number) {
     const key = items[i]?.key;
@@ -36,7 +39,7 @@ export function Tabs({
   }
 
   return (
-    <div role="tablist" className="chip-row items-center border-b border-base-600">
+    <div ref={list} role="tablist" className="chip-row items-center border-b border-base-600">
       {items.map((item, i) => {
         const selected = item.key === active;
         return (
@@ -50,12 +53,13 @@ export function Tabs({
             tabIndex={selected ? 0 : -1}
             onKeyDown={(e) => onKeyDown(e, i)}
             onClick={() => onChange(item.key)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px ${
+            className={`relative px-4 py-2 text-sm font-medium border-b-2 border-transparent transition-colors -mb-px ${
               selected
-                ? 'border-blueprint text-ink-100'
-                : 'border-transparent text-ink-500 hover:text-ink-300'
+                ? 'text-ink-100'
+                : 'text-ink-500 hover:text-ink-300'
             }`}
           >
+            {selected && <span aria-hidden="true" data-pill="" className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-0.5 bg-blueprint" />}
             {item.label}
             {typeof item.badge === 'number' && item.badge > 0 && (
               <span className="ml-2 badge bg-base-700 text-ink-500">{item.badge}</span>
