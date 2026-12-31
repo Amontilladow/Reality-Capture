@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { TrendBadge } from './TrendBadge';
-import { RingStat } from './RingStat';
 
 describe('TrendBadge', () => {
   it('reads a fall in risk as good news', () => {
@@ -18,17 +17,5 @@ describe('TrendBadge', () => {
   it('says no change for zero or null', () => {
     render(<TrendBadge pct={null} goodWhen="up" />);
     expect(screen.getByText('No change')).toBeInTheDocument();
-  });
-});
-
-describe('RingStat', () => {
-  it('is an image named with its share, capped at 100', () => {
-    render(<RingStat value={130} label="Document compliance" />);
-    expect(screen.getByRole('img', { name: 'Document compliance: 100%' })).toBeInTheDocument();
-  });
-
-  it('says when there is not enough data', () => {
-    render(<RingStat value={null} label="Document compliance" />);
-    expect(screen.getByRole('img', { name: 'Document compliance: not enough data' })).toBeInTheDocument();
   });
 });

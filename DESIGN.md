@@ -38,7 +38,8 @@ Direction 1, "Futuristic Modern Bold", approved on 20 Dec 2026.
 2. Numbers that matter are `StatTile`s in a `stat-grid`: 3 across on a phone, 6 on a wide screen, with no tile left alone on a row.
 3. Lists use `RecordRow` on phones and a table on wider screens. Tables never squeeze into a phone width.
 4. One primary (red) button per screen. Secondary actions use `btn-secondary`; destructive ones ask first through `confirmDialog`.
-5. Labels are written out in full. Drawing numbers, titles and names are never cut off with an ellipsis where the full text fits on two lines.
+5. The project Overview is a summary only: one status sentence with four figures, one attention list and folded sections. A record appears on it once, and creating records stays on each module's own page.
+6. Labels are written out in full. Drawing numbers, titles and names are never cut off with an ellipsis where the full text fits on two lines.
 
 ## 5. Checking a screen
 

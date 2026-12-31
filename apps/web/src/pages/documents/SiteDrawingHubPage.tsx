@@ -74,7 +74,7 @@ export default function SiteDrawingHubPage() {
   const queryClient = useQueryClient();
   const [searchInput, setSearchInput] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  // ?new=1 (the Overview's quick actions) opens the form straight away.
+  // ?new=1 opens the form straight away.
   const [newParams, setSearchParams] = useSearchParams();
   const category = readCategory(newParams.get('category'));
   const rawDiscipline = readDiscipline(newParams.get('discipline'));

@@ -29,10 +29,11 @@ export const myWorkspaceArticles: HelpArticle[] = [
     title: 'Using My calendar and My saved items',
     summary: 'Your deadlines and reminders in one calendar, and a list of records you have saved.',
     difficulty: 'beginner',
-    keywords: ['calendar', 'saved items', 'deadlines', 'connect calendar', 'meetings'],
+    keywords: ['calendar', 'sticky notes', 'clock', 'time zone', 'saved items', 'deadlines', 'connect calendar', 'meetings'],
     whatItDoes: 'My calendar shows your deadlines, inspections and reminders. Inside a project it adds that project\'s deadlines. If you connect a calendar it can also show your meetings. "Saved items" lists records you saved.',
     steps: [
       'Expand "My workspace" in the left sidebar and select "Calendar". Open it from inside a project to include that project\'s deadlines.',
+      'Sticky notes are at the top of the calendar. The 12 or 24-hour clock setting is under "Upcoming deadlines"; if you have not saved a time zone yet, you can save it there too.',
       'Select "Saved items" to see what you saved.',
     ],
     relatedSlugs: ['using-my-tasks'],

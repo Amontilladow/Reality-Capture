@@ -1,21 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { greetingFor, monthGrid, zonedParts, monthRange, weekOf } from './time';
+import { monthGrid, zonedParts, monthRange, weekOf } from './time';
 import { dayMarks } from './hooks';
 import { MiniCalendar } from './MiniCalendar';
 import { dueLabel, recordHref } from '../../lib/record-links';
 import type { AgendaItem } from '../../lib/api/workspace.api';
 
-describe('greeting and clock', () => {
-  it('greets by local hour', () => {
-    expect(greetingFor(5)).toBe('Good morning');
-    expect(greetingFor(11)).toBe('Good morning');
-    expect(greetingFor(12)).toBe('Good afternoon');
-    expect(greetingFor(17)).toBe('Good afternoon');
-    expect(greetingFor(18)).toBe('Good evening');
-    expect(greetingFor(2)).toBe('Good evening');
-  });
+describe('clock', () => {
   it('reads the hour and date in the chosen zone, not the device zone', () => {
     const at = new Date('2026-11-15T22:30:00Z');
     expect(zonedParts(at, 'Asia/Dubai', false)).toMatchObject({ hour: 2, date: '2026-11-16' });

@@ -8,8 +8,8 @@ import { projectKeys } from '../../lib/query-keys';
 // "RFIs" opens a register straight away (user test 19 Dec 2026: the hub
 // page with two cards was an extra click). The two registers are tabs at
 // the top of RfisPage. A subcontractor lands on their own register; anyone
-// else on the main contractor's. The query string (?new=1 from the
-// Overview's quick actions) is kept.
+// else on the main contractor's. The query string (such as
+// ?new=1) is kept.
 export default function RfisLandingPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();

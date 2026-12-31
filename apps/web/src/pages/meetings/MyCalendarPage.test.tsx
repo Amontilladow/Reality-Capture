@@ -4,11 +4,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MyCalendarPage from './MyCalendarPage';
 import * as hooks from '../../components/command-center/hooks';
 
+const mocks = vi.hoisted(() => ({ update: vi.fn() }));
 const TODAY = '2026-12-22'; // a Tuesday
 
 vi.mock('../../components/command-center/hooks', async (orig) => ({
   ...(await orig<typeof import('../../components/command-center/hooks')>()),
-  usePreferences: () => ({ hour12: false, timeZone: 'Asia/Dubai' }),
+  usePreferences: () => ({ hour12: false, timeZone: 'Asia/Dubai', prefs: { timezone: null }, update: mocks.update }),
   useToday: () => '2026-12-22',
   useAgenda: vi.fn(),
 }));
@@ -68,10 +69,19 @@ describe('MyCalendarPage', () => {
     setAgenda({ meetingsAvailable: false, items, calendars: [] });
   });
 
+  it('sets the clock format and keeps the time zone, inside a project too', () => {
+    renderPage('/projects/p1/calendar');
+    expect(screen.getByText('Sticky notes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use 12-hour clock' }));
+    expect(mocks.update).toHaveBeenLastCalledWith({ clockFormat: '12h' });
+    fireEvent.click(screen.getByRole('button', { name: 'Always use this time zone' }));
+    expect(mocks.update).toHaveBeenLastCalledWith({ timezone: 'Asia/Dubai' });
+  });
+
   it('shows the personal calendar for the month, with today\'s items, upcoming open items and day marks', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'My calendar' })).toBeInTheDocument();
-    expect(screen.getByText(/Asia\/Dubai/)).toBeInTheDocument();
+    expect(screen.getByText('Times are shown in Asia/Dubai.')).toBeInTheDocument();
     expect(screen.getByText('Sticky notes')).toBeInTheDocument();
     expect(hooks.useAgenda).toHaveBeenLastCalledWith('2026-11-30', '2027-01-10', undefined);
     expect(within(screen.getByTestId('day-list')).getByText('Pour slab')).toBeInTheDocument();
@@ -138,7 +148,6 @@ describe('MyCalendarPage', () => {
   it('starts on the ?date= day and opens the reminder form for the project', () => {
     renderPage('/projects/p1/calendar?date=2026-12-24');
     expect(screen.getByRole('heading', { name: 'Calendar' })).toBeInTheDocument();
-    expect(screen.queryByText('Sticky notes')).toBeNull();
     expect(hooks.useAgenda).toHaveBeenLastCalledWith('2026-11-30', '2027-01-10', 'p1');
     expect(within(screen.getByTestId('day-list')).getByText('Inspection WIR')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add reminder' }));

@@ -5,10 +5,7 @@ import type { ProjectBriefing } from './useProjectBriefing';
 import { PROCESSING_STATUS_LABELS, type RecentActivity } from './overview-data';
 import { timeAgo } from '../../lib/format';
 
-// The Overview's numbers and its secondary sections: four key numbers,
-// each linking to its module, then the recent activity feed and BIM
-// processing, which the page shows inside collapsible sections.
-
+// The Overview's folded sections: the recent activity feed and BIM processing.
 
 const ACTIVITY_RECORD: Record<string, string> = {
   issue: 'issue', issues: 'issue', rfi: 'rfi', rfis: 'rfi', snag_item: 'snag', snag_items: 'snag', snags: 'snag',

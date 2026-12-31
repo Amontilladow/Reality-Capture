@@ -30,7 +30,7 @@ export default function MyCalendarPage() {
   const { projectId } = useParams<{ projectId?: string }>();
   const [params] = useSearchParams();
   const today = useToday();
-  const { hour12, timeZone } = usePreferences();
+  const { hour12, timeZone, prefs, update } = usePreferences();
   const [view, setView] = useState<View>('month');
   const [selected, setSelected] = useState<string>(params.get('date') ?? today);
   const [cursor, setCursor] = useState<string>(params.get('date') ?? today);
@@ -68,7 +68,7 @@ export default function MyCalendarPage() {
           </>
         }
       />
-      {!projectId && <div className="px-4 sm:px-6 pt-4 sm:pt-6"><StickyNotes /></div>}
+      <div className="px-4 sm:px-6 pt-4 sm:pt-6"><StickyNotes /></div>
       {/* Beta: hidden unless the deployment sets VITE_TODAY_BOARD=true. */}
       {import.meta.env.VITE_TODAY_BOARD === 'true' && !projectId && (
         <div className="px-4 sm:px-6 pt-4 sm:pt-6"><TodayBoard /></div>
@@ -149,6 +149,15 @@ export default function MyCalendarPage() {
         <aside className="panel p-6 space-y-4">
           <h2 className="text-base font-bold text-ink-100">Upcoming deadlines</h2>
           <AgendaList items={upcoming} today={today} hour12={hour12} showDate empty="Nothing coming up in this range." />
+          <div className="pt-4 border-t border-ink-100/10 flex flex-wrap items-center gap-2 text-sm text-ink-300">
+            <span className="w-full">Times are shown in {timeZone ?? "your device's time zone"}.</span>
+            <button type="button" onClick={() => update({ clockFormat: hour12 === false ? '12h' : '24h' })} className="btn-secondary">
+              {hour12 === false ? 'Use 12-hour clock' : 'Use 24-hour clock'}
+            </button>
+            {prefs && !prefs.timezone && timeZone && (
+              <button type="button" onClick={() => update({ timezone: timeZone })} className="btn-secondary">Always use this time zone</button>
+            )}
+          </div>
         </aside>
       </div>
       <TaskFormModal open={creating} onClose={() => setCreating(false)} defaults={{ kind: 'reminder', dueDate: selected, projectId: projectId ?? '' }} />

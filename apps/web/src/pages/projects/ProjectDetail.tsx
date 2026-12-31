@@ -14,26 +14,16 @@ import { EditProjectModal } from '../../components/projects/EditProjectModal';
 import { ManageMembersModal } from '../../components/projects/ManageMembersModal';
 import { EmailComposerModal } from '../../components/email/EmailComposerModal';
 import { RecentActivityList, BimProcessing } from '../../components/overview/ProjectDashboard';
-import { BriefingBanner, RiskIndexCard } from '../../components/overview/ExecutiveBriefing';
-import { WelcomePanel } from '../../components/command-center/WelcomePanel';
-import { StickyNotes } from '../../components/command-center/StickyNotes';
-import { TodaysPriorities } from '../../components/command-center/TodaysPriorities';
-import { KpiSnapshot } from '../../components/command-center/KpiSnapshot';
+import { ProjectSummary } from '../../components/command-center/ProjectSummary';
 import { AttentionCenter, type AttentionFilter } from '../../components/command-center/AttentionCenter';
-import { MyWorkspacePanel } from '../../components/command-center/MyWorkspacePanel';
-import { QuickActions } from '../../components/command-center/QuickActions';
-import { PerspectiveSwitch } from '../../components/command-center/PerspectiveSwitch';
-import { TaskFormModal } from '../../components/workspace/TaskFormModal';
 import { usePreferences } from '../../components/command-center/hooks';
 import { getCommandCenter } from '../../lib/api/workspace.api';
 import { openGlobalSearch } from '../../lib/global-search';
 import { useProjectBriefing } from '../../components/overview/useProjectBriefing';
 import { useRecentActivity, bimSummary } from '../../components/overview/overview-data';
 import { getProject, getHierarchy, getMembers, updateBuilding, deleteBuilding } from '../../lib/api/projects.api';
-import { getIssueSummary } from '../../lib/api/issues.api';
 import { listCaptures } from '../../lib/api/captures.api';
 import { useAuthStore } from '../../store/auth.store';
-import { issueKeys } from '../../lib/issue-queries';
 import { EditIcon, PlusIcon, SearchIcon } from '../../components/ui/icons';
 import { canDeleteBuildingByRole } from '@engineeringos/types';
 import { projectKeys, captureKeys, commandCenterKeys } from '../../lib/query-keys';
@@ -55,12 +45,11 @@ export default function ProjectDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [composeEmailOpen, setComposeEmailOpen] = useState(false);
-  const [taskModal, setTaskModal] = useState<{ kind: 'task' | 'reminder' } | null>(null);
   const [attentionFilter, setAttentionFilter] = useState<AttentionFilter>('all');
   const attentionRef = useRef<HTMLElement>(null);
-  const { perspective, hour12, update: updatePrefs } = usePreferences();
-  const showAttention = (f: 'all' | 'overdue') => {
-    setAttentionFilter(f);
+  const { hour12 } = usePreferences();
+  const showOverdue = () => {
+    setAttentionFilter('overdue');
     attentionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -85,21 +74,17 @@ export default function ProjectDetail() {
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === currentUser?.id && m.role === 'subcontractor');
   const myProjectRole = (membersQuery.data ?? []).find((m) => m.userId === currentUser?.id)?.role;
 
-  // The Overview reads conclusion-first: a banner, four key numbers, what
-  // needs attention and the risk index; everything else (activity, BIM,
-  // buildings and captures, project details) sits in collapsible sections.
+  // The Overview is a summary: where the project stands, four figures and
+  // one list of what needs attention. Everything else (activity, BIM,
+  // buildings and captures, project details) is folded. Creating records,
+  // the calendar and personal notes live on their own pages, never here.
   const overviewEnabled = Boolean(projectId) && membersQuery.isSuccess && !isSubcontractor;
   const brief = useProjectBriefing(projectId!, overviewEnabled);
   const activity = useRecentActivity(projectId!, overviewEnabled);
-  // KPI snapshot + attention center: one server-side aggregation.
+  // The figures and the attention list: one server-side aggregation.
   const cc = useQuery({
     queryKey: commandCenterKeys.project(projectId),
     queryFn: () => getCommandCenter(projectId!),
-    enabled: overviewEnabled,
-  });
-  const issueSummaryQuery = useQuery({
-    queryKey: issueKeys.summary(projectId),
-    queryFn: () => getIssueSummary(projectId!),
     enabled: overviewEnabled,
   });
 
@@ -153,16 +138,13 @@ export default function ProjectDetail() {
         .filter(Boolean)
         .join(' · ')
     : undefined;
-  const updatedAt = cc.data?.project.lastUpdatedAt;
-  const headerSubtitle = [subtitle, updatedAt && `Updated ${new Date(updatedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`]
-    .filter(Boolean).join(' · ') || undefined;
 
   return (
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: project?.name ?? 'Loading…' }]}
         title={project?.name ?? 'Loading…'}
-        subtitle={headerSubtitle}
+        subtitle={subtitle}
         actions={
           <>
             <button type="button" onClick={openGlobalSearch} className="btn-secondary" aria-label="Search everything (Ctrl+K)">
@@ -185,82 +167,26 @@ export default function ProjectDetail() {
                 },
               ]}
             />
-            <Link to={`/projects/${projectId}/issues?new=1`} className="btn-primary">
-              <PlusIcon /> New issue
-            </Link>
           </>
         }
       />
 
       <div className="p-4 sm:p-6 space-y-6">
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
-          <QuickActions
-            projectId={projectId}
-            projectRole={myProjectRole}
-            onNewTask={() => setTaskModal({ kind: 'task' })}
-            onNewReminder={() => setTaskModal({ kind: 'reminder' })}
-          />
-          <PerspectiveSwitch value={perspective} onChange={(p) => updatePrefs({ perspective: p })} />
-        </div>
+        <ProjectSummary projectId={projectId} brief={brief} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowOverdue={showOverdue} />
+        <AttentionCenter ref={attentionRef} projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError}
+          filter={attentionFilter} onFilter={setAttentionFilter} hour12={hour12} />
 
-        {/* Same sections for everyone; the perspective only changes their
-            order and emphasis. What anyone can see is decided by the API. */}
-        {perspective === 'engineer' ? (
-          <>
-            <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
-              <div className="xl:col-span-3"><TodaysPriorities projectId={projectId} hour12={hour12} /></div>
-              <div className="xl:col-span-2"><MyWorkspacePanel projectId={projectId} hour12={hour12} /></div>
-            </div>
-            <AttentionCenter ref={attentionRef} projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} filter={attentionFilter} onFilter={setAttentionFilter} />
-            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
-          </>
-        ) : (
-          <>
-            <BriefingBanner brief={brief} />
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-              <div className="xl:col-span-2">
-                <AttentionCenter ref={attentionRef} projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} filter={attentionFilter} onFilter={setAttentionFilter} />
-              </div>
-              <RiskIndexCard projectId={projectId} brief={brief} closedThisWeek={issueSummaryQuery.data?.closedThisWeek} />
-            </div>
-            <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
-              <div className="xl:col-span-3"><TodaysPriorities projectId={projectId} hour12={hour12} /></div>
-              <div className="xl:col-span-2"><MyWorkspacePanel projectId={projectId} hour12={hour12} /></div>
-            </div>
-            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
-          </>
-        )}
-
-        {/* The greeting, clock, calendar and notes come after the work that
-            needs action (user test 19 Dec 2026: Attention center and Today's
-            priorities first, the clock and calendar lower). */}
-        <WelcomePanel
-          projectId={projectId}
-          subtitle={perspective === 'management' ? `Here's where ${project?.name ?? 'the project'} stands today.` : "Here's your engineering overview for today."}
-          onAddTask={() => setTaskModal({ kind: 'task' })}
-        />
-
-        <StickyNotes />
-
-        <div className="space-y-4">
-          <h2 className="text-eyebrow font-medium uppercase text-ink-500">More about this project</h2>
-          <Collapsible title="Recent activity" count={activity.entries.length || undefined} summary="Who changed what, latest first" defaultOpen>
+        {/* One card with a row per section, not a card each. */}
+        <div className="panel overflow-hidden divide-y divide-ink-100/10 [&>details]:rounded-none [&>details]:border-x-0 [&>details]:border-b-0 [&>details]:bg-transparent [&>details:first-child]:border-t-0">
+          <Collapsible title="Recent activity" count={activity.entries.length || undefined} summary="Who changed what, latest first">
             <RecentActivityList activity={activity} projectId={projectId} />
           </Collapsible>
-          {perspective === 'engineer' && (
-            <Collapsible title="Project health" summary={brief.conclusion || undefined}>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                <BriefingBanner brief={brief} />
-                <RiskIndexCard projectId={projectId} brief={brief} closedThisWeek={issueSummaryQuery.data?.closedThisWeek} />
-              </div>
-            </Collapsible>
-          )}
           <Collapsible title="BIM models" count={brief.bimModels?.length} summary={bimSummary(brief)}>
             <BimProcessing projectId={projectId} brief={brief} />
           </Collapsible>
           <Collapsible
             title="Buildings & captures"
-            summary={hierarchyQuery.data ? `${hierarchySummary(hierarchyQuery.data)} · pick a location to see its captures` : undefined}
+            summary={hierarchyQuery.data ? hierarchySummary(hierarchyQuery.data) : undefined}
           >
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
               <div className="lg:col-span-1">
@@ -333,7 +259,7 @@ export default function ProjectDetail() {
             </div>
           </Collapsible>
           {project && (
-            <Collapsible title="Project details" summary={subtitle}>
+            <Collapsible title="Project details" summary="Dates, location and description">
               <ProjectDetailsPanel project={project} />
             </Collapsible>
           )}
@@ -350,8 +276,6 @@ export default function ProjectDetail() {
           levelId={'levelId' in nodeModal ? nodeModal.levelId : undefined}
         />
       )}
-
-      <TaskFormModal open={Boolean(taskModal)} onClose={() => setTaskModal(null)} defaults={{ kind: taskModal?.kind ?? 'task', projectId }} />
 
       <EditProjectModal open={editOpen} onClose={() => setEditOpen(false)} project={projectQuery.data} />
 

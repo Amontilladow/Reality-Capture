@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// Live time for the welcome panel: the device's clock, shown in the user's
+// Live time for the calendar: the device's clock, shown in the user's
 // chosen time zone (or the device's own). Intl does the zone and daylight
 // saving maths, so a DST change shows up at the next tick with no reload.
 
@@ -23,12 +23,6 @@ export function useNow(intervalMs = 1000): Date {
     };
   }, [intervalMs]);
   return now;
-}
-
-export function greetingFor(hour: number): 'Good morning' | 'Good afternoon' | 'Good evening' {
-  if (hour >= 5 && hour < 12) return 'Good morning';
-  if (hour >= 12 && hour < 18) return 'Good afternoon';
-  return 'Good evening';
 }
 
 /** The parts of `now` in a time zone: hour (0-23), YYYY-MM-DD date, and display strings. */

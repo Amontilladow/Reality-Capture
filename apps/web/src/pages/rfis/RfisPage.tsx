@@ -62,7 +62,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [origin, setOrigin] = useState('');
   const activeFilters = [status, discipline, costImpactLevel, timeImpactLevel, assignedTo, view === 'main' ? origin : '', dateFrom, dateTo].filter(Boolean).length;
-  // ?new=1 (the Overview's quick actions) opens the form straight away.
+  // ?new=1 opens the form straight away.
   const [newParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(newParams.get('new') === '1');
   const [uploadOpen, setUploadOpen] = useState(false);

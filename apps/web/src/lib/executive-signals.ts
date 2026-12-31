@@ -1,7 +1,7 @@
 import type { StatusTone } from './status-tone';
 
 // Shared Minto Pyramid primitives for both the per-project Executive
-// Command Center (ExecutiveBriefing.tsx) and the cross-project one
+// Command Center (ProjectSummary.tsx) and the cross-project one
 // (CompanyExecutiveBriefing.tsx): one ranking rule, one conclusion
 // sentence builder, used identically at either scope so "critical" means
 // the same thing on both screens. Nothing here is a new calculation: every
@@ -54,7 +54,7 @@ export function sortBySeverity(signals: PrioritySignal[]): PrioritySignal[] {
 
 // Lean per-domain inputs: just the fields the signal rules below actually
 // read, not a full ReportKpis/RiskExecutiveSummary. The per-project
-// ExecutiveBriefing.tsx slices those fuller types down to this shape; the
+// useProjectBriefing.ts slices those fuller types down to this shape; the
 // company-wide endpoint returns exactly this shape already, since nothing
 // else is needed at that scale.
 export interface SignalInputs {
