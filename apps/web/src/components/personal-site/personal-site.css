@@ -197,6 +197,10 @@ textarea.ps-input { min-height: 9rem; resize: vertical; line-height: 1.6; }
 .ps-notice { border-left: 3px solid var(--mint-2); padding: 1.25rem 1.5rem; background: var(--ivory-2); }
 .ps-error { color: #9B2C1F; }
 
+/* The owner's handwritten signature: a personal mark, separate from the MOE logo */
+.ps-signature-hand { display: block; width: min(15rem, 70%); height: auto; opacity: .9; }
+.ps-signature-hand-sm { width: 9.5rem; opacity: .75; }
+
 /* Footer: the MOE logo, full width and quiet, scaled to the screen so it never overflows */
 .ps-signature { opacity: .08; user-select: none; }
 

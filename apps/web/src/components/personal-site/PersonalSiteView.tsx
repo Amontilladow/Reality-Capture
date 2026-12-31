@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Placeholder } from '../owner-profile/AboutDeveloperView';
 import { PERSONAL_SITE_PAGES, type PersonalSiteData, type PersonalSitePage } from './personal-site-data';
-import { Bracket, PersonalSiteHome, ProjectCard, Reveal } from './PersonalSiteHome';
+import { Bracket, PersonalSiteHome, ProjectCard, Reveal, signatureUrl } from './PersonalSiteHome';
 import { PersonalContactForm, type SendPersonalMessage } from './PersonalContactForm';
 import { MoeLockup, MoeLogo } from './MoeLogo';
 import { usePersonalSiteMotion } from './personal-site-motion';
@@ -346,7 +346,10 @@ export function PersonalSiteView({
       <footer className="text-[color:var(--ivory)]">
         <div className="ps-wrap pt-16">
           <div className="grid gap-10 border-b border-[rgba(242,238,230,.14)] pb-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-            {renderLink('home', <MoeLockup tone="ivory" name={data.displayName} />, 'inline-flex min-h-11 items-center self-start', false)}
+            <div className="flex flex-wrap items-end gap-x-10 gap-y-6">
+              {renderLink('home', <MoeLockup tone="ivory" name={data.displayName} />, 'inline-flex min-h-11 items-center self-start', false)}
+              <img src={signatureUrl('ivory', preview)} alt="" aria-hidden="true" loading="lazy" decoding="async" width={1200} height={339} className="ps-signature-hand ps-signature-hand-sm" />
+            </div>
             <nav aria-label="Footer">
               <ul className="grid grid-cols-2 gap-x-10 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-8">
                 {navItems.filter((p) => p.key !== 'home').map((p) => (

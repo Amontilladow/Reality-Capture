@@ -13,6 +13,9 @@ import './personal-site.css';
 // owner published are shown; nothing here adds a claim of its own.
 
 const has = (s: string | undefined | null) => !!s && s.trim() !== '';
+/** The owner's handwritten signature (his own file, 31 Dec 2026), a personal mark kept apart from the MOE logo. The
+ *  owner's preview inside M4OS loads it from the live site, where the file is served. */
+export const signatureUrl = (tone: 'ivory' | 'ink', preview: boolean) => `${preview ? 'https://moe.m4os.com' : ''}/brand/signature-${tone}.webp`;
 const v = (vars: Record<string, string>) => vars as CSSProperties;
 
 export function Reveal({ children, delay = 0, className = '', as: Tag = 'div' }: { children: ReactNode; delay?: number; className?: string; as?: 'div' | 'li' | 'section' }) {
@@ -145,6 +148,7 @@ export function PersonalSiteHome({ data, preview, renderLink, photoUrl, imageUrl
             </Reveal>
             <Reveal delay={100} className="space-y-8 lg:pt-12">
               {summary ? <p className="ps-small whitespace-pre-line">{summary}</p> : preview ? <Placeholder>executive summary</Placeholder> : null}
+              <img src={signatureUrl('ivory', preview)} alt="" aria-hidden="true" loading="lazy" decoding="async" width={1200} height={339} className="ps-signature-hand" />
               {renderLink('experience', <span className="ps-btn ps-btn-mint">Experience</span>, '', false)}
             </Reveal>
           </div>
