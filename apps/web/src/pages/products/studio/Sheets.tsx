@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import type { DocInfo } from '../../../lib/forma/types';
 import { FORMA_ART } from '../brand';
-import { SignBlock, TitleBlock } from './Doc';
+import { PartyLogos, SignBlock, TitleBlock } from './Doc';
 import { useCompany } from './docHooks';
 
 export interface Sheet {
@@ -25,6 +25,7 @@ export function Sheets({ name, doc, result, sheets, onClose }: { name: string; d
             <h2>{s.title}</h2>
             {logo && <img className="fm-company-logo" src={logo} alt="Company logo" />}
           </header>
+          <PartyLogos doc={doc} />
           <TitleBlock doc={doc} element={name} />
           <SignBlock doc={doc} />
           {s.body}

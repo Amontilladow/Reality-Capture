@@ -5,10 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Std } from '../../../lib/forma/standards';
 import type { DocInfo } from '../../../lib/forma/types';
 import { useAuthStore } from '../../../store/auth.store';
-import { DocPanel, SignBlock, StandardsTable, TitleBlock } from './Doc';
+import { DocPanel, Missing, PartyLogos, SignBlock, StandardsTable, TitleBlock } from './Doc';
 import { StdNum } from './Inputs';
 
-vi.mock('../../../lib/api/client', () => ({ apiGet: () => Promise.resolve({ name: 'Example Contracting', logoUrl: 'https://files.test/logo.png' }), apiPost: vi.fn(), apiPut: vi.fn() }));
+vi.mock('../../../lib/api/client', () => ({ apiGet: () => Promise.resolve({ name: 'Example Contracting', logoUrl: 'https://files.test/logo.png' }), apiPost: vi.fn((url: string) => Promise.resolve(url.endsWith('upload-url') ? { uploadUrl: 'u', storageKey: 'c1/documents/forma/a.pdf' } : {})), apiPut: vi.fn() }));
+vi.mock('../../../lib/api/storage-upload', () => ({
+  presignedUpload: async (_: Blob, steps: { requestUrl: () => Promise<{ storageKey: string }>; register: (key: string) => Promise<unknown> }) => steps.register((await steps.requestUrl()).storageKey),
+}));
 vi.mock('../../../lib/api/projects.api', () => ({
   listProjects: () => Promise.resolve({ data: [{ id: 'p1', name: 'Tower A', code: 'TA-01', clientName: 'A Client', consultantName: 'A Consultant', pmcName: 'A PMC' }] }),
 }));
@@ -32,6 +35,22 @@ describe('document details', () => {
     expect(screen.getByRole('cell', { name: 'A Consultant' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Sam Engineer' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: '00' })).toBeTruthy();
+  });
+
+  it('lists what is missing and attaches a document from the list, unconfirmed', async () => {
+    const onChange = vi.fn();
+    wrap(<Missing onDoc={vi.fn()} blocks={[['Wind data', { confirmed: false, source: '' }, onChange], ['Done', { confirmed: true, source: 's', file: { key: 'k', name: 'n' } }, vi.fn()]]} />);
+    expect(screen.getByText('Missing items (5)')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Upload document for Wind data'), { target: { files: [new File(['x'], 'wind.pdf')] } });
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ confirmed: false, source: 'wind.pdf', file: { key: 'c1/documents/forma/a.pdf', name: 'wind.pdf' } }));
+  });
+
+  it('keeps a space for each party logo and fills it from the upload', async () => {
+    const onDoc = vi.fn();
+    wrap(<><Missing blocks={[]} onDoc={onDoc} /><PartyLogos /></>);
+    expect(document.querySelectorAll('.fm-party')).toHaveLength(3);
+    fireEvent.change(screen.getByLabelText('Upload the Client logo'), { target: { files: [new File(['x'], 'client.png')] } });
+    await vi.waitFor(() => expect(onDoc).toHaveBeenCalledWith({ logos: { client: { key: 'c1/documents/forma/a.pdf', name: 'client.png' } } }));
   });
 
   it('offers Edit to the named positions only, and logo upload to the super admin only', () => {

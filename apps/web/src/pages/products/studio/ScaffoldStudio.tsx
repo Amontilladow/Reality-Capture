@@ -5,8 +5,8 @@ import { designScaffold, newScaffold, scaffoldDxf, scaffoldQuantities, scaffoldX
 import { FORMA_ART, useFormaFavicon } from '../brand';
 import { ChecksTable, Summary } from './ChecksTable';
 import { applyStandard, scaffoldStandards } from '../../../lib/forma/standards';
-import { DocPanel, StandardsTable } from './Doc';
-import { useDocTables, useUserName } from './docHooks';
+import { DocPanel, Missing, StandardsTable } from './Doc';
+import { sourceLine, useDocTables, useUserName } from './docHooks';
 import { Confirm, Group, Legend, Num, StdNum } from './Inputs';
 import { Elevation, Section } from './ScaffoldViews';
 import { Sheets } from './Sheets';
@@ -105,6 +105,7 @@ export default function ScaffoldStudio() {
       <div className="fm-work">
         <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
           <Legend />
+          <Missing onDoc={(doc) => change({ doc })} doc={s.doc} blocks={[['Loading and wind data', l, confirm('loading')], ['Component data', c, confirm('components')], ['Board data', board, confirm('board')], ['Tie and anchor data', ties, confirm('ties')], ['Ground data', ground, confirm('ground')]]} />
           <DocPanel doc={s.doc} onChange={(doc) => change({ doc })} />
           <Group title="Geometry" open>
             <Num label="Height (m)" value={s.height} step={0.5} onChange={(v) => change({ height: v })} />
@@ -198,7 +199,7 @@ export default function ScaffoldStudio() {
               <tr><th>Geometry</th><td>{s.height} m high, {d.bays} bays of {s.bay} m, {s.width} m wide, {d.lifts} lifts of {s.lift} m, {s.platforms} boarded platforms</td></tr>
               <tr><th>Loads</th><td>{l.imposed} kN/m² on {l.fullPlatforms} platform(s) in full and {l.halfPlatforms} at half; per standard: dead {d.legDead.toFixed(2)} kN, imposed {d.legLive.toFixed(2)} kN</td></tr>
               <tr><th>Wind</th><td>{l.windSpeed} m/s ({windPressure(l.windSpeed).toFixed(3)} kPa), force coefficient {l.forceCoeff}, solidity {l.solidity}; {l.erectionWind} m/s during erection</td></tr>
-              {([['Loading and wind', l], ['Components', c], ['Boards', board], ['Ties', ties], ['Ground', ground]] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{v.confirmed && v.source.trim() ? `Confirmed: ${v.source}` : `UNCONFIRMED. ${v.source}`}</td></tr>)}
+              {([['Loading and wind', l], ['Components', c], ['Boards', board], ['Ties', ties], ['Ground', ground]] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{sourceLine(v)}</td></tr>)}
             </tbody></table>
             <StandardsTable rows={standards} edits={s.edits} />
             <h3>Method</h3>

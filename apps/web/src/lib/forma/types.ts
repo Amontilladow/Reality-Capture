@@ -5,6 +5,8 @@ export type Pt = [number, number];
 export interface Confirmable {
   confirmed: boolean;
   source: string;
+  /** Supporting document held in M4OS storage. */
+  file?: { key: string; name: string };
 }
 
 export interface Member extends Confirmable {
@@ -79,7 +81,11 @@ export interface BackProp extends Confirmable {
 }
 
 /** Project and document details printed on every sheet. The company and user come from the signed-in account. */
+export type Party = 'client' | 'consultant' | 'mainContractor';
+
 export interface DocInfo {
+  /** Logo images of the other parties, held in M4OS storage. */
+  logos?: Partial<Record<Party, { key: string; name: string }>>;
   projectName?: string;
   projectNumber?: string;
   documentNumber?: string;

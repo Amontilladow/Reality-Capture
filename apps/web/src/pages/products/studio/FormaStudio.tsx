@@ -10,7 +10,7 @@ import { writeXlsx } from '../../../lib/forma/xlsx';
 import { FORMA_ART, useFormaFavicon } from '../brand';
 import { ChecksTable, Summary } from './ChecksTable';
 import { slabStandards } from '../../../lib/forma/standards';
-import { DocPanel } from './Doc';
+import { DocPanel, Missing, type Block } from './Doc';
 import { useDocTables } from './docHooks';
 import { DesignInputs, Legend, SlabInputs } from './Inputs';
 import { PlanView, SectionView, type Layers } from './PlanView';
@@ -103,6 +103,13 @@ export default function FormaStudio() {
       <div className="fm-work">
         <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
           <Legend />
+          <Missing onDoc={(doc) => change({ doc })} doc={project.doc} blocks={[
+            ['Design basis', project.basis, (v) => change({ basis: v })],
+            ['Plywood data', project.plywood, (v) => change({ plywood: { ...project.plywood, ...v } })],
+            ...(['joists', 'bearers'] as const).flatMap((key) => project[key].map((m, i): Block => [`${key === 'joists' ? 'Joist' : 'Bearer'} data: ${m.name}`, m, (v) => change({ [key]: project[key].map((x, j) => (j === i ? { ...x, ...v } : x)) })])),
+            ['Prop load table', project.props, (v) => change({ props: { ...project.props, ...v } })],
+            ...(project.backProp ? [['Back-propping data', project.backProp, (v) => change({ backProp: { ...project.backProp!, ...v } })] as Block] : []),
+          ]} />
           <DocPanel doc={project.doc} onChange={(doc) => change({ doc })} />
           <div className="fm-tabs">{(['Slab', 'Design'] as const).map((s) => <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>{s}</button>)}</div>
           {side === 'Slab' ? <SlabInputs project={project} change={change} /> : <DesignInputs project={project} change={change} />}

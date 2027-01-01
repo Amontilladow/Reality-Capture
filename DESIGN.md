@@ -120,3 +120,8 @@ statics. Panel systems are tied at listed levels; walers and panel spans for tha
 - Only `STANDARD_EDIT_ROLES` (super admin, technical manager, structural and senior structural engineer) see Edit.
   The check is in the browser, where the calculation runs.
 - The company logo on report sheets is uploaded by the super admin (`PUT /company/logo`, JPG or PNG up to 2 MB).
+- "Missing items" in each tool lists the logo, report details and every block without a document or confirmation.
+  Documents (PDF, JPG, PNG, XLSX, DOCX up to 10 MB) go to company storage through `/products/forma/files`, platform
+  owner only. FORMA does not read values out of them: the engineer enters and confirms the figures.
+- Each sheet keeps a box for the client, consultant and main contractor logos, uploaded per design (JPG or PNG,
+  2 MB). Choosing a different project clears them.

@@ -4,6 +4,7 @@ import { readDxfOutlines, toSlab, type Outline } from '../../../lib/forma/dxf';
 import { PROFILES } from '../../../lib/forma/profiles';
 import { newProject } from '../../../lib/forma/presets';
 import { applyStandard, slabStandards, type Std } from '../../../lib/forma/standards';
+import { Attachment } from './Doc';
 import { useCanEditStandards, useUserName } from './docHooks';
 import type { BackProp, Beam, Confirmable, Edits, Member, ProfileId, Project, Pt } from '../../../lib/forma/types';
 
@@ -69,8 +70,9 @@ export function Confirm({ value, onChange }: { value: Confirmable; onChange: (v:
   return (
     <div className="fm-confirm">
       <label className="fm-field fm-wide"><span>Source (document, certificate, approval)</span>
-        <input value={value.source} onChange={(e) => onChange({ confirmed: false, source: e.target.value })} />
+        <input value={value.source} onChange={(e) => onChange({ ...value, confirmed: false, source: e.target.value })} />
       </label>
+      <Attachment value={value} onChange={onChange} what="these values" />
       <label className="fm-tick"><input type="checkbox" checked={value.confirmed} disabled={!value.source.trim()} onChange={(e) => onChange({ ...value, confirmed: e.target.checked })} />
         <span>I have checked these values against this source</span>
       </label>

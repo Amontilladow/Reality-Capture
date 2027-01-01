@@ -46,6 +46,13 @@ describe('GET /products/forma', () => {
     isOwner = true;
   });
 
+  it('hides the document routes from everyone but the platform owner', async () => {
+    isOwner = false;
+    expect((await fetch(`${url}/files/url?key=a&name=b`)).status).toBe(404);
+    expect((await fetch(`${url}/files`, { method: 'POST' })).status).toBe(404);
+    isOwner = true;
+  });
+
   it('serves the release facts', async () => {
     const res = await fetch(`${url}/release`);
     expect(res.status).toBe(200);
@@ -61,5 +68,39 @@ describe('GET /products/forma', () => {
     expect(res.headers.get('x-checksum-sha256')).toBe(sha256);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('hex')).toBe(sha256);
+  });
+});
+
+describe('FORMA supporting documents', () => {
+  const u = { companyId: 'c1' } as never;
+  const storage = {
+    generateKey: jest.fn((company: string) => `${company}/documents/forma/x.pdf`),
+    getUploadUrl: jest.fn(async (key: string) => ({ uploadUrl: 'put', storageKey: key })),
+    getDownloadUrl: jest.fn(async () => 'download'),
+    getReadUrl: jest.fn(async () => 'picture'),
+    getObjectSize: jest.fn(async () => 100),
+    deleteIfExists: jest.fn(),
+  };
+  const ctrl = new FormaController({} as FormaService, storage as unknown as StorageService);
+
+  it('takes only document types up to 10 MB', async () => {
+    await expect(ctrl.uploadUrl(u, { filename: 'a.exe', sizeBytes: 10 })).rejects.toThrow('PDF');
+    await expect(ctrl.uploadUrl(u, { filename: 'a.pdf', sizeBytes: 11 * 1024 * 1024 })).rejects.toThrow('10 MB');
+    expect(((await ctrl.uploadUrl(u, { filename: 'a.pdf', sizeBytes: 10 })) as { data: { storageKey: string } }).data.storageKey).toBe('c1/documents/forma/x.pdf');
+  });
+
+  it('shows a picture in place and downloads anything else', async () => {
+    const urlOf = async (key: string) => ((await ctrl.fileUrl(u, key, 'x')) as { data: { url: string } }).data.url;
+    expect(await urlOf('c1/documents/forma/x.png')).toBe('picture');
+    expect(await urlOf('c1/documents/forma/x.pdf')).toBe('download');
+    storage.getDownloadUrl.mockClear();
+  });
+
+  it('refuses a key from another company or another area', async () => {
+    for (const key of ['c2/documents/forma/x.pdf', 'c1/documents/other-project/x.pdf', 'c1/avatars/forma/x.pdf']) {
+      await expect(ctrl.fileUrl(u, key, 'x')).rejects.toThrow();
+      await expect(ctrl.saveFile(u, { storageKey: key })).rejects.toThrow();
+    }
+    expect(storage.getDownloadUrl).not.toHaveBeenCalled();
   });
 });

@@ -5,8 +5,8 @@ import { designWall, DIN_CLASSES, newWall, unitWeightCoefficient, wallDxf, wallQ
 import { FORMA_ART, useFormaFavicon } from '../brand';
 import { ChecksTable, Summary } from './ChecksTable';
 import { applyStandard, wallStandards, type Std } from '../../../lib/forma/standards';
-import { DocPanel, StandardsTable } from './Doc';
-import { useDocTables, useUserName } from './docHooks';
+import { DocPanel, Missing, StandardsTable, type Block } from './Doc';
+import { sourceLine, useDocTables, useUserName } from './docHooks';
 import { Confirm, Group, Legend, List, Num, StdNum } from './Inputs';
 import { Sheets } from './Sheets';
 import { WallSection } from './WallView';
@@ -136,6 +136,7 @@ export default function WallStudio() {
       <div className="fm-work">
         <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
           <Legend />
+          <Missing onDoc={(doc) => change({ doc })} doc={w.doc} blocks={[['Concrete pressure data', p, confirm('pressure')], ...(girder ? [['Plywood, girder and waler data', m, confirm('materials')] as Block] : []), ['Supplier ratings', h, confirm('hardware')], ...(single ? [] : [['Wind data', wind, confirm('wind')] as Block])]} />
           <DocPanel doc={w.doc} onChange={(doc) => change({ doc })} />
           <Group title="Element" open>
             <label className="fm-field fm-wide"><span>Type</span>
@@ -268,7 +269,7 @@ export default function WallStudio() {
               <tr><th>Pressure</th><td>{d.max.toFixed(1)} kN/m² from {d.depth.toFixed(2)} m below the top ({p.method === 'ciria' ? `CIRIA 108: ${p.rate} m/h, ${p.temperature} °C, C2 ${p.c2}` : p.method === 'din' ? `DIN 18218: ${p.consistency}, ${p.rate} m/h, setting ${p.setting} h at ${p.refTemperature} °C, concrete ${p.temperature} °C${p.warmCredit ? ', warm reduction taken' : ''}` : p.method === 'aci' ? `ACI 347: ${p.rate} m/h, ${p.temperature} °C, Cc ${p.cc}, Cw ${unitWeightCoefficient(p.density).toFixed(2)}` : p.method === 'liquid' ? 'full liquid head' : 'value given by the engineer'}); {d.thrust.toFixed(1)} kN per metre of face</td></tr>
               {girder && <tr><th>Layout</th><td>Girders at {l.girderSpacing} m; walers at {l.walerHeights.join(', ')} m carrying {d.walerLoads.map((v) => v.toFixed(1)).join(', ')} kN/m</td></tr>}
               {!girder && !single && <tr><th>Layout</th><td>Ties at {l.walerHeights.join(', ')} m, {column ? 'at the corners' : `${l.tieSpacing} m apart`}</td></tr>}
-              {([['Pressure data', p], ...(girder ? [['Materials', m]] as const : []), ['Ratings', h], ...(single ? [] : [['Wind', wind]] as const)] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{v.confirmed && v.source.trim() ? `Confirmed: ${v.source}` : `UNCONFIRMED. ${v.source}`}</td></tr>)}
+              {([['Pressure data', p], ...(girder ? [['Materials', m]] as const : []), ['Ratings', h], ...(single ? [] : [['Wind', wind]] as const)] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{sourceLine(v)}</td></tr>)}
             </tbody></table>
             <StandardsTable rows={standards} edits={w.edits} />
             <h3>Method</h3>

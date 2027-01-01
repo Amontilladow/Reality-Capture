@@ -4,7 +4,7 @@ import { STANDARD_EDIT_ROLES } from '@engineeringos/types';
 import { apiGet, apiPost, apiPut } from '../../../lib/api/client';
 import { presignedUpload } from '../../../lib/api/storage-upload';
 import type { Std } from '../../../lib/forma/standards';
-import type { DocInfo, Edits } from '../../../lib/forma/types';
+import type { Confirmable, DocInfo, Edits, Party } from '../../../lib/forma/types';
 import type { Table } from '../../../lib/forma/workbook';
 import { useAuthStore } from '../../../store/auth.store';
 
@@ -43,7 +43,9 @@ export function useLogoUpload(): ((file: File) => Promise<void>) | null {
   };
 }
 
-export const FIELDS: [keyof DocInfo, string][] = [
+export type TextField = Exclude<keyof DocInfo, 'logos'>;
+
+export const FIELDS: [TextField, string][] = [
   ['projectName', 'Project name'], ['projectNumber', 'Project number'], ['documentNumber', 'Document number'], ['revision', 'Revision'], ['date', 'Date'],
   ['client', 'Client'], ['consultant', 'Consultant'], ['pmc', 'PMC'], ['mainContractor', 'Main contractor'], ['subcontractor', 'Subcontractor'],
   ['checkedBy', 'Checked by'], ['approvedBy', 'Approved by'],
@@ -69,3 +71,33 @@ export function useDocTables(): (doc: DocInfo | undefined, rows: Std[], edits?: 
     ];
   };
 }
+
+export const FILE_ACCEPT = '.pdf,.png,.jpg,.jpeg,.xlsx,.docx';
+
+export async function uploadSupport(file: File): Promise<NonNullable<Confirmable['file']>> {
+  return presignedUpload(file, {
+    requestUrl: () => apiPost<{ uploadUrl: string; storageKey: string }>('/products/forma/files/upload-url', { filename: file.name, sizeBytes: file.size }),
+    register: async (storageKey) => {
+      await apiPost('/products/forma/files', { storageKey });
+      return { key: storageKey, name: file.name };
+    },
+  });
+}
+
+const supportUrl = (file: NonNullable<Confirmable['file']>) =>
+  apiGet<{ url: string }>('/products/forma/files/url', { params: { key: file.key, name: file.name } }).then((r) => r.url);
+
+export async function openSupport(file: NonNullable<Confirmable['file']>): Promise<void> {
+  window.location.assign(await supportUrl(file));
+}
+
+export const PARTIES: [Party, string][] = [['client', 'Client'], ['consultant', 'Consultant'], ['mainContractor', 'Main contractor']];
+
+export function useSupportImage(file: Confirmable['file']): string | undefined {
+  // The link is short lived, so it is asked for again well before it runs out.
+  return useQuery({ queryKey: ['forma-file', file?.key], queryFn: () => supportUrl(file!), enabled: !!file, staleTime: 5 * 60_000, refetchInterval: 5 * 60_000 }).data;
+}
+
+/** What the report says about the data behind a block of values. */
+export const sourceLine = (v: Confirmable) =>
+  `${v.confirmed && v.source.trim() ? 'Confirmed:' : 'UNCONFIRMED.'} ${v.source}${v.file && v.file.name !== v.source ? ` (attached: ${v.file.name})` : ''}`;
