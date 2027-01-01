@@ -4,9 +4,9 @@ import { FORMA_ART, FORMA_TAGLINE, useFormaFavicon } from './brand';
 import { FormaDownloadDrawer } from './FormaDownloadDrawer';
 
 const DOES = [
-  ['Reads the drawing', 'A DWG or DXF structural drawing, with a screen to check and correct what it found.'],
-  ['Designs the formwork', 'Plywood, joists, main beams, props and beam sides, with each check shown.'],
-  ['Issues the documents', 'Drawings, calculation report, bill of quantities and cutting lists.'],
+  ['Takes your slab', 'Slab outline and openings from a DWG or DXF polyline, or typed in; drop beams added by hand.'],
+  ['Designs the formwork', 'Plywood, joists, bearers, Cuplock props and beam sides, optimised, with each check shown.'],
+  ['Issues the documents', 'Plan in DXF, drawing and calculation report as PDF, bill of quantities and cutting list in Excel.'],
   ['Says what is not proven', 'Every result is PASS, REVIEW or FAIL; anything unverified stays REVIEW.'],
 ];
 
@@ -19,7 +19,10 @@ export default function FormaPage() {
       <header className="fm-hero mb-4">
         <h1><img src={FORMA_ART.horizontalDark} alt="FORMA by M4OS" /></h1>
         <p className="text-lg mt-4">{FORMA_TAGLINE}</p>
-        <button type="button" className="fm-btn fm-btn-primary mt-6" onClick={() => setDownloading(true)}>Download FORMA</button>
+        <div className="flex flex-wrap gap-2 mt-6">
+          <Link to="design" className="fm-btn fm-btn-primary">Open design workspace</Link>
+          <button type="button" className="fm-btn" onClick={() => setDownloading(true)}>Download FORMA</button>
+        </div>
       </header>
       <div className="fm-grid fm-grid-pairs mb-4">
         {DOES.map(([title, text]) => (

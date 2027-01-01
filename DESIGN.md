@@ -68,3 +68,16 @@ The Products page (`/projects/products`) and FORMA's page use the FORMA palette,
 
 The download is served by `GET /products/forma/download` from object storage. Publish a release with
 `node apps/api/scripts/publish-forma-release.mjs <package.zip> <version>`; until then the page says it is not released.
+
+### FORMA design workspace
+
+`/projects/products/forma/design` (platform owner only). The engine is pure TypeScript in
+`apps/web/src/lib/forma/` and runs in the browser; nothing is stored on the server.
+
+- A check is PASS only when the ratio is within 1.0 and the values behind it, and the design basis,
+  are confirmed with a stated source. Otherwise it is REVIEW. The overall result is FAIL or
+  REVIEW REQUIRED, never approved.
+- The supplied member, plywood and Cuplock values are indicative and start unconfirmed.
+- Not designed: walls, columns, side-form ties, sloped or stepped soffits, wind and overturning,
+  back-propping and the supporting slab or ground. These show as NOT CHECKED.
+- PDF is produced by the browser's print dialog from the report sheets. DWG can be read, not written.

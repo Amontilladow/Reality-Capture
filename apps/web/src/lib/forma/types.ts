@@ -1,0 +1,93 @@
+/** FORMA engine data model. Metric throughout: m, mm, kN, kN/m2, kNm, MPa. */
+export type Pt = [number, number];
+
+/** A value set an engineer can confirm. Unconfirmed values can never produce PASS. */
+export interface Confirmable {
+  confirmed: boolean;
+  source: string;
+}
+
+export interface Member extends Confirmable {
+  id: string;
+  name: string;
+  /** Width and depth in mm; depth sets the build-up height. */
+  b: number;
+  h: number;
+  /** Allowable moment (kNm), allowable shear (kN), bending stiffness (kNm2). */
+  M: number;
+  Q: number;
+  EI: number;
+  stock: number[];
+}
+
+export interface Sheet extends Confirmable {
+  name: string;
+  thickness: number;
+  /** Per metre width. */
+  M: number;
+  Q: number;
+  EI: number;
+  size: [number, number];
+}
+
+export interface PropSystem extends Confirmable {
+  name: string;
+  /** Allowable load (kN) against effective length (m). */
+  curve: { L: number; P: number }[];
+  jackSwl: number;
+  jackMin: number;
+  jackMax: number;
+  standards: number[];
+  ledgers: number[];
+  couplerSwl: number;
+  /** Distance from the top cup to the top of a standard (m), part of the free length at the head. */
+  topCup: number;
+  tube: { od: number; t: number; fy: number };
+}
+
+export interface Beam {
+  /** "x" = the beam runs along Y at x = at; "y" = runs along X at y = at. */
+  axis: 'x' | 'y';
+  at: number;
+  width: number;
+  /** Total depth including the slab. */
+  depth: number;
+}
+
+export interface Slab {
+  outline: Pt[];
+  openings: Pt[][];
+  thickness: number;
+  beams: Beam[];
+}
+
+export type ProfileId = 'M4OS_UAE_DRAFT' | 'BS5975' | 'ACI347';
+
+export interface Project {
+  name: string;
+  profile: ProfileId;
+  /** The engineer has confirmed the design basis (loads, limits) for this project. */
+  basis: Confirmable;
+  gammaConcrete: number;
+  hotClimate: boolean;
+  /** Top of base slab to soffit of the new slab (m). */
+  soffitHeight: number;
+  lift: number;
+  slab: Slab;
+  plywood: Sheet;
+  joists: Member[];
+  bearers: Member[];
+  props: PropSystem;
+  joistSpacings: number[];
+}
+
+export type Status = 'PASS' | 'FAIL' | 'REVIEW' | 'NOT CHECKED';
+
+export interface Check {
+  group: string;
+  name: string;
+  status: Status;
+  /** Demand / capacity, when the check has one. */
+  ratio?: number;
+  detail: string;
+}

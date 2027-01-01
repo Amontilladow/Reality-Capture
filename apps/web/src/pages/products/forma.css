@@ -45,3 +45,84 @@
 .fm-drawer { position: absolute; top: 0; bottom: 0; right: 0; width: 100%; max-width: 480px; overflow-y: auto; padding: 24px; border-left: 1px solid var(--fm-border-strong); background: var(--fm-navy-surface); }
 .fm-progress { height: 8px; border: 1px solid var(--fm-border-strong); border-radius: 4px; overflow: hidden; }
 .fm-progress > div { height: 100%; background: var(--fm-teal-electric); }
+
+/* Design workspace */
+.fm-studio input:not([type='checkbox']):not([type='file']), .fm-studio select, .fm-studio textarea { width: 100%; min-width: 0; padding: 8px; background: var(--fm-navy-deep); color: var(--fm-white); border: 1px solid var(--fm-border-strong); border-radius: 4px; font-size: 14px; }
+.fm-studio input[type='file'] { width: 100%; font-size: 12px; }
+.fm-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.fm-toolbar img { height: 40px; margin-right: 8px; }
+.fm-toolbar label.fm-btn { cursor: pointer; }
+.fm-studio .fm-toolbar input.fm-name:not([type="checkbox"]) { width: 240px; margin-right: auto; }
+.fm-work { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1200px) { .fm-work { grid-template-columns: 336px minmax(0, 1fr); } }
+.fm-work > .fm-card:hover { background: var(--fm-navy-surface); border-color: var(--fm-border-subtle); }
+.fm-inputs { padding: 16px; }
+.fm-results { padding: 16px; min-width: 0; }
+.fm-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--fm-border-subtle); }
+.fm-tabs button { padding: 8px; color: var(--fm-text-muted); border-bottom: 2px solid transparent; font-weight: 600; font-size: 14px; }
+.fm-tabs button[aria-pressed='true'] { color: var(--fm-teal-electric); border-bottom-color: var(--fm-teal-electric); }
+.fm-group { border-bottom: 1px solid var(--fm-border-subtle); padding-bottom: 8px; }
+.fm-group summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 8px 0; }
+.fm-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.fm-wide { grid-column: 1 / -1; }
+.fm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; padding: 8px; border: 1px solid var(--fm-border-subtle); border-radius: 4px; }
+.fm-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--fm-text-muted); min-width: 0; }
+.fm-tick { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; }
+.fm-confirm { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.fm-summary { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.fm-status { display: inline-block; white-space: nowrap; padding: 0 8px; border: 1px solid; border-radius: 4px; font-family: var(--fm-font-mono); font-size: 12px; font-weight: 700; }
+.fm-status-PASS { color: #3ddc97; }
+.fm-status-REVIEW { color: var(--fm-amber); }
+.fm-status-FAIL { color: #ff6b6b; }
+.fm-status-NOT { color: var(--fm-text-muted); }
+.fm-layers { display: flex; flex-wrap: wrap; gap: 16px; }
+.fm-plan { width: 100%; height: auto; max-height: 72vh; }
+.fm-plan line, .fm-plan path, .fm-plan rect, .fm-plan circle { vector-effect: non-scaling-stroke; }
+.fm-p-slab { fill: rgb(244 247 250 / 0.04); stroke: var(--fm-white); stroke-width: 1.5px; }
+.fm-p-opening { fill: var(--fm-navy-deep); stroke: #ff6b6b; stroke-dasharray: 4 3; }
+.fm-p-beam { fill: rgb(0 184 212 / 0.16); stroke: var(--fm-teal-deep); }
+.fm-p-ledger { stroke: #7f93a3; stroke-width: 1px; }
+.fm-p-joist { stroke: var(--fm-amber); stroke-width: 0.75px; }
+.fm-p-joist-fill { fill: var(--fm-amber); }
+.fm-p-bearer { stroke: var(--fm-teal-electric); stroke-width: 2.5px; }
+.fm-p-prop { fill: var(--fm-white); }
+.fm-p-over { fill: #ff6b6b; }
+.fm-p-text, .fm-p-dim { fill: var(--fm-white); font-family: var(--fm-font-mono); }
+.fm-3d { height: min(64vh, 640px); min-height: 320px; touch-action: none; overflow: hidden; }
+.fm-scroll { overflow-x: auto; }
+.fm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fm-table :is(th, td) { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--fm-border-subtle); }
+
+/* Drawing and calculation sheets: white paper on screen and in print. */
+.fm-report { position: fixed; inset: 0; z-index: 100; overflow: auto; padding: 16px; }
+.fm-report-bar { display: flex; gap: 8px; max-width: 960px; margin: 0 auto 16px; }
+.fm-sheet { max-width: 960px; margin: 0 auto 16px; padding: 32px; background: #fff; color: #071a2b; font-size: 12px; }
+.fm-sheet h2 { font-size: 18px; font-weight: 700; }
+.fm-sheet h3 { font-size: 14px; font-weight: 700; margin: 16px 0 8px; }
+.fm-sheet-head { display: flex; gap: 24px; align-items: center; border-bottom: 2px solid #071a2b; padding-bottom: 8px; margin-bottom: 16px; }
+.fm-sheet-head img { width: 160px; }
+.fm-sheet table { width: 100%; border-collapse: collapse; }
+.fm-sheet :is(th, td) { border: 1px solid #b9c4cf; padding: 4px 8px; text-align: left; vertical-align: top; }
+.fm-sheet .fm-sign td { width: 20%; height: 40px; }
+.fm-sheet .fm-plan { max-height: 105mm; margin: 8px 0; }
+.fm-sheet .fm-plan + .fm-plan { max-height: 75mm; }
+.fm-sheet .fm-p-slab { fill: none; stroke: #071a2b; }
+.fm-sheet .fm-p-opening { fill: #fff; stroke: #b00020; }
+.fm-sheet .fm-p-beam { fill: #dbeef3; stroke: #087e9b; }
+.fm-sheet .fm-p-prop { fill: #071a2b; }
+.fm-sheet .fm-p-ledger { stroke: #8495a3; }
+.fm-sheet .fm-p-bearer { stroke: #087e9b; }
+.fm-sheet .fm-p-joist { stroke: #b87d00; }
+.fm-sheet .fm-p-joist-fill { fill: #b87d00; }
+.fm-sheet :is(.fm-p-dim, .fm-p-text) { fill: #071a2b; }
+.fm-nfc { margin-top: 16px; border: 2px solid #b00020; color: #b00020; padding: 8px; font-weight: 700; text-align: center; }
+
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body:has(> .fm-report) > :not(.fm-report) { display: none !important; }
+  html:has(.fm-report), body:has(> .fm-report) { background: #fff !important; color-scheme: light; }
+  .fm-report { position: static; overflow: visible; padding: 0; background: #fff; }
+  .fm-report-bar { display: none; }
+  .fm-sheet { max-width: none; margin: 0; padding: 0; break-after: page; }
+  .fm-sheet tr { break-inside: avoid; }
+}
