@@ -125,6 +125,19 @@ d('deleting a floor plan or BIM model that has pins on it (real database)', () =
     expect(issue.locationId).toBeNull();
   });
 
+  // Postgres looks these columns up once for every row the delete cascades through, tens of thousands on a large model.
+  it('has an index on every column that refers to the parts of a model', async () => {
+    const missing = await sql`
+      SELECT c.conrelid::regclass::text AS child, a.attname AS col
+      FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+      WHERE c.contype = 'f' AND c.confrelid IN ('bim_elements'::regclass, 'bim_materials'::regclass, 'bim_spatial_nodes'::regclass)
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1]
+            AND (i.indpred IS NULL OR pg_get_expr(i.indpred, i.indrelid) = format('(%I IS NOT NULL)', a.attname)))
+    `;
+    expect([...missing]).toEqual([]);
+  });
+
   it('leaves the pins alone when the model is asked for through another project', async () => {
     const [m] = await sql`INSERT INTO bim_models (company_id, project_id, name, uploaded_by) VALUES (${companyId}, ${projectId}, 'Arch', ${userId}) RETURNING id`;
     const [e] = await sql`INSERT INTO bim_elements (company_id, model_id, project_id, ifc_guid, ifc_type) VALUES (${companyId}, ${m.id}, ${projectId}, '0123456789012345678901', 'IfcWall') RETURNING id`;
