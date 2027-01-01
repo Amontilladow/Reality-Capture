@@ -143,6 +143,10 @@ android {
 
         resValue "string", "generatorApp", twaManifest.generatorApp
 
+        // Photos shared into M4OS (VYRA's "Send to M4OS"). Keep in step with share_target in
+        // apps/web/public/manifest.webmanifest.
+        resValue "string", "shareTarget", '{\\"action\\":\\"https://www.m4os.com/share-capture\\",\\"method\\":\\"POST\\",\\"enctype\\":\\"multipart/form-data\\",\\"params\\":{\\"files\\":[{\\"name\\":\\"photos\\",\\"accept\\":[\\"image/jpeg\\",\\"image/png\\",\\"image/webp\\"]}]}}'
+
         resValue "string", "fallbackType", twaManifest.fallbackType
 
         resValue "bool", "enableSiteSettingsShortcut", twaManifest.enableSiteSettingsShortcut

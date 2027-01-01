@@ -46,8 +46,8 @@ export function startInstallPromptCapture(): void {
 }
 
 /** Some browsers (older Chrome on Android, Samsung Internet) only offer installing once a service worker is in place.
- *  M4OS's worker (public/sw.js) does no caching and handles no fetches, so registering it changes nothing about how
- *  pages load; it is the same worker phone notifications already use. Called from the signed-in Projects page only,
+ *  M4OS's worker (public/sw.js) caches no pages and only handles photos shared into M4OS, so registering it changes
+ *  nothing about how pages load; it is the same worker phone notifications already use. Called from the signed-in Projects page only,
  *  so public pages never register it. */
 let workerRequested = false;
 export function ensureAppWorker(): void {

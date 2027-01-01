@@ -116,6 +116,7 @@ const BuildLensTimelinePage = lazy(() => import('./pages/captures/BuildLensTimel
 // the Issues/Snags pin workflow and stays that way.
 const CapturesPage = lazy(() => import('./pages/captures/CapturesPage'));
 const RealityPage = lazy(() => import('./pages/captures/RealityPage'));
+const SharedCapturePage = lazy(() => import('./pages/captures/SharedCapturePage'));
 const CapturesPageClassic = lazy(() => import('./pages/captures/CapturesPageClassic'));
 const BuildLensPageClassic = lazy(() => import('./pages/captures/BuildLensPageClassic'));
 const BimModelsPageClassic = lazy(() => import('./pages/bim/BimModelsPageClassic'));
@@ -245,6 +246,8 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/projects" element={<ProjectList />} />
+            {/* Photos shared into M4OS from another app (VYRA's "Send to M4OS"). */}
+            <Route path="/share-capture" element={<SharedCapturePage />} />
             <Route path="/projects/messages" element={<MessagesPage />} />
             {/* Contact & support and Share files keep the app sidebar for
                 signed-in people (user test 19 Dec 2026); recipients of a

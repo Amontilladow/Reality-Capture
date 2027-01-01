@@ -4,6 +4,8 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { ProjectDoorCard } from '../../components/projects/ProjectDoorCard';
 import { CreateProjectModal } from '../../components/projects/CreateProjectModal';
 import { InstallAppButton } from '../../components/projects/InstallAppButton';
+import { GetVyraButton } from '../../components/captures/GetVyraButton';
+import { isAndroidDevice } from '../../lib/pwa-install';
 import { SubscriptionBanner } from '../../components/billing/SubscriptionBanner';
 import { CompanyExecutiveBriefing } from '../../components/overview/CompanyExecutiveBriefing';
 import { StatTile } from '../../components/ui/StatTile';
@@ -87,7 +89,11 @@ export default function ProjectList() {
                   right beside the projects; it hides itself once M4OS is installed. */}
               <div className="mb-4 flex items-center justify-between gap-4">
                 <h2 id="your-projects" className="eyebrow min-w-0">Your projects · tap one to enter</h2>
-                <InstallAppButton />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {/* Only where it can be installed; elsewhere it is offered on the Captures page. */}
+                  {isAndroidDevice() && <GetVyraButton />}
+                  <InstallAppButton />
+                </div>
               </div>
               <div className="enter-stagger grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {projects.map((p) => (

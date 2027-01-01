@@ -643,6 +643,10 @@ services:
       - type: rewrite
         source: /projects/*
         destination: /app-shell.html
+      # Photos shared into M4OS from another app (VYRA's "Send to M4OS").
+      - type: rewrite
+        source: /share-capture
+        destination: /app-shell.html
       # Mail Centre (feature-flagged off in the API until MAIL_CENTRE_ENABLED=true); the OAuth return lands on /mail.
       - type: rewrite
         source: /mail
@@ -772,6 +776,9 @@ services:
         name: Cache-Control
         value: no-cache
       - path: /projects/*
+        name: Cache-Control
+        value: no-cache
+      - path: /share-capture
         name: Cache-Control
         value: no-cache
       - path: /mail
@@ -937,6 +944,9 @@ services:
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /projects/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /share-capture
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /mail
