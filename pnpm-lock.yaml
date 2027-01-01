@@ -633,8 +633,11 @@ importers:
         specifier: ^3.10.1
         version: 3.10.1(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react-is@18.3.1)(react@18.3.1)(redux@5.0.1)
       scanic:
-        specifier: 1.8.0
-        version: 1.8.0
+        specifier: 2.0.0
+        version: 2.0.0
+      scanic-ml:
+        specifier: 0.3.0
+        version: 0.3.0
       socket.io-client:
         specifier: ^4.8.1
         version: 4.8.3(supports-color@8.1.1)
@@ -9443,8 +9446,11 @@ packages:
     resolution: {integrity: sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==}
     engines: {node: '>=v12.22.7'}
 
-  scanic@1.8.0:
-    resolution: {integrity: sha512-R1eVMM3Y4HbfK5Kbfj/iuZf8RcA9K201dsExB8Lgo9hKINdMoOPDArp5xcEotQhPkXa0bTsBXFS/p5rhEof05w==}
+  scanic-ml@0.3.0:
+    resolution: {integrity: sha512-p93nxwG1HLV0Be9awm7qsBMD5neTSBvA3UIk+hr7n6M872hIyj/w8OoILcX72DRBFOy0Nn3cePwZ720CUu0ohQ==}
+
+  scanic@2.0.0:
+    resolution: {integrity: sha512-pO9P7qam+jDyu7pyyrWiT2IAqLHn9C0SZy2qZ8tTBSfoqrJAzr0hAyV8BYlMuJFQY8HWO3OyCFbd3aipGkwBjw==}
     engines: {node: '>=22'}
 
   scheduler@0.23.2:
@@ -21212,7 +21218,9 @@ snapshots:
     dependencies:
       xmlchars: 2.2.0
 
-  scanic@1.8.0: {}
+  scanic-ml@0.3.0: {}
+
+  scanic@2.0.0: {}
 
   scheduler@0.23.2:
     dependencies:

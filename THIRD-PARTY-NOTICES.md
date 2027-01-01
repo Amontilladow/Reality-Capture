@@ -104,6 +104,9 @@ Self-hosted fonts for the Nexus pages, under the SIL Open Font License 1.1. Lice
 ## M4OS Scan (in the browser)
 
 - **Scanic** (MIT, https://github.com/marquaye/scanic): page edge detection, straightening and the corner editor.
+- **DocCornerNet weights** in **scanic-ml** (MIT, https://github.com/marquaye/scanic; architecture from
+  https://github.com/mapo80/DocCornerNet-CoordClass): finds the page in the camera view and in photos. The build
+  copies the model to `/scan-model/`.
 - **Tesseract.js** and **tesseract.js-core** (Apache-2.0, https://github.com/naptha/tesseract.js): text reading,
   with the **Tesseract** engine (Apache-2.0).
 - **English and Arabic language data** (Apache-2.0, https://github.com/tesseract-ocr/tessdata_best), packaged as

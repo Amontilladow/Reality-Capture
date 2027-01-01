@@ -2,19 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { CornerPoints } from 'scanic';
 import { createPortal } from 'react-dom';
 import { useDialog } from '../../lib/hooks/use-dialog';
-import { findPageInFrame, isSteady } from '../../lib/scanner/live';
+import { createSteadyOutline, findPageInFrame, isSteady } from '../../lib/scanner/live';
 
 // Full-screen camera that finds the page as you point at it, draws its outline, and takes the picture when you tap the
 // shutter, or by itself once the page has been held steady. The borders are confirmed on the photo afterwards; the
 // camera stays open underneath (`paused`) for the next page until "Done".
 const STEADY_MS = 1200;
 const CAPTURE_GAP_MS = 1800;
-const HOLD_MS = 700; // how long the outline stays after a frame that finds nothing
-
-function blend(a: CornerPoints, b: CornerPoints, t: number): CornerPoints {
-  const m = (p: { x: number; y: number }, q: { x: number; y: number }) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
-  return { topLeft: m(a.topLeft, b.topLeft), topRight: m(a.topRight, b.topRight), bottomRight: m(a.bottomRight, b.bottomRight), bottomLeft: m(a.bottomLeft, b.bottomLeft) };
-}
 
 export interface LiveCapture { file: File; corners: CornerPoints | null; frameWidth: number; frameHeight: number }
 
@@ -52,10 +46,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount, paused = fa
     let stream: MediaStream | null = null;
     let timer = 0;
     const work = document.createElement('canvas');
-    let smoothed: CornerPoints | null = null;
-    let sightings = 0;
-    let wasShown = false; // an outline is currently on screen
-    let lastSeen = 0;
+    const steady = createSteadyOutline();
     let anchor: CornerPoints | null = null; // where the page was when it last started to be held still
     let steadySince = 0;
     let rearmed = true; // after a capture the page must move (or leave) before the next automatic one
@@ -88,22 +79,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount, paused = fa
           if (stopped) return;
           setSize({ w: video.videoWidth, h: video.videoHeight });
           const now = Date.now();
-          // Steadier outline: show it only after two sightings in a row, smooth its movement, and keep the last one
-          // for a moment when a frame misses, so it does not flicker or jump.
-          let found: CornerPoints | null = null;
-          let fresh = false; // seen in this very frame
-          if (raw) {
-            sightings += 1;
-            lastSeen = now;
-            found = smoothed && isSteady(smoothed, raw, Math.max(video.videoWidth, video.videoHeight), 0.12) ? blend(smoothed, raw, 0.5) : raw;
-            smoothed = found;
-            if (sightings < 2 && !wasShown) found = null; else fresh = true;
-          } else {
-            const confirmed = wasShown; // an outline never shown is not held either
-            sightings = 0;
-            if (smoothed && confirmed && now - lastSeen < HOLD_MS) found = smoothed; else if (!smoothed || now - lastSeen >= HOLD_MS) smoothed = null;
-          }
-          wasShown = !!found;
+          const { quad: found, fresh } = steady(raw, Math.max(video.videoWidth, video.videoHeight), now); // `fresh`: seen in this very frame
           shownRef.current = found; freshRef.current = fresh; if (fresh) shownAtRef.current = now;
           setQuad(found);
           // Compare with where the page was when stillness began (not with the previous frame), so a slow drift
@@ -122,7 +98,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount, paused = fa
           busy = false;
         }
       }
-      timer = window.setTimeout(() => void tick(), 220);
+      timer = window.setTimeout(() => void tick(), 120);
     };
 
     (async () => {

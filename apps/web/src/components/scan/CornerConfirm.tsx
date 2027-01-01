@@ -52,7 +52,13 @@ export function CornerConfirm({ photo, corners, found, title, discardLabel, appl
     <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Confirm borders" tabIndex={-1} className="fixed inset-0 z-[90] h-[100dvh] flex flex-col bg-black text-white focus:outline-none">
       <div className="flex items-center justify-between gap-2 px-4 py-2">
         <span className="font-display text-sm font-bold">{title}</span>
-        {onApplyAll && <button type="button" className={plain} onClick={onApplyAll}>Accept all</button>}
+        <div className="flex gap-2">
+          {onApplyAll && <button type="button" className={plain} onClick={onApplyAll}>Accept all</button>}
+          <button type="button" className={plain} disabled={!ready}
+            onClick={() => { const e = editorRef.current; if (e) e.setCorners(fullFrameCorners(e.source.width, e.source.height)); }}>
+            Whole photo
+          </button>
+        </div>
       </div>
       <p className="px-4 pb-2 text-xs text-white/70" role="status">
         {error || (found ? 'Check the borders. Drag a corner to move it.' : 'No clear edges were found. Drag the corners onto the page.')}
@@ -60,13 +66,9 @@ export function CornerConfirm({ photo, corners, found, title, discardLabel, appl
       <div className="flex-1 min-h-0 overflow-hidden flex items-center justify-center p-4">
         <div ref={hostRef} className="w-full" />
       </div>
-      <div className="grid grid-cols-3 items-center gap-2 px-4 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <button type="button" className={`${plain} justify-self-start`} onClick={onDiscard}>{discardLabel}</button>
-        <button type="button" className={`${plain} justify-self-center`} disabled={!ready}
-          onClick={() => { const e = editorRef.current; if (e) e.setCorners(fullFrameCorners(e.source.width, e.source.height)); }}>
-          Whole photo
-        </button>
-        <button type="button" data-autofocus className="btn-primary !px-4 !py-2 min-h-11 whitespace-nowrap justify-self-end" disabled={!ready && !error} onClick={apply}>
+      <div className="flex items-center justify-between gap-2 px-4 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        <button type="button" className={plain} onClick={onDiscard}>{discardLabel}</button>
+        <button type="button" data-autofocus className="btn-primary !px-4 !py-2 min-h-11 whitespace-nowrap" disabled={!ready && !error} onClick={apply}>
           {applyLabel}
         </button>
       </div>

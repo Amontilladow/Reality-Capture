@@ -55,17 +55,31 @@ export interface DetectResult {
   found: boolean;
 }
 
-// Automatic page detection (classical edge detector, runs locally; the
-// optional online ML model is never used).
-export async function detectPage(canvas: HTMLCanvasElement): Promise<DetectResult> {
+// Page detection with scanic's neural corner detector (DocCornerNet, served by M4OS: vite.config.ts, scannerAssets).
+// It says how sure it is that there is a page at all; a hand, a sofa or a floor scores near zero, real pages near 1.
+export const MODEL_BASE = '/scan-model/v1/'; // bump with scanic-ml: the file is cached for a year
+export const MIN_PAGE_SCORE = 0.8;
+
+// `edgeFallback`: if the model cannot be loaded (offline, very old browser), try the classical edge detector. Fine for
+// a photo whose borders the person then checks, not for the live outline, which it makes jump about.
+export async function detectPage(canvas: HTMLCanvasElement, { edgeFallback = true } = {}): Promise<DetectResult> {
+  const none = { corners: fullFrameCorners(canvas.width, canvas.height), found: false };
   try {
     const { scanDocument } = await import('scanic');
-    const result = await scanDocument(canvas, { mode: 'detect', detector: 'classical' });
-    if (result.success && result.corners && result.isValid !== false) return { corners: result.corners, found: true };
+    try {
+      const ml = await scanDocument(canvas, {
+        mode: 'detect', detector: 'ml',
+        ml: { assetBaseUrl: new URL(MODEL_BASE, window.location.href).href, minScore: MIN_PAGE_SCORE },
+      });
+      return ml.success && ml.corners ? { corners: ml.corners, found: true } : none;
+    } catch {
+      if (!edgeFallback) return none;
+      const edges = await scanDocument(canvas, { mode: 'detect', detector: 'classical' });
+      return edges.success && edges.corners && edges.isValid !== false ? { corners: edges.corners, found: true } : none;
+    }
   } catch {
-    // fall through to the full-frame fallback
+    return none;
   }
-  return { corners: fullFrameCorners(canvas.width, canvas.height), found: false };
 }
 
 // Pull each corner a little toward the centre so the dark table edge that the

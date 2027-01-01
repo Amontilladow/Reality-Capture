@@ -1,5 +1,5 @@
 // Text reading (OCR) in the browser with Tesseract. The worker, the engine and the language data are all served by
-// M4OS itself (vite.config.ts, ocrAssets), so no page image or text leaves the device.
+// M4OS itself (vite.config.ts, scannerAssets), so no page image or text leaves the device.
 import type { PdfWord } from './pdf';
 
 export type OcrLanguage = 'eng+ara' | 'eng' | 'ara';
