@@ -4,6 +4,7 @@ import type { TenancyService } from './tenancy.service';
 import type { StorageService } from '../storage/storage.service';
 import type { PlatformOwnerService } from '../../common/platform-owner/platform-owner.service';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
+import { PLATFORM_OWNER_ONLY_KEY } from '../../common/platform-owner/platform-owner.guard';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 
 // Same inlined metadata key as auth.controller.spec.ts.
@@ -28,8 +29,11 @@ describe('TenancyController', () => {
     const storage = { generateKey: jest.fn(() => 'c1/branding/company/x.png'), getUploadUrl: jest.fn(async (key: string) => ({ uploadUrl: 'put', storageKey: key })), getReadUrl: jest.fn(async (key: string) => `read:${key}`), getObjectSize: jest.fn(async () => 1000), deleteIfExists: jest.fn() };
     const withStorage = () => new TenancyController(svc as unknown as TenancyService, { isPlatformOwner: isOwner } as unknown as PlatformOwnerService, storage as unknown as StorageService);
 
-    it('is uploaded and saved by a super admin only', () => {
-      for (const m of ['logoUploadUrl', 'saveLogo'] as const) expect(Reflect.getMetadata(ROLES_KEY, TenancyController.prototype[m])).toEqual(['super_admin']);
+    it('is uploaded and saved by a super admin only, and only by the platform owner while FORMA is tested', () => {
+      for (const m of ['logoUploadUrl', 'saveLogo'] as const) {
+        expect(Reflect.getMetadata(ROLES_KEY, TenancyController.prototype[m])).toEqual(['super_admin']);
+        expect(Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, TenancyController.prototype[m])).toBe('hidden');
+      }
     });
 
     it('refuses another file type, and a key from another company', async () => {

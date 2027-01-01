@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Post, Patch, Put, Body } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Patch, Put, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { TenancyService } from './tenancy.service';
@@ -13,6 +13,7 @@ import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { CompanyLogoDto, CompanyLogoUploadUrlDto } from './dto/company-logo.dto';
 import { ok } from '../../common/http/ok-response';
 import { PlatformOwnerService } from '../../common/platform-owner/platform-owner.service';
+import { PlatformOwnerGuard, PlatformOwnerOnly } from '../../common/platform-owner/platform-owner.guard';
 
 // Plan and usage columns of GET /company. Only the verified Platform Owner receives them (owner's decision,
 // 23 Dec 2026); for everyone else they are removed from the response.
@@ -73,6 +74,9 @@ export class TenancyController {
   @Post('logo/upload-url')
   @ApiBearerAuth()
   @Roles('super_admin')
+  // Part of FORMA, which only the platform owner may see while it is tested.
+  @UseGuards(PlatformOwnerGuard)
+  @PlatformOwnerOnly('hidden')
   @ApiOperation({ summary: 'Get an upload link for the company logo (JPG or PNG, 2 MB)' })
   async logoUploadUrl(@CurrentUser() u: AuthenticatedUser, @Body() dto: CompanyLogoUploadUrlDto) {
     const ext = fileExtensionOf(dto.filename);
@@ -85,6 +89,9 @@ export class TenancyController {
   @Put('logo')
   @ApiBearerAuth()
   @Roles('super_admin')
+  // Part of FORMA, which only the platform owner may see while it is tested.
+  @UseGuards(PlatformOwnerGuard)
+  @PlatformOwnerOnly('hidden')
   @ApiOperation({ summary: 'Save the uploaded company logo' })
   async saveLogo(@CurrentUser() u: AuthenticatedUser, @Body() dto: CompanyLogoDto) {
     assertStorageKeyOwnedBy(dto.storageKey, u.companyId, LOGO_SLOT, ['branding']);
