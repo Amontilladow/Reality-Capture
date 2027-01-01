@@ -17,10 +17,10 @@ import { usePlatformOwnerStatus } from '../../lib/hooks/use-platform-owner';
 import { useMailIntakeStatus } from '../../lib/hooks/use-mail-intake-status';
 import { canUseToolboxByRole } from '@engineeringos/types';
 import { isNavItemActive, type NavGroup, type NavItem } from './nav-visibility';
-import { companyNav, phoneTabs, projectNav, settingsNavGroup, type NavViewer } from './nav-config';
+import { companyNav, phoneTabs, sidebarNav, settingsNavGroup, type NavViewer } from './nav-config';
 import { IconChevron, IconClose, IconLayers, IconMenu } from './nav-icons';
-import { ArrowLeftIcon } from '../ui/icons';
 import { SidebarProfile } from './SidebarProfile';
+import { useMenuProject } from './useMenuProject';
 import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../../lib/settle-within';
 import { NotificationBell } from './NotificationBell';
 import { MessagesBell } from './MessagesBell';
@@ -80,22 +80,25 @@ export function AppShell() {
   const isSuperAdmin = user?.companyRole === 'super_admin';
   // OpenInbox email intake: listed only while the API reports it enabled (404 otherwise).
   const intakeStatus = useMailIntakeStatus(isSuperAdmin);
-  const settingsGroup = settingsNavGroup(isSuperAdmin, intakeStatus.data?.enabled === true);
+  
 
   // Same query useProjectContext already makes (shares its cache entry,
   // no extra request): read here too so the nav itself can collapse down
   // to RFIs-only for a subcontractor project member, rather than showing
   // every link and letting each one 403 when clicked.
+  const menuProject = useMenuProject(params.projectId);
   const membersQuery = useQuery({
-    queryKey: projectKeys.members(params.projectId),
-    queryFn: () => getMembers(params.projectId!),
-    enabled: inProject,
+    queryKey: projectKeys.members(menuProject.id),
+    queryFn: () => getMembers(menuProject.id!),
+    enabled: !!menuProject.id,
   });
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
   const ownerStatus = usePlatformOwnerStatus();
   const viewer: NavViewer = { owner: ownerStatus.data, toolboxRole: canUseToolboxByRole(user?.companyRole), isSuperAdmin, companyRole: user?.companyRole };
-  const effectiveProjectNavGroups = projectNav(viewer, isSubcontractor);
-  const companyNavGroups = companyNav(viewer);
+  const settingsGroup = settingsNavGroup(isSuperAdmin, intakeStatus.data?.enabled === true, ownerStatus.data?.isOwner === true);
+  // One menu on every page. Outside a project, a subcontractor on that project keeps the company menu, since
+  // the project one would shrink to their two pages; so does someone with no project yet.
+  const showProject = !!menuProject.id && (inProject || !isSubcontractor);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col md:flex-row">
@@ -160,18 +163,16 @@ export function AppShell() {
 
             <div className="h-px my-4 bg-gradient-to-r from-transparent via-ink-100/25 to-transparent" />
 
-            {inProject && (
-              <NavLink to="/projects" end className="flex items-center gap-2 pl-2 mb-4 text-sm text-ink-500 hover:text-ink-100 transition-colors">
-                <ArrowLeftIcon className="w-3.5 h-3.5" /> All projects
-              </NavLink>
-            )}
             <div className="nav-label">Menu</div>
 
             <nav aria-label="Main" className="nav-scroll flex-1 min-h-64 overflow-y-auto -mx-2 px-2 pb-4">
-              {inProject && params.projectId ? (
-                <NavTree groups={effectiveProjectNavGroups} basePath={`/projects/${params.projectId}`} />
+              {showProject ? (
+                <>
+                  {!inProject && <p className="pl-2 mb-2 text-xs text-ink-500 truncate">Project pages open {menuProject.name}</p>}
+                  <NavTree groups={sidebarNav(viewer, isSubcontractor)} basePath={`/projects/${menuProject.id}`} />
+                </>
               ) : (
-                <NavTree groups={companyNavGroups} basePath="/projects" />
+                <NavTree groups={companyNav(viewer)} basePath="/projects" />
               )}
             </nav>
 

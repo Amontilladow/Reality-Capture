@@ -110,7 +110,7 @@ export function buildOpenApi(): string {
       description:
         'Read-only API for external integrations. Every request needs a company API key in the X-API-Key header. ' +
         "A key only reads its own company's data, and a project-scoped key only the projects it was given. " +
-        'A super admin creates keys in M4OS under Company settings > Public API keys.',
+        'API keys are issued by M4OS: ask through Contact & support.',
     },
     servers: [{ url: PUBLIC_API_BASE }],
     security: [{ apiKey: [] }],
@@ -223,8 +223,7 @@ reality captures, issues and progress reports of one company.
 ## Access
 
 - Every request needs a company API key in the \`X-API-Key\` header.
-- A super admin of the company creates keys in M4OS under
-  **Company settings > Public API keys**. There is no public or anonymous access.
+- API keys are issued by M4OS: ask through Contact & support. There is no public or anonymous access.
 - A key only ever reads its own company's data. A project-scoped key reads
   only the projects it was given; other projects answer 403.
 
