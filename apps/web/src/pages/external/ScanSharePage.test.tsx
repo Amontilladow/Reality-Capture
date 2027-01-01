@@ -90,7 +90,7 @@ describe('ScanSharePage', () => {
     upload([photo('a.jpg'), photo('b.png', '')]);
     expect(await screen.findByText(/^2 pages\. Tap a page/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download PDF (2)' })).toBeInTheDocument();
-    expect(pipeline.cropToCanvas).toHaveBeenCalledWith(fakeCanvas, corners, 0.02);
+    expect(pipeline.cropToCanvas).toHaveBeenCalledWith(fakeCanvas, corners, 0.005);
     // The last added page is selected.
     expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByRole('button', { name: 'Move later' })).toBeDisabled();

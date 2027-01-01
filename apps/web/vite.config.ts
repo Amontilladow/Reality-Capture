@@ -33,22 +33,26 @@ function versionFile(): Plugin {
 
 // OCR for M4OS Scan (src/lib/scanner/ocr.ts): Tesseract's worker, engine and language data, copied from node_modules
 // to /ocr/v7/ so the browser never fetches them from a third party. Served the same way in dev.
-function ocrAssets(): Plugin {
+function scannerAssets(): Plugin {
   const require = createRequire(__filename);
   const pkg = (name: string) => path.dirname(require.resolve(`${name}/package.json`));
   const files = (): Record<string, string> => {
     const core = path.dirname(createRequire(require.resolve('tesseract.js/package.json')).resolve('tesseract.js-core/package.json'));
-    const out: Record<string, string> = { 'worker.min.js': path.join(pkg('tesseract.js'), 'dist/worker.min.js') };
+    const ocr: Record<string, string> = { 'worker.min.js': path.join(pkg('tesseract.js'), 'dist/worker.min.js') };
     // One of these three is downloaded, whichever the device's processor supports.
-    for (const name of ['lstm', 'simd-lstm', 'relaxedsimd-lstm']) out[`tesseract-core-${name}.wasm.js`] = path.join(core, `tesseract-core-${name}.wasm.js`);
-    for (const lang of ['eng', 'ara']) out[`${lang}.traineddata.gz`] = path.join(pkg(`@tesseract.js-data/${lang}`), `4.0.0_best_int/${lang}.traineddata.gz`);
+    for (const name of ['lstm', 'simd-lstm', 'relaxedsimd-lstm']) ocr[`tesseract-core-${name}.wasm.js`] = path.join(core, `tesseract-core-${name}.wasm.js`);
+    for (const lang of ['eng', 'ara']) ocr[`${lang}.traineddata.gz`] = path.join(pkg(`@tesseract.js-data/${lang}`), `4.0.0_best_int/${lang}.traineddata.gz`);
+    const out: Record<string, string> = {};
+    for (const [name, file] of Object.entries(ocr)) out[`ocr/v7/${name}`] = file;
+    // The page-finding model (scanic's neural corner detector), so no photo or request leaves M4OS.
+    out['scan-model/v1/doccornernet_lean.bin'] = path.join(pkg('scanic-ml'), 'dist/doccornernet_lean.bin');
     return out;
   };
   return {
-    name: 'm4os-ocr-assets',
+    name: 'm4os-scanner-assets',
     configureServer(server) {
       const map = files();
-      server.middlewares.use('/ocr/v7', (req, res, next) => {
+      server.middlewares.use((req, res, next) => {
         const name = (req.url ?? '').split('?')[0].slice(1);
         const file = Object.prototype.hasOwnProperty.call(map, name) ? map[name] : undefined;
         if (!file) return next();
@@ -57,7 +61,7 @@ function ocrAssets(): Plugin {
       });
     },
     generateBundle() {
-      for (const [name, file] of Object.entries(files())) this.emitFile({ type: 'asset', fileName: `ocr/v7/${name}`, source: readFileSync(file) });
+      for (const [name, file] of Object.entries(files())) this.emitFile({ type: 'asset', fileName: name, source: readFileSync(file) });
     },
   };
 }
@@ -105,7 +109,7 @@ function inlineBundle(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), versionFile(), inlineBundle(), ocrAssets()],
+  plugins: [react(), versionFile(), inlineBundle(), scannerAssets()],
   define: {
     __APP_BUILD__: JSON.stringify(BUILD_ID),
   },
