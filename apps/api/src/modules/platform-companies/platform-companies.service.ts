@@ -6,6 +6,7 @@ import { AuthService } from '../auth/auth.service';
 import { generateSignupCode } from '../tenancy/tenancy.service';
 import { errorMessage } from '../../common/exceptions/error-message';
 import type { CreatePlatformCompanyDto } from './dto/create-platform-company.dto';
+import { hashInvitationToken } from '../auth/invitation-token';
 
 export function slugFromName(name: string): string {
   return name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
@@ -68,7 +69,7 @@ export class PlatformCompaniesService {
       // so accepting it is final and needs nobody's approval.
       await sql`
         INSERT INTO users (company_id, email, company_role, first_name, last_name, invitation_token, invitation_expires_at, email_verified, requested_company_role)
-        VALUES (${company.id as string}, ${email}, 'super_admin', '', '', ${token}, ${expiresAt.toISOString()}, false, 'super_admin')
+        VALUES (${company.id as string}, ${email}, 'super_admin', '', '', ${hashInvitationToken(token)}, ${expiresAt.toISOString()}, false, 'super_admin')
       `;
       return company;
     });
@@ -112,7 +113,7 @@ export class PlatformCompaniesService {
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
     const [row] = await this.db.withSystemBypass(sql => sql`
-      UPDATE users SET invitation_token = ${token}, invitation_expires_at = ${expiresAt.toISOString()}, updated_at = NOW()
+      UPDATE users SET invitation_token = ${hashInvitationToken(token)}, invitation_expires_at = ${expiresAt.toISOString()}, updated_at = NOW()
        WHERE company_id = ${companyId} AND company_role = 'super_admin' AND email_verified = false AND invitation_token IS NOT NULL
       RETURNING email
     `);

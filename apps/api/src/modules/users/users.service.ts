@@ -14,6 +14,7 @@ import type { UpdateUserDto } from './dto/update-user.dto';
 import { COMPANY_ROLE_WEIGHT, type CompanyRole, type PaginationQuery } from '@engineeringos/types';
 import { errorMessage } from '../../common/exceptions/error-message';
 import { pageWindow } from '../../database/page-window';
+import { hashInvitationToken } from '../auth/invitation-token';
 
 @Injectable()
 export class UsersService {
@@ -108,7 +109,7 @@ export class UsersService {
       const reExpires = new Date(Date.now() + 7 * 24 * 3600 * 1000);
       await this.db.withTenant(companyId, sql => sql`
         UPDATE users SET is_active = true, email_verified = false, password_hash = NULL,
-          invitation_token = ${reToken}, invitation_expires_at = ${reExpires.toISOString()},
+          invitation_token = ${hashInvitationToken(reToken)}, invitation_expires_at = ${reExpires.toISOString()},
           company_role = COALESCE(${dto.companyRole ?? null}::company_role_enum, company_role),
           requested_company_role = ${dto.companyRole ?? null}::company_role_enum, updated_at = NOW()
         WHERE id = ${existing.id} AND company_id = ${companyId}
@@ -139,7 +140,7 @@ export class UsersService {
       ) VALUES (
         ${companyId}, ${dto.email.toLowerCase()}, ${assignedRole && invitedByRole === 'super_admin' ? assignedRole : 'client_representative'},
         '', '',
-        ${token}, ${expiresAt.toISOString()},
+        ${hashInvitationToken(token)}, ${expiresAt.toISOString()},
         false, ${assignedRole}::company_role_enum
       )
       RETURNING id, email
