@@ -1,4 +1,6 @@
-import { client, PROJECT_A, PROJECT_B, signIn, type Session } from './client';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import { client, userId, PROJECT_A, PROJECT_B, signIn, type Session } from './client';
 
 // Sweeps over EVERY route the running API documents (/api/docs-json), so a new module is covered the day it is added.
 type Route = { method: string; path: string };
@@ -138,6 +140,29 @@ describe('records of another project', () => {
       expect({ kind, status: res.status, marked: res.text.includes(SECRET) }).toEqual({ kind, status: 200, marked: true });
     }
   });
+
+  // Every route and every method, with ids that belong to Company A. Whatever the answer, nothing of A's may move.
+  it('leave another company unable to change or read anything of theirs, on any route and method', async () => {
+    const url = new URL(process.env.STACK_PG_ADMIN_URL!);
+    url.pathname = '/m4os_stack_test';
+    // Asynchronous on purpose: blocking here lets the API close idle connections under the next request.
+    const query = async (q: string) => (await promisify(execFile)('psql', [url.toString(), '-At', '-c', q])).stdout.trim();
+    const tables = (await query("SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'company_id' ORDER BY 1")).split('\n');
+    const everything = tables.map((t) => `SELECT '${t}' || ' ' || count(*) || ' ' || coalesce(md5(string_agg(x::text, '' ORDER BY x::text)), '') AS line FROM "${t}" x WHERE company_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'`).join(' UNION ALL ');
+    const snapshot = async () => (await query(`${everything} ORDER BY line`)).split('\n');
+    const before = await snapshot();
+    expect(tables.length).toBeGreaterThan(100);
+
+    const { token } = await signIn('admin@b.test');
+    const theirs = [...Object.values(ids), PROJECT_A, PROJECT_B, userId(1), userId(2), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'];
+    // Signing out everywhere and the like act on the caller's own account, and would end the sweep's own sign-in.
+    const pairs = routes.filter((r) => !r.path.startsWith('/auth/')).flatMap((r) => theirs.map((id) => ({ r, id })));
+    expect(await sweep(pairs, async ({ r, id }) => {
+      const res = await ask(r, PROJECT_A, id, token);
+      return res.text.includes(SECRET) || res.text.includes('@a.test') ? `${r.method} ${r.path} -> ${res.status} shows Company A` : null;
+    })).toEqual([]);
+    expect(await snapshot()).toEqual(before);
+  }, 600_000);
 });
 
 // A 500 means the server broke, and it alerts whoever watches the logs. Wrong input must be answered as wrong input.

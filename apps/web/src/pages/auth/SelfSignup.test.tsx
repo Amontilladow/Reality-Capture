@@ -63,7 +63,7 @@ describe('SelfSignup', () => {
     renderPage();
     fillValid({ org: 'A', first: 'B', pw: 'short', confirm: 'different' });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText('At least 8 characters', { selector: '[role="alert"]' })).toBeInTheDocument();
+    expect(await screen.findByText('At least 12 characters', { selector: '[role="alert"]' })).toBeInTheDocument();
     expect(screen.getAllByText('Too short')).toHaveLength(2);
     expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
     expect(authApi.selfSignup).not.toHaveBeenCalled();

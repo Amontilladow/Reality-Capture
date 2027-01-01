@@ -14,7 +14,7 @@ export class AcceptInvitationDto {
   lastName: string;
 
   @IsString()
-  @MinLength(8)
+  @MinLength(12)
   password: string;
 
   // Self-selected: super_admin deliberately excluded, stays pending until

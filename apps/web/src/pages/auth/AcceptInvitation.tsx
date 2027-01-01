@@ -120,9 +120,9 @@ export default function AcceptInvitation() {
         <Input
           label="Password"
           type="password"
-          placeholder="At least 8 characters"
+          placeholder="At least 12 characters"
           error={errors.password?.message}
-          {...register('password', { required: 'Password is required', minLength: { value: 8, message: 'At least 8 characters' } })}
+          {...register('password', { required: 'Password is required', minLength: { value: 12, message: 'At least 12 characters' } })}
         />
 
         <Input

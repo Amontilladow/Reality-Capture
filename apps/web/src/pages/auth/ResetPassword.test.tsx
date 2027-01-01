@@ -26,7 +26,7 @@ describe('ResetPassword', () => {
     await user.type(screen.getByLabelText('New password'), 'short');
     await user.type(screen.getByLabelText('Confirm password'), 'other');
     await user.click(screen.getByRole('button', { name: 'Set new password' }));
-    expect(await screen.findByText('At least 8 characters')).toBeInTheDocument();
+    expect(await screen.findByText('At least 12 characters')).toBeInTheDocument();
     expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
     expect(resetPassword).not.toHaveBeenCalled();
   });
@@ -35,10 +35,10 @@ describe('ResetPassword', () => {
     vi.mocked(resetPassword).mockResolvedValue({} as never);
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByLabelText('New password'), 'Str0ngPass!');
-    await user.type(screen.getByLabelText('Confirm password'), 'Str0ngPass!');
+    await user.type(screen.getByLabelText('New password'), 'Str0ngPass!23');
+    await user.type(screen.getByLabelText('Confirm password'), 'Str0ngPass!23');
     await user.click(screen.getByRole('button', { name: 'Set new password' }));
-    await waitFor(() => expect(resetPassword).toHaveBeenCalledWith({ token: 'tok123', newPassword: 'Str0ngPass!' }));
+    await waitFor(() => expect(resetPassword).toHaveBeenCalledWith({ token: 'tok123', newPassword: 'Str0ngPass!23' }));
     expect(await screen.findByText('Sign in page')).toBeInTheDocument();
   });
 
@@ -46,8 +46,8 @@ describe('ResetPassword', () => {
     vi.mocked(resetPassword).mockRejectedValue(new Error('Reset link has expired'));
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByLabelText('New password'), 'Str0ngPass!');
-    await user.type(screen.getByLabelText('Confirm password'), 'Str0ngPass!');
+    await user.type(screen.getByLabelText('New password'), 'Str0ngPass!23');
+    await user.type(screen.getByLabelText('Confirm password'), 'Str0ngPass!23');
     await user.click(screen.getByRole('button', { name: 'Set new password' }));
     expect(await screen.findByText('Reset link has expired')).toBeInTheDocument();
   });

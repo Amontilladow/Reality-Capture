@@ -131,9 +131,9 @@ export default function RegisterCompany() {
           label="Password"
           type="password"
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder="At least 12 characters"
           error={errors.password?.message}
-          {...register('password', { required: 'Required', minLength: { value: 8, message: 'At least 8 characters' } })}
+          {...register('password', { required: 'Required', minLength: { value: 12, message: 'At least 12 characters' } })}
         />
         <Input
           label="Confirm password"
