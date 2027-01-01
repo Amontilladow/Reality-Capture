@@ -107,6 +107,7 @@ function AndroidAppPanel({ onDone }: { onDone: () => void }) {
         </a>
         <p className="text-xs text-ink-400 text-center">Version {ANDROID_APP.version}, about {ANDROID_APP.sizeMb} MB, from m4os.com</p>
         <ul className="space-y-2 text-sm text-ink-300 leading-6">
+          <li>If you installed M4OS from this page before 2027, uninstall it first; nothing in your projects is lost.</li>
           <li>When the download ends, open it. If Android asks, tap <b>Settings</b> and turn on <b>Allow from this source</b> for your browser, then tap <b>Install</b>.</li>
           <li>If Play Protect says it doesn't know the app, tap <b>More details</b> › <b>Install anyway</b>. M4OS only opens m4os.com.</li>
         </ul>

@@ -62,7 +62,7 @@ export function ensureAppWorker(): void {
 export const ANDROID_APP: { packageId: string; url: string; version: string; sizeMb: number } | null = {
   packageId: 'com.m4contracting.m4os',
   url: '/downloads/m4os.apk',
-  version: '1.0.1',
+  version: '1.0.2',
   sizeMb: 2.5,
 };
 
