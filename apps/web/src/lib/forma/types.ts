@@ -86,6 +86,7 @@ export type Party = 'client' | 'consultant' | 'mainContractor';
 export interface DocInfo {
   /** Logo images of the other parties, held in M4OS storage. */
   logos?: Partial<Record<Party, { key: string; name: string }>>;
+  projectId?: string;
   projectName?: string;
   projectNumber?: string;
   documentNumber?: string;

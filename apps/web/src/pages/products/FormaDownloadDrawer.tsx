@@ -1,10 +1,8 @@
-import { useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchFormaPackage, getFormaRelease, type FormaRelease } from '../../lib/api/forma.api';
 import { blobErrorMessage, saveBlob } from '../../lib/api/blob';
-import { useDialog } from '../../lib/hooks/use-dialog';
-import { FORMA_ART, FORMA_TAGLINE } from './brand';
+import { Modal } from '../../components/ui/Modal';
 
 type State =
   | { step: 'idle' }
@@ -47,69 +45,55 @@ function DownloadModule({ release }: { release: FormaRelease }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <dl className="fm-specs text-sm">
-        <dt>Version</dt><dd><span className="fm-badge">{release.version}</span></dd>
-        <dt>Released</dt><dd className="fm-mono">{release.releaseDate}</dd>
-        <dt>File</dt><dd className="fm-mono">{release.fileName}</dd>
-        <dt>Size</dt><dd className="fm-mono">{formatSize(release.sizeBytes)}</dd>
-        <dt>SHA-256</dt><dd className="fm-mono">{release.sha256}</dd>
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm [&_dt]:text-ink-500 [&_dd]:min-w-0 [&_dd]:break-words">
+        <dt>Version</dt><dd><span className="badge bg-base-700 text-ink-300">{release.version}</span></dd>
+        <dt>Released</dt><dd className="tabular-nums">{release.releaseDate}</dd>
+        <dt>File</dt><dd className="tabular-nums">{release.fileName}</dd>
+        <dt>Size</dt><dd className="tabular-nums">{formatSize(release.sizeBytes)}</dd>
+        <dt>SHA-256</dt><dd className="tabular-nums">{release.sha256}</dd>
       </dl>
       <div>
         <h3 className="text-sm font-semibold mb-2">System requirements</h3>
-        <ul className="text-sm fm-muted list-disc pl-4">{release.requirements.map((r) => <li key={r}>{r}</li>)}</ul>
+        <ul className="text-sm text-ink-500 list-disc pl-4">{release.requirements.map((r) => <li key={r}>{r}</li>)}</ul>
       </div>
-      <p className="fm-notice text-sm">{release.notice}</p>
-      <button type="button" className="fm-btn fm-btn-primary w-full" onClick={download} disabled={busy}>
+      <p className="text-sm text-warn">{release.notice}</p>
+      <button type="button" className="btn-primary w-full" onClick={download} disabled={busy}>
         {state.step === 'done' ? 'Download again' : 'Download FORMA'}
       </button>
       <div aria-live="polite" className="text-sm">
         {state.step === 'downloading' && (
           <>
-            <div className="fm-progress mb-2" role="progressbar" aria-label="Download progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.percent}>
-              <div style={{ width: `${state.percent}%` }} />
+            <div className="mb-2 h-2 overflow-hidden rounded-full bg-base-700" role="progressbar" aria-label="Download progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.percent}>
+              <div className="h-full bg-blueprint" style={{ width: `${state.percent}%` }} />
             </div>
-            <span className="fm-mono">{state.percent}%</span> downloaded
+            <span className="tabular-nums">{state.percent}%</span> downloaded
           </>
         )}
         {state.step === 'checking' && <p>Checking the file…</p>}
         {state.step === 'done' && (
           <p>{release.fileName} was saved to your downloads. {state.verified ? 'Checksum verified.' : 'Check the SHA-256 above before you open it.'}</p>
         )}
-        {state.step === 'failed' && <p role="alert" className="fm-notice">{state.message}</p>}
+        {state.step === 'failed' && <p role="alert" className="text-danger">{state.message}</p>}
       </div>
     </div>
   );
 }
 
 export function FormaDownloadDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const panel = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  useDialog(open, onClose, panel);
   const release = useQuery({ queryKey: ['forma-release'], queryFn: getFormaRelease, enabled: open });
-  if (!open) return null;
-  return createPortal(
-    <div className="fixed inset-0 z-[80]">
-      <div className="fm-scrim" onClick={onClose} aria-hidden="true" />
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="fm fm-drawer">
-        <div className="flex items-start gap-4 mb-6">
-          <img src={FORMA_ART.appIcon} alt="" width={64} height={64} />
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-xl font-bold">FORMA by M4OS</h2>
-            <p className="text-sm fm-muted">{FORMA_TAGLINE}</p>
-          </div>
-          <button type="button" className="fm-btn" onClick={onClose}>Close</button>
-        </div>
-        {release.isLoading && <p className="text-sm fm-muted">Loading release…</p>}
+  return (
+    <Modal open={open} onClose={onClose} title="Download FORMA" eyebrow="FORMA by M4OS">
+      <div className="overflow-y-auto p-4 sm:p-6">
+        {release.isLoading && <p className="text-sm text-ink-500">Loading release…</p>}
         {release.isError && (
           <div className="flex flex-col gap-4">
-            <p role="alert" className="fm-notice text-sm">Could not load the release details.</p>
-            <button type="button" className="fm-btn" onClick={() => release.refetch()}>Try again</button>
+            <p role="alert" className="text-sm text-danger">Could not load the release details.</p>
+            <button type="button" className="btn-secondary" onClick={() => release.refetch()}>Try again</button>
           </div>
         )}
-        {release.data === null && <p className="fm-notice text-sm">FORMA has not been released yet.</p>}
+        {release.data === null && <p className="text-sm text-warn">FORMA has not been released yet.</p>}
         {release.data && <DownloadModule release={release.data} />}
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

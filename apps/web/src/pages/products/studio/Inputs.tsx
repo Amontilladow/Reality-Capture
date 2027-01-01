@@ -4,6 +4,7 @@ import { readDxfOutlines, toSlab, type Outline } from '../../../lib/forma/dxf';
 import { PROFILES } from '../../../lib/forma/profiles';
 import { newProject } from '../../../lib/forma/presets';
 import { applyStandard, slabStandards, type Std } from '../../../lib/forma/standards';
+import { Tabs } from '../../../components/ui/Tabs';
 import { Attachment } from './Doc';
 import { useCanEditStandards, useUserName } from './docHooks';
 import type { BackProp, Beam, Confirmable, Edits, Member, ProfileId, Project, Pt } from '../../../lib/forma/types';
@@ -38,8 +39,8 @@ export function StdNum({ std, edits, onChange, step = 0.01 }: { std: Std; edits?
         <input type="number" inputMode="decimal" aria-label={std.label} step={step} readOnly={!open} value={text ?? String(Math.round(std.value * 1e4) / 1e4)}
           onChange={(e) => { setText(e.target.value); const v = e.target.valueAsNumber; if (Number.isFinite(v)) onChange(std, v); }}
           onBlur={() => setText(null)} />
-        {allowed && <button type="button" className="fm-btn" aria-label={`${open ? 'Lock' : 'Edit'} ${std.label}`} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</button>}
-        {allowed && edited && <button type="button" className="fm-btn" aria-label={`Use the standard ${std.label}`} onClick={() => { setText(null); setOpen(false); onChange(std, std.standard); }}>Use {std.standard}</button>}
+        {allowed && <button type="button" className="btn-ghost h-8" aria-label={`${open ? 'Lock' : 'Edit'} ${std.label}`} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</button>}
+        {allowed && edited && <button type="button" className="btn-ghost h-8" aria-label={`Use the standard ${std.label}`} onClick={() => { setText(null); setOpen(false); onChange(std, std.standard); }}>Use {std.standard}</button>}
       </div>
     </div>
   );
@@ -50,7 +51,7 @@ export function Legend() {
   return (
     <>
       <p className="fm-legend"><span className="fm-key">Your input</span><span className="fm-key fm-key-std">From a standard (locked)</span><span className="fm-key fm-key-edited">Edited</span><span className="fm-key fm-key-example">Example, replace</span></p>
-      {!allowed && <p className="fm-legend fm-muted">Only technical managers, structural engineers and the super admin can edit standard values.</p>}
+      {!allowed && <p className="fm-legend text-ink-500">Only technical managers, structural engineers and the super admin can edit standard values.</p>}
     </>
   );
 }
@@ -81,7 +82,7 @@ export function Confirm({ value, onChange }: { value: Confirmable; onChange: (v:
 }
 
 export const Group = ({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) => (
-  <details className="fm-group" open={open}><summary>{title}</summary><div className="fm-fields">{children}</div></details>
+  <details className="panel p-4 fm-group" open={open}><summary>{title}</summary><div className="fm-fields">{children}</div></details>
 );
 
 function Import({ onSlab }: { onSlab: (outline: Pt[], openings: Pt[][]) => void }) {
@@ -125,7 +126,7 @@ function Import({ onSlab }: { onSlab: (outline: Pt[], openings: Pt[][]) => void 
       <label className="fm-field"><span>Import slab outline from DWG or DXF</span>
         <input type="file" accept=".dwg,.dxf" onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); e.target.value = ''; }} />
       </label>
-      {message && <p className="text-sm fm-muted" role="status">{message}</p>}
+      {message && <p className="text-sm text-ink-500" role="status">{message}</p>}
       {found && (
         <div className="fm-fields">
           <label className="fm-field fm-wide"><span>Slab edge</span>
@@ -135,7 +136,7 @@ function Import({ onSlab }: { onSlab: (outline: Pt[], openings: Pt[][]) => void 
           </label>
           <label className="fm-field"><span>Openings layer</span><select value={layer} onChange={(e) => setLayer(e.target.value)}>{layers.map((l) => <option key={l}>{l}</option>)}</select></label>
           <label className="fm-field"><span>Drawing unit</span><select value={unit} onChange={(e) => setUnit(Number(e.target.value))}><option value={0.001}>mm</option><option value={0.01}>cm</option><option value={1}>m</option></select></label>
-          <button type="button" className="fm-btn fm-btn-primary fm-wide" onClick={() => { const s = toSlab(found.outlines, index, layer, unit); onSlab(s.outline, s.openings); setFound(null); setMessage(`Outline imported. Openings: ${s.openings.length}. Beams are not read from the drawing; add them below.`); }}>Use this outline</button>
+          <button type="button" className="btn-secondary fm-wide" onClick={() => { const s = toSlab(found.outlines, index, layer, unit); onSlab(s.outline, s.openings); setFound(null); setMessage(`Outline imported. Openings: ${s.openings.length}. Beams are not read from the drawing; add them below.`); }}>Use this outline</button>
         </div>
       )}
     </div>
@@ -173,24 +174,24 @@ export function SlabInputs({ project, change }: { project: Project; change: Chan
               <Num label="y" value={b.y0} onChange={(v) => opening(i, b.x0, v, w, h)} />
               <Num label="Size x" value={w} onChange={(v) => opening(i, b.x0, b.y0, v, h)} />
               <Num label="Size y" value={h} onChange={(v) => opening(i, b.x0, b.y0, w, v)} />
-              <button type="button" className="fm-btn" aria-label={`Remove opening ${i + 1}`} onClick={() => set({ openings: slab.openings.filter((_, j) => j !== i) })}>Remove</button>
+              <button type="button" className="btn-ghost h-8" aria-label={`Remove opening ${i + 1}`} onClick={() => set({ openings: slab.openings.filter((_, j) => j !== i) })}>Remove</button>
             </div>
           );
         })}
-        <button type="button" className="fm-btn fm-wide" onClick={() => { const x = box.x0 + 1, y = box.y0 + 1; set({ openings: [...slab.openings, [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]] }); }}>Add opening</button>
+        <button type="button" className="btn-ghost h-8 fm-wide justify-self-start" onClick={() => { const x = box.x0 + 1, y = box.y0 + 1; set({ openings: [...slab.openings, [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]] }); }}>Add opening</button>
       </Group>
       <Group title={`Drop beams (${slab.beams.length})`}>
-        <p className="text-sm fm-muted fm-wide">A beam runs the full width of the slab, along x or along y.</p>
+        <p className="text-sm text-ink-500 fm-wide">A beam runs the full width of the slab, along x or along y.</p>
         {slab.beams.map((b, i) => (
           <div key={i} className="fm-row fm-wide">
             <label className="fm-field"><span>Runs along</span><select value={b.axis} onChange={(e) => beam(i, { axis: e.target.value as 'x' | 'y' })}><option value="x">y, at x =</option><option value="y">x, at y =</option></select></label>
             <Num label="At (m)" value={b.at} onChange={(v) => beam(i, { at: v })} />
             <Num label="Width (m)" value={b.width} onChange={(v) => beam(i, { width: v })} />
             <Num label="Depth incl. slab (m)" value={b.depth} onChange={(v) => beam(i, { depth: v })} />
-            <button type="button" className="fm-btn" aria-label={`Remove beam ${i + 1}`} onClick={() => set({ beams: slab.beams.filter((_, j) => j !== i) })}>Remove</button>
+            <button type="button" className="btn-ghost h-8" aria-label={`Remove beam ${i + 1}`} onClick={() => set({ beams: slab.beams.filter((_, j) => j !== i) })}>Remove</button>
           </div>
         ))}
-        <button type="button" className="fm-btn fm-wide" onClick={() => set({ beams: [...slab.beams, { axis: 'x', at: (box.x0 + box.x1) / 2, width: 0.3, depth: slab.thickness + 0.35 }] })}>Add beam</button>
+        <button type="button" className="btn-ghost h-8 fm-wide justify-self-start" onClick={() => set({ beams: [...slab.beams, { axis: 'x', at: (box.x0 + box.x1) / 2, width: 0.3, depth: slab.thickness + 0.35 }] })}>Add beam</button>
       </Group>
     </>
   );
@@ -213,10 +214,10 @@ function BackPropInputs({ project, change }: { project: Project; change: Change 
               <Num label="Design imposed load (kN/m²)" value={l.capacity} step={0.5} onChange={(v) => level(i, { capacity: v })} />
               <Num label="Available now (%)" value={l.available} step={5} onChange={(v) => level(i, { available: v })} />
               <Num label="Prop grid below it (m)" value={l.grid} step={0.1} onChange={(v) => level(i, { grid: v })} />
-              <button type="button" className="fm-btn" aria-label={`Remove floor ${i + 1}`} onClick={() => set({ levels: bp.levels.filter((_, j) => j !== i) })}>Remove</button>
+              <button type="button" className="btn-ghost h-8" aria-label={`Remove floor ${i + 1}`} onClick={() => set({ levels: bp.levels.filter((_, j) => j !== i) })}>Remove</button>
             </div>
           ))}
-          <button type="button" className="fm-btn fm-wide" onClick={() => set({ levels: [...bp.levels, { capacity: 5, available: 70, grid: 2 }] })}>Add floor</button>
+          <button type="button" className="btn-ghost h-8 fm-wide justify-self-start" onClick={() => set({ levels: [...bp.levels, { capacity: 5, available: 70, grid: 2 }] })}>Add floor</button>
           <Confirm value={bp} onChange={(v) => change({ backProp: { ...bp, ...v } })} />
         </>
       )}
@@ -224,25 +225,22 @@ function BackPropInputs({ project, change }: { project: Project; change: Change 
   );
 }
 
-export function DesignInputs({ project, change }: { project: Project; change: Change }) {
+export function LoadInputs({ project, change }: { project: Project; change: Change }) {
   const profile = PROFILES[project.profile];
-  const member = (key: 'joists' | 'bearers', i: number, next: Partial<Member>) => change({ [key]: project[key].map((m, j) => (j === i ? { ...m, ...next } : m)) });
-  const { plywood, props } = project;
+  const { props } = project;
   const me = useUserName();
   const mayEdit = useCanEditStandards();
-  const base = newProject();
-  const pre = (confirmed: boolean, v: number | undefined) => (confirmed ? undefined : v);
   const std = (s: Std, step?: number) => <StdNum key={s.key} std={s} edits={project.edits} step={step} onChange={(x, v) => change(applyStandard(project, x, v, me))} />;
   const [gamma, ...limits] = slabStandards(project);
   return (
     <>
-      <Group title="Design basis">
+      <Group title="Design basis" open>
         <label className="fm-field fm-wide"><span>Standard</span>
           <select value={project.profile} disabled={!mayEdit && !!Object.keys(project.profileEdits ?? {}).length} onChange={(e) => change({ profile: e.target.value as ProfileId, basis: { confirmed: false, source: '' }, profileEdits: undefined, edits: project.edits?.gammaConcrete ? { gammaConcrete: project.edits.gammaConcrete } : {} })}>
             {Object.entries(PROFILES).map(([id, p]) => <option key={id} value={id}>{p.title}</option>)}
           </select>
         </label>
-        <p className="text-sm fm-muted fm-wide">{profile.note}</p>
+        <p className="text-sm text-ink-500 fm-wide">{profile.note}</p>
         {std(gamma, 0.5)}
         {limits.map((s) => std(s))}
         <Num label="Lift height (m)" value={project.lift} step={0.5} onChange={(v) => change({ lift: v })} />
@@ -255,30 +253,49 @@ export function DesignInputs({ project, change }: { project: Project; change: Ch
         <List label="Ledger lengths (m)" value={props.ledgers} onChange={(v) => change({ props: { ...props, ledgers: v, confirmed: false } })} />
         <List label="Standard lengths (m)" value={props.standards} onChange={(v) => change({ props: { ...props, standards: v, confirmed: false } })} />
       </Group>
-      <Group title={`Plywood: ${plywood.name}`}>
+    </>
+  );
+}
+
+const PARTS = [{ key: 'plywood', label: 'Plywood' }, { key: 'joists', label: 'Joists' }, { key: 'bearers', label: 'Bearers' }, { key: 'props', label: 'Props' }];
+
+export function ComponentInputs({ project, change }: { project: Project; change: Change }) {
+  const [part, setPart] = useState('plywood');
+  const member = (key: 'joists' | 'bearers', i: number, next: Partial<Member>) => change({ [key]: project[key].map((m, j) => (j === i ? { ...m, ...next } : m)) });
+  const { plywood, props } = project;
+  const base = newProject();
+  const pre = (confirmed: boolean, v: number | undefined) => (confirmed ? undefined : v);
+  return (
+    <>
+      <Tabs items={PARTS} active={part} onChange={setPart} />
+      {part === 'plywood' && (
+        <Group title={`Plywood: ${plywood.name}`} open>
         <Num label="Thickness (mm)" value={plywood.thickness} step={1} preset={pre(plywood.confirmed, base.plywood.thickness)} onChange={(v) => change({ plywood: { ...plywood, thickness: v, confirmed: false } })} />
         <Num label="M (kNm/m)" preset={pre(plywood.confirmed, base.plywood.M)} value={plywood.M} onChange={(v) => change({ plywood: { ...plywood, M: v, confirmed: false } })} />
         <Num label="V (kN/m)" preset={pre(plywood.confirmed, base.plywood.Q)} value={plywood.Q} onChange={(v) => change({ plywood: { ...plywood, Q: v, confirmed: false } })} />
         <Num label="EI (kNm²/m)" preset={pre(plywood.confirmed, base.plywood.EI)} value={plywood.EI} onChange={(v) => change({ plywood: { ...plywood, EI: v, confirmed: false } })} />
         <Confirm value={plywood} onChange={(v) => change({ plywood: { ...plywood, ...v } })} />
-      </Group>
-      {(['joists', 'bearers'] as const).flatMap((key) => project[key].map((m, i) => (
-        <Group key={m.id} title={`${key === 'joists' ? 'Joist' : 'Bearer'}: ${m.name}`}>
-          <Num label="M (kNm)" preset={pre(m.confirmed, base[key].find((b) => b.id === m.id)?.M)} value={m.M} onChange={(v) => member(key, i, { M: v, confirmed: false })} />
-          <Num label="V (kN)" preset={pre(m.confirmed, base[key].find((b) => b.id === m.id)?.Q)} value={m.Q} onChange={(v) => member(key, i, { Q: v, confirmed: false })} />
-          <Num label="EI (kNm²)" preset={pre(m.confirmed, base[key].find((b) => b.id === m.id)?.EI)} value={m.EI} onChange={(v) => member(key, i, { EI: v, confirmed: false })} />
-          <List label="Stock lengths (m)" value={m.stock} onChange={(v) => member(key, i, { stock: v })} />
-          <Confirm value={m} onChange={(v) => member(key, i, v)} />
         </Group>
-      )))}
-      <Group title={`Props: ${props.name}`}>
+      )}
+      {(part === 'joists' || part === 'bearers') && project[part].map((m, i) => (
+        <Group key={m.id} title={`${part === 'joists' ? 'Joist' : 'Bearer'}: ${m.name}`} open={i === 0}>
+          <Num label="M (kNm)" preset={pre(m.confirmed, base[part].find((b) => b.id === m.id)?.M)} value={m.M} onChange={(v) => member(part, i, { M: v, confirmed: false })} />
+          <Num label="V (kN)" preset={pre(m.confirmed, base[part].find((b) => b.id === m.id)?.Q)} value={m.Q} onChange={(v) => member(part, i, { Q: v, confirmed: false })} />
+          <Num label="EI (kNm²)" preset={pre(m.confirmed, base[part].find((b) => b.id === m.id)?.EI)} value={m.EI} onChange={(v) => member(part, i, { EI: v, confirmed: false })} />
+          <List label="Stock lengths (m)" value={m.stock} onChange={(v) => member(part, i, { stock: v })} />
+          <Confirm value={m} onChange={(v) => member(part, i, v)} />
+        </Group>
+      ))}
+      {part === 'props' && (
+        <Group title={`Props: ${props.name}`} open>
         {props.curve.map((c, i) => (
           <Num key={i} label={`Allowable kN at ${c.L} m`} value={c.P} step={0.1} preset={pre(props.confirmed, base.props.curve[i]?.P)} onChange={(v) => change({ props: { ...props, confirmed: false, curve: props.curve.map((x, j) => (j === i ? { ...x, P: v } : x)) } })} />
         ))}
         <Num label="Jack safe load (kN)" value={props.jackSwl} step={1} preset={pre(props.confirmed, base.props.jackSwl)} onChange={(v) => change({ props: { ...props, jackSwl: v, confirmed: false } })} />
         <Num label="Max jack extension (m)" preset={pre(props.confirmed, base.props.jackMax)} value={props.jackMax} onChange={(v) => change({ props: { ...props, jackMax: v, confirmed: false } })} />
         <Confirm value={props} onChange={(v) => change({ props: { ...props, ...v } })} />
-      </Group>
+        </Group>
+      )}
     </>
   );
 }

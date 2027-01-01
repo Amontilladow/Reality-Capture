@@ -13,10 +13,10 @@ export interface Sheet {
 export function Sheets({ name, doc, result, sheets, onClose }: { name: string; doc?: DocInfo; result: string; sheets: Sheet[]; onClose: () => void }) {
   const logo = useCompany()?.logoUrl;
   return createPortal(
-    <div className="fm fm-report" role="dialog" aria-modal="true" aria-label="Drawing and calculation report">
+    <div className="fm-report" role="dialog" aria-modal="true" aria-label="Drawing and calculation report">
       <div className="fm-report-bar">
-        <button type="button" className="fm-btn fm-btn-primary" onClick={() => window.print()}>Print or save as PDF</button>
-        <button type="button" className="fm-btn" onClick={onClose}>Close</button>
+        <button type="button" className="btn-primary" onClick={() => window.print()}>Print or save as PDF</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>Close</button>
       </div>
       {sheets.map((s) => (
         <section key={s.title} className="fm-sheet">

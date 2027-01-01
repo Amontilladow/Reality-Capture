@@ -1,11 +1,24 @@
 import type { ButtonHTMLAttributes } from 'react';
+import { Link } from 'react-router-dom';
+
+const Art = ({ icon }: { icon: string }) => <img src={icon} alt="" width={64} height={64} />;
+
+/** An M4OS app to open, with its own icon in the same size and frame as the ones to get. */
+export function AppLink({ icon, name, to }: { icon: string; name: string; to: string }) {
+  return (
+    <Link to={to} className="app-tile">
+      <span className="app-tile-art"><Art icon={icon} /></span>
+      <span className="app-tile-name">{name}</span>
+    </Link>
+  );
+}
 
 /** An app to get, shown as it will sit on the phone: its own icon, with an arrow that keeps dropping into a tray. */
 export function AppTile({ icon, name, className = '', ...button }: { icon: string; name: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" className={`app-tile ${className}`} {...button}>
       <span className="app-tile-art">
-        <img src={icon} alt="" width={64} height={64} />
+        <Art icon={icon} />
         <span className="app-tile-badge" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <g className="app-tile-arrow"><path d="M12 4v10M7.500 9.500 12 14l4.500-4.500" /></g>

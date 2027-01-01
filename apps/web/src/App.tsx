@@ -53,7 +53,7 @@ const ConverterPage = lazy(() => import('./pages/ConverterPage'));
 const PdfForgePage = lazy(() => import('./pages/PdfForgePage'));
 
 const ProjectList = lazy(() => import('./pages/projects/ProjectList'));
-const ProductsPage = lazy(() => import('./pages/products/ProductsPage'));
+const NexusChooser = lazy(() => import('./pages/nexus/NexusChooser'));
 const FormaPage = lazy(() => import('./pages/products/FormaPage'));
 const FormaStudio = lazy(() => import('./pages/products/studio/FormaStudio'));
 const ScaffoldStudio = lazy(() => import('./pages/products/studio/ScaffoldStudio'));
@@ -252,7 +252,8 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/projects" element={<ProjectList />} />
-            <Route path="/projects/products" element={<RequirePlatformOwner><ProductsPage /></RequirePlatformOwner>} />
+            <Route path="/projects/products" element={<Navigate to="/projects" replace />} />
+            <Route path="/projects/nexus" element={<NexusChooser />} />
             <Route path="/projects/products/forma" element={<RequirePlatformOwner><FormaPage /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/design" element={<RequirePlatformOwner><FormaStudio /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/scaffold" element={<RequirePlatformOwner><ScaffoldStudio /></RequirePlatformOwner>} />

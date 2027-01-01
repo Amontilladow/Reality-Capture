@@ -25,16 +25,16 @@ describe('the project sidebar by department', () => {
 
   it('keeps every work page for every department', () => {
     for (const role of ['civil_engineer', 'project_manager', 'general_manager', 'qaqc_engineer', 'quantity_surveyor'] as const) {
-      expect(pages(role)).toEqual(expect.arrayContaining(['', 'site-drawings', 'issues', 'snagging', 'qaqc', 'rfis', 'nexus', 'reality', 'progress-report']));
+      expect(pages(role)).toEqual(expect.arrayContaining(['', 'site-drawings', 'issues', 'snagging', 'qaqc', 'rfis', 'reality', 'progress-report']));
     }
   });
 
   it('starts each with its own work', () => {
     expect(pages('civil_engineer').slice(0, 3)).toEqual(['', 'site-drawings', 'rfis']);
     expect(pages('project_manager').slice(0, 3)).toEqual(['', 'issues', 'snagging']);
-    expect(pages('general_manager').slice(0, 3)).toEqual(['', 'progress-report', 'nexus']);
+    expect(pages('general_manager').slice(0, 3)).toEqual(['', 'progress-report', 'reality']);
     expect(pages('qaqc_engineer').slice(0, 3)).toEqual(['', 'qaqc', 'snagging']);
-    expect(pages('quantity_surveyor').slice(0, 3)).toEqual(['', 'nexus', 'site-drawings']);
+    expect(pages('quantity_surveyor').slice(0, 3)).toEqual(['', 'site-drawings', 'rfis']);
   });
 
   it('leaves management without the Library and the engineering tools', () => {

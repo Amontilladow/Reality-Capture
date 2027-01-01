@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Tabs } from '../../../components/ui/Tabs';
 import { saveBlob } from '../../../lib/api/blob';
 import { designWall, DIN_CLASSES, newWall, unitWeightCoefficient, wallDxf, wallQuantities, wallXlsx, type Section, type Wall, type WallDesign } from '../../../lib/forma/wall';
-import { FORMA_ART, useFormaFavicon } from '../brand';
-import { ChecksTable, Summary } from './ChecksTable';
+import { ChecksTable } from './ChecksTable';
+import { Workbench } from './Workbench';
 import { applyStandard, wallStandards, type Std } from '../../../lib/forma/standards';
 import { DocPanel, Missing, StandardsTable, type Block } from './Doc';
-import { sourceLine, useDocTables, useUserName } from './docHooks';
-import { Confirm, Group, Legend, List, Num, StdNum } from './Inputs';
+import { chooseProject, openBlocks, sourceLine, useChosenProject, useDocTables, useReportGaps, useUserName } from './docHooks';
+import { Confirm, Group, List, Num, StdNum } from './Inputs';
 import { Sheets } from './Sheets';
 import { WallSection } from './WallView';
 
 const STORE = 'forma.wall.v1';
-const TABS = ['Section', 'Checks', 'Quantities'] as const;
+const VIEWS = ['Section', 'Quantities'].map((v) => ({ key: v, label: v }));
 const KINDS = { double: 'Double-sided wall', single: 'Single-sided wall', column: 'Column' } as const;
 
 /** A saved file is accepted only if every block the engine reads is there. */
@@ -37,9 +37,8 @@ function stored(): Wall {
 type Blocks = 'pressure' | 'materials' | 'hardware' | 'wind';
 
 export default function WallStudio() {
-  useFormaFavicon();
   const [w, setW] = useState<Wall>(stored);
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Section');
+  const [tab, setTab] = useState('Section');
   const [report, setReport] = useState(false);
   const [message, setMessage] = useState('');
   const [version, setVersion] = useState(0);
@@ -76,7 +75,9 @@ export default function WallStudio() {
 
   async function open(f: File) {
     try {
-      replace(parse(await f.text()));
+      const opened = parse(await f.text());
+      chooseProject(opened.doc?.projectId ?? '');
+      replace(opened);
       setMessage('');
     } catch {
       setMessage('This file is not a FORMA wall or column.');
@@ -109,35 +110,33 @@ export default function WallStudio() {
   const boq = d ? wallQuantities(w, d) : [];
   const checks = d && <ChecksTable checks={d.checks} />;
   const quantities = (
-    <div className="fm-scroll"><table className="fm-table"><thead><tr><th>Item</th><th>Size</th><th>Quantity</th></tr></thead><tbody>
-      {boq.map((b, i) => <tr key={i}><td>{b.item}</td><td>{b.size}</td><td className="fm-mono">{b.quantity} {b.unit}</td></tr>)}
+    <div className="panel p-4 fm-scroll"><table className="fm-table"><thead><tr><th>Item</th><th>Size</th><th>Quantity</th></tr></thead><tbody>
+      {boq.map((b, i) => <tr key={i}><td>{b.item}</td><td>{b.size}</td><td className="tabular-nums">{b.quantity} {b.unit}</td></tr>)}
     </tbody></table></div>
   );
-  const headline = d && (single
-    ? `anchor ${d.anchorForce.toFixed(0)} of ${h.anchor} kN · rear foot ${d.rearReaction.toFixed(0)} kN`
-    : `${d.tieLoad > 0 ? `tie ${d.tieLoad.toFixed(1)} of ${h.tie} kN · ` : ''}prop ${d.propForce.toFixed(1)} of ${h.prop} kN`);
+  const blocks: Block[] = [['Concrete pressure data', p, confirm('pressure')], ...(girder ? [['Plywood, girder and waler data', m, confirm('materials')] as Block] : []), ['Supplier ratings', h, confirm('hardware')], ...(single ? [] : [['Wind data', wind, confirm('wind')] as Block])];
+  const gaps = useReportGaps(w.doc);
+  useChosenProject(w.doc, (doc) => change({ doc }));
 
   return (
-    <div className="fm fm-page fm-studio">
-      <div className="fm-toolbar">
-        <Link to="/projects/products/forma" aria-label="FORMA overview"><img src={FORMA_ART.horizontalDark} alt="FORMA by M4OS" /></Link>
-        <Link to="/projects/products/forma/design" className="fm-btn">Slab formwork</Link>
-        <Link to="/projects/products/forma/scaffold" className="fm-btn">Access scaffold</Link>
-        <input className="fm-name" aria-label="Element name" value={w.name} onChange={(e) => change({ name: e.target.value })} />
-        <button type="button" className="fm-btn" onClick={() => replace({ ...newWall(w.kind), doc: w.doc })}>New</button>
-        <label className="fm-btn relative overflow-hidden">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
-        <button type="button" className="fm-btn" onClick={() => file('.wall.json', JSON.stringify(w, null, 2), 'application/json')}>Save file</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && file('_section.dxf', wallDxf(w, d), 'application/dxf')}>DXF</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && wallXlsx(w, d, docTables(w.doc, standards, w.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
-        <button type="button" className="fm-btn fm-btn-primary" disabled={!d} onClick={() => setReport(true)}>Drawing and report</button>
-      </div>
-      {message && <p className="fm-notice text-sm mb-4" role="alert">{message}</p>}
-
-      <div className="fm-work">
-        <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
-          <Legend />
-          <Missing onDoc={(doc) => change({ doc })} doc={w.doc} blocks={[['Concrete pressure data', p, confirm('pressure')], ...(girder ? [['Plywood, girder and waler data', m, confirm('materials')] as Block] : []), ['Supplier ratings', h, confirm('hardware')], ...(single ? [] : [['Wind data', wind, confirm('wind')] as Block])]} />
-          <DocPanel doc={w.doc} onChange={(doc) => change({ doc })} />
+    <>
+      <Workbench
+        tool="walls" name={w.name} version={version} message={message}
+        outcome={d} errors={'errors' in result ? result.errors : []}
+        metrics={d ? [['Design pressure', `${d.max.toFixed(1)} kN/m²`], ...(single ? [['Anchor force', `${d.anchorForce.toFixed(0)} of ${h.anchor} kN`], ['Rear foot', `${d.rearReaction.toFixed(0)} kN`]] as [string, string][] : [['Tie load', d.tieLoad > 0 ? `${d.tieLoad.toFixed(1)} of ${h.tie} kN` : 'no ties'], ['Prop force', `${d.propForce.toFixed(1)} of ${h.prop} kN`]] as [string, string][])] : []}
+        missingCount={openBlocks(blocks).length + gaps.count}
+        onReport={() => setReport(true)}
+        actions={<>
+          <button type="button" className="btn-ghost" onClick={() => replace({ ...newWall(w.kind), doc: w.doc })}>New</button>
+          <label className="btn-secondary cursor-pointer">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
+          <button type="button" className="btn-secondary" onClick={() => file('.wall.json', JSON.stringify(w, null, 2), 'application/json')}>Save file</button>
+        </>}
+        stages={[
+          { label: 'Project', body: <>
+            <label className="fm-field panel p-4"><span>Element name</span><input value={w.name} onChange={(e) => change({ name: e.target.value })} /></label>
+            <DocPanel open doc={w.doc} onChange={(doc) => change({ doc })} />
+          </> },
+          { label: 'Element', body: <>
           <Group title="Element" open>
             <label className="fm-field fm-wide"><span>Type</span>
               <select value={w.kind} onChange={(e) => kind(e.target.value as Wall['kind'])}>
@@ -155,6 +154,13 @@ export default function WallStudio() {
             <Num label={column ? 'Longer side (m)' : 'Pour length (m)'} value={w.length} step={0.1} onChange={(v) => change({ length: v })} />
             {column && <Num label="Shorter side (m)" value={w.side} step={0.05} onChange={(v) => change({ side: v })} />}
           </Group>
+          <Group title="Layout" open>
+            {girder && <Num label="Girder spacing (m)" value={l.girderSpacing} onChange={(v) => layout({ girderSpacing: v })} />}
+            {(girder || !single) && <List label={`${girder ? 'Waler' : 'Tie'} levels from base (m)`} value={l.walerHeights} onChange={(v) => layout({ walerHeights: v })} />}
+            <Num label={column ? 'Between corner ties (m)' : 'Tie spacing (m)'} value={l.tieSpacing} step={0.1} onChange={(v) => layout({ tieSpacing: v })} />
+          </Group>
+          </> },
+          { label: 'Pressure', body: <>
           <Group title="Concrete pressure" open>
             <label className="fm-field fm-wide"><span>Method</span>
               <select value={p.method} onChange={(e) => block('pressure', { method: e.target.value as Wall['pressure']['method'] })}>
@@ -189,16 +195,13 @@ export default function WallStudio() {
             </>}
             {p.method === 'given' && <Num label="Design pressure (kN/m²)" value={p.given} step={5} onChange={(v) => block('pressure', { given: v })} />}
             {std('pressure.density', 0.5)}
-            {p.method === 'aci' && <p className="text-sm fm-muted fm-wide">Unit weight coefficient Cw {unitWeightCoefficient(p.density).toFixed(2)}.</p>}
-            {d && <p className="text-sm fm-muted fm-wide">Design pressure {d.max.toFixed(1)} kN/m², reached {d.depth.toFixed(2)} m below the top of the pour.</p>}
+            {p.method === 'aci' && <p className="text-sm text-ink-500 fm-wide">Unit weight coefficient Cw {unitWeightCoefficient(p.density).toFixed(2)}.</p>}
+            {d && <p className="text-sm text-ink-500 fm-wide">Design pressure {d.max.toFixed(1)} kN/m², reached {d.depth.toFixed(2)} m below the top of the pour.</p>}
             <Confirm value={p} onChange={confirm('pressure')} />
           </Group>
-          <Group title="Layout" open>
-            {girder && <Num label="Girder spacing (m)" value={l.girderSpacing} onChange={(v) => layout({ girderSpacing: v })} />}
-            {(girder || !single) && <List label={`${girder ? 'Waler' : 'Tie'} levels from base (m)`} value={l.walerHeights} onChange={(v) => layout({ walerHeights: v })} />}
-            <Num label={column ? 'Between corner ties (m)' : 'Tie spacing (m)'} value={l.tieSpacing} step={0.1} onChange={(v) => layout({ tieSpacing: v })} />
-          </Group>
-          {girder && <Group title="Plywood, girders, walers">
+          </> },
+          { label: 'Components', body: <>
+          {girder && <Group title="Plywood, girders, walers" open>
             {section('plywood', 'Plywood (per metre width)', '/m')}
             {section('girder', 'Girder')}
             {section('waler', 'Waler')}
@@ -208,7 +211,7 @@ export default function WallStudio() {
             {std('materials.deflRatio', 10)}
             <Confirm value={m} onChange={confirm('materials')} />
           </Group>}
-          <Group title="Ratings">
+          <Group title="Ratings" open={!girder}>
             {!girder && <Num label="Panel rated pressure (kN/m²)" preset={pre(h.confirmed, base.hardware.panelPressure)} value={h.panelPressure} step={5} onChange={(v) => block('hardware', { panelPressure: v })} />}
             {single ? <>
               {girder && <Num label="Frame rated pressure (kN/m²)" preset={pre(h.confirmed, base.hardware.panelPressure)} value={h.panelPressure} step={5} onChange={(v) => block('hardware', { panelPressure: v })} />}
@@ -236,29 +239,25 @@ export default function WallStudio() {
             {!column && <Num label="Prop spacing (m)" value={wind.propSpacing} step={0.1} onChange={(v) => block('wind', { propSpacing: v })} />}
             <Confirm value={wind} onChange={confirm('wind')} />
           </Group>}
-        </aside>
-
-        <main className="fm-card fm-results">
-          {!d ? (
-            <div role="alert">
-              <h2 className="text-base font-bold mb-2">Cannot design yet</h2>
-              {'errors' in result && result.errors.map((e) => <p key={e} className="text-sm">{e}</p>)}
+          </> },
+        ]}
+        missing={<Missing onDoc={(doc) => change({ doc })} doc={w.doc} blocks={blocks} />}
+        assumptions={<>
+          <p className="text-sm text-ink-300">Permissible (working) values. Pressure is liquid from the top of the pour down to the maximum, then constant. Plywood as an interior span; the girder as a continuous beam on the waler levels.</p>
+          <div className="fm-scroll"><StandardsTable rows={standards} edits={w.edits} /></div>
+        </>}
+        results={d && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary" onClick={() => file('_section.dxf', wallDxf(w, d), 'application/dxf')}>Export DXF</button>
+              <button type="button" className="btn-secondary" onClick={() => wallXlsx(w, d, docTables(w.doc, standards, w.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Export Excel</button>
             </div>
-          ) : (
-            <>
-              <div className="fm-summary" role="status">
-                <Summary overall={d.overall} checks={d.checks} />
-                <span className="fm-mono text-sm">{d.max.toFixed(1)} kN/m² · {headline}</span>
-              </div>
-              <div className="fm-tabs">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
-              {tab === 'Section' && <WallSection w={w} d={d} />}
-              {tab === 'Checks' && checks}
-              {tab === 'Quantities' && quantities}
-              <p className="fm-notice text-sm mt-4">Draft only. FORMA does not approve or release formwork: a qualified engineer must check and sign before construction or pouring.</p>
-            </>
-          )}
-        </main>
-      </div>
+            <Tabs items={VIEWS} active={tab} onChange={setTab} />
+            {tab === 'Section' && <div className="panel p-4"><WallSection w={w} d={d} /></div>}
+            {tab === 'Quantities' && quantities}
+          </>
+        )}
+      />
       {report && d && (
         <Sheets doc={w.doc} name={w.name} result={d.overall} onClose={() => setReport(false)} sheets={[
           { title: `${KINDS[w.kind]}: section`, body: <WallSection w={w} d={d} /> },
@@ -280,6 +279,6 @@ export default function WallStudio() {
           { title: 'Bill of quantities', body: quantities },
         ]} />
       )}
-    </div>
+    </>
   );
 }

@@ -114,8 +114,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'rfis', label: 'RFIs', icon: IconQuestion },
     ],
   },
-  // Planning, BIM, quantities and cost; its pages are tabs at the top.
-  { id: 'nexus', items: [{ to: 'nexus', label: 'Nexus', icon: IconLayers, anim: aLayers }] },
+  // NEXUS and FORMA have no rows: they open from their icons above the project list.
   // "captures" is the plan-and-pin tool (camera-location pins on an
   // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
   // plays back each location's captures over time, "bim" holds the models.
@@ -145,7 +144,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
 ];
 
 // Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
-export const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'products', href: '/projects/products', label: 'Products', icon: IconGrid }, { to: 'companies', href: '/projects/companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }, { to: 'future-updates?tab=about', href: '/projects/future-updates?tab=about', label: 'About the Developer', icon: IconFlag }, { to: 'website', href: '/projects/website', label: 'Website', icon: IconFlag }] };
+export const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'companies', href: '/projects/companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }, { to: 'future-updates?tab=about', href: '/projects/future-updates?tab=about', label: 'About the Developer', icon: IconFlag }, { to: 'website', href: '/projects/website', label: 'Website', icon: IconFlag }] };
 
 // A 'subcontractor' project member (SubcontractorRfiAccessGuard) has
 // backend access to this project's RFI module only; every other link
@@ -224,7 +223,6 @@ const DEPARTMENT_TABS: Record<string, NavItem> = {
   qaqc: { to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
   rfis: { to: 'rfis', label: 'RFIs', icon: IconQuestion },
   risk: { to: 'risk', label: 'Risk', icon: IconShield },
-  nexus: { to: 'nexus', label: 'Nexus', icon: IconLayers },
   'progress-report': { to: 'progress-report', label: 'Reports', icon: IconTrending },
 };
 

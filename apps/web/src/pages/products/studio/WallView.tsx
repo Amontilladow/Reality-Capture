@@ -18,23 +18,23 @@ export function WallSection({ w, d }: { w: Wall; d: WallDesign }) {
       <g strokeWidth={0.015} fill="none" stroke="currentColor">
         <line x1={left} x2={left + width} y1={y(0)} y2={y(0)} />
         <rect x={0} y={y(w.pourHeight)} width={t} height={w.pourHeight} fill="currentColor" fillOpacity={0.12} />
-        {(single ? [t] : [-0.04, t]).map((x) => <rect key={x} x={x} y={0} width={0.04} height={H} stroke="#38bdf8" />)}
+        {(single ? [t] : [-0.04, t]).map((x) => <rect key={x} x={x} y={0} width={0.04} height={H} className="fm-w-face" />)}
         {single && <rect x={-0.15} y={0} width={0.15} height={H} strokeDasharray="0.08 0.05" />}
         {levels.map((z) => (
-          <g key={z} stroke="#f59e0b">
+          <g key={z} className="fm-w-waler">
             <rect x={t + 0.04} y={y(z) - 0.06} width={0.1} height={0.12} />
             {!single && <><rect x={-0.14} y={y(z) - 0.06} width={0.1} height={0.12} /><line x1={-0.22} x2={t + 0.22} y1={y(z)} y2={y(z)} /></>}
           </g>
         ))}
         {single ? (
-          <g stroke="#f97316" strokeWidth={0.03}>
+          <g className="fm-w-prop" strokeWidth={0.03}>
             <path d={`M${t + 0.15} ${y(0)} L${t + 0.15} ${y(H - 0.2)} L${t + w.hardware.frameBase} ${y(0)} Z`} />
             <line x1={t + 0.15} y1={y(0)} x2={t - 0.6} y2={y(0) + 0.35} strokeDasharray="0.1 0.05" />
           </g>
         ) : (
-          <line x1={t + 0.15} y1={y(w.wind.propHeight)} x2={t + 0.15 + base} y2={y(0)} stroke="#f97316" strokeWidth={0.03} />
+          <line x1={t + 0.15} y1={y(w.wind.propHeight)} x2={t + 0.15 + base} y2={y(0)} className="fm-w-prop" strokeWidth={0.03} />
         )}
-        <path stroke="#c084fc" d={`M${-0.5} ${y(0)} ${steps.map((z) => `L${-0.5 - pressureAt(w, z) * k} ${y(z)}`).join(' ')} L${-0.5} ${y(w.pourHeight)} Z`} fill="#c084fc" fillOpacity={0.15} />
+        <path className="fm-w-pressure" d={`M${-0.5} ${y(0)} ${steps.map((z) => `L${-0.5 - pressureAt(w, z) * k} ${y(z)}`).join(' ')} L${-0.5} ${y(w.pourHeight)} Z`} fillOpacity={0.15} />
       </g>
       <g fill="currentColor" fontSize={0.14}>
         <text x={left + 0.1} y={y(0) + 0.25}>{d.max.toFixed(1)} kN/m²</text>
