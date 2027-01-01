@@ -1,3 +1,4 @@
+import { backProps } from './backprop';
 import type { Design } from './design';
 import type { Project } from './types';
 
@@ -88,5 +89,8 @@ export function quantities(p: Project, d: Design, waste = 0.1): { boq: BoqLine[]
   add('Beam side soldier positions (cut from joist stock)', 'both sides', soldiers);
   const plyArea = d.area + beamPly;
   add(p.plywood.name, `${p.plywood.size[0]} x ${p.plywood.size[1]} m, ${(waste * 100).toFixed(0)} % waste (estimate)`, Math.ceil((plyArea * (1 + waste)) / (p.plywood.size[0] * p.plywood.size[1])), 'sheets');
+  if (p.backProp) {
+    backProps(p.backProp, d.loads.total, p.slab).levels.forEach((l, i) => add(`Back-prop below floor ${i + 1} under the pour`, `${l.grid} × ${l.grid} m grid (estimate)`, l.props));
+  }
   return { boq, cutting };
 }

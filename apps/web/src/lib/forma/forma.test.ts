@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { design, type Design } from './design';
 import { clipLine, inside, polygonArea } from './geometry';
 import { compose } from './layout';
+import { backPropChecks, backProps } from './backprop';
 import { readDxfOutlines, toSlab, writeDxf } from './dxf';
 import { writeXlsx } from './xlsx';
 import { newProject } from './presets';
@@ -128,6 +129,37 @@ describe('quantities', () => {
     const { boq } = quantities(p, d);
     expect(boq.find((l) => l.item === 'Base jack')!.quantity).toBe(d.props.length);
     expect(boq.find((l) => l.item === 'U-head jack')!.quantity).toBe(d.props.length);
+  });
+});
+
+describe('back-propping', () => {
+  const block = { swl: 20, confirmed: false, source: '', levels: [{ capacity: 5, available: 50, grid: 1.8 }, { capacity: 5, available: 70, grid: 2.5 }, { capacity: 5, available: 90, grid: 2.5 }] };
+  const slab = newProject().slab;
+
+  it('passes the load down until a floor can take what is left', () => {
+    const r = backProps(block, 7.72, slab);
+    expect(r.levels.map((l) => Number(l.passed.toFixed(2)))).toEqual([5.22, 1.72, 0]);
+    expect(r.levels[0].propLoad).toBeCloseTo(16.91, 1);
+    expect(r.levels[1].propLoad).toBeCloseTo(10.75, 2);
+    expect(r.levels[2].props).toBe(0);
+    expect(r.remaining).toBe(0);
+  });
+
+  it('never passes unconfirmed figures, fails an overloaded prop and reports load left over', () => {
+    expect(backPropChecks(block, 7.72, slab, true).every((c) => c.status === 'REVIEW')).toBe(true);
+    const confirmedBlock = { ...block, confirmed: true, source: 'loading plan' };
+    expect(backPropChecks(confirmedBlock, 7.72, slab, true).every((c) => c.status === 'PASS')).toBe(true);
+    expect(backPropChecks({ ...confirmedBlock, swl: 15 }, 7.72, slab, true)[0].status).toBe('FAIL');
+    const short = backPropChecks({ ...confirmedBlock, levels: block.levels.slice(0, 1) }, 7.72, slab, true);
+    expect(short[short.length - 1]).toMatchObject({ status: 'REVIEW', name: 'Load left below the lowest floor listed' });
+  });
+
+  it('joins the design, the quantities and input validation', () => {
+    const p = { ...newProject(), backProp: block };
+    const d = solve(p);
+    expect(d.checks.filter((c) => c.group === 'Back-propping').length).toBeGreaterThan(0);
+    expect(quantities(p, d).boq.some((l) => l.item.startsWith('Back-prop'))).toBe(true);
+    expect(design({ ...p, backProp: { ...block, swl: 0 } })).toHaveProperty('errors');
   });
 });
 

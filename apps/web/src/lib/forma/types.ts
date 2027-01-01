@@ -63,6 +63,21 @@ export interface Slab {
 
 export type ProfileId = 'M4OS_UAE_DRAFT' | 'BS5975' | 'ACI347';
 
+/** Props left under the floors below, sharing the pour between slabs. */
+export interface BackProp extends Confirmable {
+  /** Allowable load of one back-prop at the height used (kN). */
+  swl: number;
+  /** Slabs below the pour, nearest first. */
+  levels: {
+    /** Design imposed load of that slab, from the permanent works engineer (kN/m2). */
+    capacity: number;
+    /** Share of it available at the age it is loaded (0 to 100). */
+    available: number;
+    /** Back-prop grid below that slab (m). */
+    grid: number;
+  }[];
+}
+
 export interface Project {
   name: string;
   profile: ProfileId;
@@ -79,6 +94,8 @@ export interface Project {
   bearers: Member[];
   props: PropSystem;
   joistSpacings: number[];
+  /** Absent until the engineer asks for it. */
+  backProp?: BackProp;
 }
 
 export type Status = 'PASS' | 'FAIL' | 'REVIEW' | 'NOT CHECKED';

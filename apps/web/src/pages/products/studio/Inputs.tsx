@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { bounds } from '../../../lib/forma/geometry';
 import { readDxfOutlines, toSlab, type Outline } from '../../../lib/forma/dxf';
 import { PROFILES } from '../../../lib/forma/profiles';
-import type { Beam, Confirmable, Member, ProfileId, Project, Pt } from '../../../lib/forma/types';
+import type { BackProp, Beam, Confirmable, Member, ProfileId, Project, Pt } from '../../../lib/forma/types';
 
 type Change = (next: Partial<Project>) => void;
 
@@ -159,6 +159,34 @@ export function SlabInputs({ project, change }: { project: Project; change: Chan
   );
 }
 
+function BackPropInputs({ project, change }: { project: Project; change: Change }) {
+  const bp = project.backProp;
+  // Figures change, so the engineer confirms them again.
+  const set = (next: Partial<BackProp>) => bp && change({ backProp: { ...bp, confirmed: false, ...next } });
+  const level = (i: number, next: Partial<BackProp['levels'][number]>) => set({ levels: bp!.levels.map((l, j) => (j === i ? { ...l, ...next } : l)) });
+  return (
+    <Group title={`Back-propping (${bp ? `${bp.levels.length} floors` : 'off'})`}>
+      <label className="fm-tick fm-wide"><input type="checkbox" checked={!!bp} onChange={(e) => change({ backProp: e.target.checked ? { swl: 20, levels: [{ capacity: 5, available: 50, grid: 1.8 }], confirmed: false, source: '' } : undefined })} /><span>Check the floors below the pour</span></label>
+      {bp && (
+        <>
+          <Num label="Allowable load per back-prop (kN)" value={bp.swl} step={1} onChange={(v) => set({ swl: v })} />
+          {bp.levels.map((l, i) => (
+            <div key={i} className="fm-row fm-wide">
+              <p className="text-sm fm-wide">Floor {i + 1} under the pour</p>
+              <Num label="Design imposed load (kN/m²)" value={l.capacity} step={0.5} onChange={(v) => level(i, { capacity: v })} />
+              <Num label="Available now (%)" value={l.available} step={5} onChange={(v) => level(i, { available: v })} />
+              <Num label="Prop grid below it (m)" value={l.grid} step={0.1} onChange={(v) => level(i, { grid: v })} />
+              <button type="button" className="fm-btn" aria-label={`Remove floor ${i + 1}`} onClick={() => set({ levels: bp.levels.filter((_, j) => j !== i) })}>Remove</button>
+            </div>
+          ))}
+          <button type="button" className="fm-btn fm-wide" onClick={() => set({ levels: [...bp.levels, { capacity: 5, available: 70, grid: 2 }] })}>Add floor</button>
+          <Confirm value={bp} onChange={(v) => change({ backProp: { ...bp, ...v } })} />
+        </>
+      )}
+    </Group>
+  );
+}
+
 export function DesignInputs({ project, change }: { project: Project; change: Change }) {
   const profile = PROFILES[project.profile];
   const member = (key: 'joists' | 'bearers', i: number, next: Partial<Member>) => change({ [key]: project[key].map((m, j) => (j === i ? { ...m, ...next } : m)) });
@@ -177,6 +205,7 @@ export function DesignInputs({ project, change }: { project: Project; change: Ch
         <label className="fm-tick fm-wide"><input type="checkbox" checked={project.hotClimate} onChange={(e) => change({ hotClimate: e.target.checked })} /><span>Hot climate reduction on timber and plywood</span></label>
         <Confirm value={project.basis} onChange={(v) => change({ basis: v })} />
       </Group>
+      <BackPropInputs project={project} change={change} />
       <Group title="Spacing choices">
         <List label="Joist spacings (m)" value={project.joistSpacings} onChange={(v) => change({ joistSpacings: v })} />
         <List label="Ledger lengths (m)" value={props.ledgers} onChange={(v) => change({ props: { ...props, ledgers: v, confirmed: false } })} />

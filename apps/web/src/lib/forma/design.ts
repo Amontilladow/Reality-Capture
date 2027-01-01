@@ -1,3 +1,4 @@
+import { backPropChecks } from './backprop';
 import { bounds, clipLine, perimeter, polygonArea } from './geometry';
 import { EDGE_MARGIN, FACE_MARGIN, gridNodes, inBeam, lines, onSlab, runs, type Node, type Run } from './layout';
 import { PROFILES } from './profiles';
@@ -77,6 +78,10 @@ export function validate(p: Project): string[] {
   if (!pos(p.plywood.M) || !pos(p.plywood.Q) || !pos(p.plywood.EI)) e.push('Plywood capacities are required.');
   if (!p.props.curve.length || !p.props.standards.some(pos) || !p.props.ledgers.some(pos) || !pos(p.props.jackSwl)) e.push('The prop system needs a load chart, standards, ledgers and a jack load.');
   if (!p.joistSpacings.some(pos)) e.push('Give at least one joist spacing.');
+  const bp = p.backProp;
+  if (bp && !(bp.swl > 0 && bp.levels.every((l) => l.capacity >= 0 && l.available >= 0 && l.available <= 100 && l.grid >= 0.3 && l.grid <= 5))) {
+    e.push('Back-propping needs a prop load above 0, floor loads of 0 or more, 0 to 100 % available and grids of 0.3 to 5 m.');
+  }
   return [...new Set(e)];
 }
 
@@ -339,7 +344,13 @@ export function design(p: Project, choice = 0): Design | { errors: string[] } {
     ['Stability', 'Wind, overturning and sliding', 'Not calculated in this workspace.'],
     ['Supports', 'Supporting slab, back-propping and ground bearing', 'Punching, slab capacity and soil pressure are not checked.'],
     ['Scope', 'Side form ties and fixings; walls, columns, sloped or stepped soffits', 'Not designed.'],
-  ]) checks.push({ group, name, detail, status: 'NOT CHECKED' });
+  ]) {
+    if (p.backProp && name.startsWith('Supporting slab')) {
+      checks.push(...backPropChecks(p.backProp, load.total, p.slab, basisOk));
+      if (beams.length) checks.push({ group: 'Back-propping', name: 'Extra load under drop beams', status: 'REVIEW', detail: 'Back-propping uses the slab load only. Check the strips under the beams separately.' });
+      checks.push({ group, name: 'Punching, slab strength at early age and ground bearing', detail: 'The permanent works engineer confirms what each slab and the ground can take.', status: 'NOT CHECKED' });
+    } else checks.push({ group, name, detail, status: 'NOT CHECKED' });
+  }
 
   return {
     option, alternatives: options.slice(0, 5), loads: load, plywood: plyR, joist: joistR, bearer: bearerR, beams, props,

@@ -79,5 +79,7 @@ The download is served by `GET /products/forma/download` from object storage. Pu
   REVIEW REQUIRED, never approved.
 - The supplied member, plywood and Cuplock values are indicative and start unconfirmed.
 - Not designed: walls, columns, side-form ties, sloped or stepped soffits, wind and overturning,
-  back-propping and the supporting slab or ground. These show as NOT CHECKED.
+  punching, early-age slab strength and ground bearing. These show as NOT CHECKED.
+- Back-propping is checked only when switched on: each floor below takes its available share of the
+  pour and props carry the remainder down, using floor loads supplied by the permanent works engineer.
 - PDF is produced by the browser's print dialog from the report sheets. DWG can be read, not written.

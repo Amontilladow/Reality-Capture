@@ -20,7 +20,7 @@ const TABS = ['Plan', '3D', 'Section', 'Checks', 'Quantities', 'Options'] as con
 function parseProject(text: string): Project {
   const p = JSON.parse(text) as Project;
   const ok = p && typeof p.name === 'string' && Array.isArray(p.slab?.outline) && Array.isArray(p.slab.openings) && Array.isArray(p.slab.beams)
-    && Array.isArray(p.joists) && Array.isArray(p.bearers) && p.plywood && Array.isArray(p.props?.curve) && Array.isArray(p.joistSpacings) && p.basis;
+    && Array.isArray(p.joists) && Array.isArray(p.bearers) && p.plywood && Array.isArray(p.props?.curve) && Array.isArray(p.joistSpacings) && p.basis && (!p.backProp || Array.isArray(p.backProp.levels));
   if (!ok) throw new Error('This file is not a FORMA project.');
   return p;
 }
