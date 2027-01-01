@@ -13,13 +13,13 @@ Newest first. Add one entry here in the same change that raises the ceiling or r
 | No. | Migration | Why it is held |
 | --- | --- | --- |
 | 127 | mobile push devices | Waits for its own reviewed release (see `docs/mobile-native-push.md`). |
-| 128 | site drawing packages | Waits for its own reviewed release. Tenant policies given the empty-setting guard (see 145) on 31 Dec 2026, at the owner's request. |
 | 139 | OpenInbox mail intake | Kept in `pending-migrations/` and held by number, so moving the file alone can never release it. Its own release removes it from the list. Tenant policies given the empty-setting guard (see 145) on 31 Dec 2026, at the owner's request. |
 
 ## Released
 
 | No. | Migration | Change | Release |
 | --- | --- | --- | --- |
+| 128 | site_drawing_packages | Additive: two new tables with forced tenant RLS, site_drawing_package_categories and site_drawing_packages (optional name and category per upload); no existing row, column or table changed. Rollback: `docs/security/rollback/128_down.sql`. | 1 Jan 2027, owner's word ("Release migration 128"); runs in the deploy that merges this change. |
 | 150 | model_delete_indexes | Additive: three indexes, on bim_element_materials, document_links and capture_element_links, so that deleting a BIM model no longer reads those tables in full for every element or material. No column or row changed. | The change that raised the ceiling to 150; runs in the deploy that merges it, so merging needs the owner's approval. |
 | 151 | camera_positioning | Additive: nullable columns on locations and captures, one new table survey_registrations with RLS. Rollback in the file header. | Pending the owner's approval: merging the branch is the release. |
 | 149 | nexus_disciplines | Additive: one new table with tenant RLS and one nullable column on nexus_element_stages. No existing data changed. | 31 Dec 2026, built at the owner's request; released only when the owner approves its pull request. |
