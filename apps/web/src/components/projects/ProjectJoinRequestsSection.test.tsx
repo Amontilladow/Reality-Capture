@@ -8,6 +8,7 @@ vi.mock('../../lib/api/projects.api', () => api);
 vi.mock('../../lib/api/client', () => ({ apiErrorMessage: () => 'error' }));
 
 import { ProjectJoinRequestsSection } from './ProjectJoinRequestsSection';
+import { pick } from '../../test/pick';
 
 function renderIt() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ProjectJoinRequestsSection projectId="p1" /></QueryClientProvider>);
@@ -29,7 +30,7 @@ describe('ProjectJoinRequestsSection', () => {
   it('approves with the role the approver picked', async () => {
     renderIt();
     expect(await screen.findByText('Ali Rateb')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText(/project role for ali@acme.test/i), 'site_engineer');
+    await pick(userEvent, screen.getByLabelText(/project role for ali@acme.test/i), /site.engineer/i);
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(api.decideProjectJoinRequest).toHaveBeenCalledWith('p1', 'r1', { approve: true, role: 'site_engineer' }));
   });

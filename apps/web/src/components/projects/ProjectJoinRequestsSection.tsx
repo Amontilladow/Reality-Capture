@@ -5,6 +5,7 @@ import { decideProjectJoinRequest, getProjectJoinRequests } from '../../lib/api/
 import { apiErrorMessage } from '../../lib/api/client';
 import { COMPANY_ROLE_LABELS, PROJECT_ROLE_LABELS } from '../../lib/constants/issue-constants';
 import { projectKeys } from '../../lib/query-keys';
+import { Listbox } from '../ui/Listbox';
 
 // People who opened this project's link and asked to join. The approver confirms the person and sets their project
 // role (the person never chooses it), or rejects the request.
@@ -35,14 +36,14 @@ export function ProjectJoinRequestsSection({ projectId }: { projectId: string })
               <p className="text-xs text-ink-500 break-all">{r.email} · {(COMPANY_ROLE_LABELS as Record<string, string>)[r.companyRole] ?? r.companyRole}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <Listbox
                 aria-label={`Project role for ${r.email}`}
                 className="field-input !py-2 text-sm"
                 value={roles[r.id] ?? 'viewer'}
                 onChange={(e) => setRoles((prev) => ({ ...prev, [r.id]: e.target.value as ProjectRole }))}
               >
                 {PROJECT_ROLES.filter((p) => p !== 'subcontractor').map((p) => <option key={p} value={p}>{PROJECT_ROLE_LABELS[p] ?? p}</option>)}
-              </select>
+              </Listbox>
               <button type="button" className="btn-primary !px-4 !py-2" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: true })}>Approve</button>
               <button type="button" className="btn-secondary !px-4 !py-2" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: false })}>Reject</button>
             </div>

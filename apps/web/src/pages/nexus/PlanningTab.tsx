@@ -7,6 +7,7 @@ import { confirmDialog } from '../../store/confirm.store';
 import GanttChart from './GanttChart';
 import { FileButton, fmtDate, fmtNum, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus } from './common';
 import { Blank } from './brand';
+import { Listbox } from '../../components/ui/Listbox';
 
 const PAGE = 100;
 const FILTERS: Record<string, [string, (a: NexusActivity) => boolean]> = {
@@ -100,17 +101,17 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
 
           <Section title={`Activities in R${revision.revisionNo}`} actions={(
             <>
-              <input aria-label="Search activities" placeholder="Search" className="field-input w-48" {...search.bind} />
-              <select aria-label="Filter activities" className="field-input w-48" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}>
+              <input aria-label="Search activities" placeholder="Search" className="field-input w-full sm:w-48" {...search.bind} />
+              <Listbox aria-label="Filter activities" className="field-input w-full sm:w-48" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}>
                 {Object.entries(FILTERS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
-              </select>
-              <select aria-label="WBS" className="field-input w-64" value={wbs} onChange={(e) => { setWbs(e.target.value); setPage(1); }}>
+              </Listbox>
+              <Listbox aria-label="WBS" className="field-input w-full sm:w-64" value={wbs} onChange={(e) => { setWbs(e.target.value); setPage(1); }}>
                 <option value="">Whole WBS</option>
                 {data.wbs.map((w) => <option key={w.extId} value={w.extId}>{w.code} {w.name}</option>)}
-              </select>
-              <select aria-label="Timeline zoom" className="field-input w-32" value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
+              </Listbox>
+              <Listbox aria-label="Timeline zoom" className="field-input w-full sm:w-32" value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
                 {ZOOM.map(([label, width]) => <option key={label} value={width}>{label}</option>)}
-              </select>
+              </Listbox>
             </>
           )}>
             {rows.length === 0 ? <Note>No activities match.</Note> : <GanttChart activities={shown} relationships={data.relationships} dayWidth={zoom} dataDate={revision.dataDate} />}
@@ -148,19 +149,19 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
               {canManage && (
                 <Section title="Record progress">
                   <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); progress.mutate(undefined); }}>
-                    <label className="text-xs">Activity ID<input required className="field-input w-32" {...progressCode.bind} /></label>
-                    <label className="text-xs">Complete %<input required type="number" min={0} max={100} className="field-input w-32" {...progressPct.bind} /></label>
-                    <label className="text-xs">Actual start (optional)<input type="date" className="field-input w-48" {...progressStart.bind} /></label>
-                    <label className="text-xs">As of<input required type="date" className="field-input w-48" {...progressDate.bind} /></label>
+                    <label className="text-xs">Activity ID<input required className="field-input w-full sm:w-32" {...progressCode.bind} /></label>
+                    <label className="text-xs">Complete %<input required type="number" min={0} max={100} className="field-input w-full sm:w-32" {...progressPct.bind} /></label>
+                    <label className="text-xs">Actual start (optional)<input type="date" className="field-input w-full sm:w-48" {...progressStart.bind} /></label>
+                    <label className="text-xs">As of<input required type="date" className="field-input w-full sm:w-48" {...progressDate.bind} /></label>
                     <button type="submit" className="btn btn-secondary" disabled={progress.isPending}>Record</button>
                   </form>
                 </Section>
               )}
               <Section title="Compare revisions" actions={(
-                <select aria-label="Compare with revision" className="field-input w-48" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
+                <Listbox aria-label="Compare with revision" className="field-input w-full sm:w-48" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
                   <option value="">Compare R{revision.revisionNo} with…</option>
                   {revisions.data?.filter((r) => r.id !== revisionId).map((r) => <option key={r.id} value={r.id}>R{r.revisionNo} {r.name}</option>)}
-                </select>
+                </Listbox>
               )}>
                 {diff.data && compareWith !== revisionId ? (
                   <div className="space-y-2">

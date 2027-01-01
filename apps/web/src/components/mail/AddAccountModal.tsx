@@ -5,6 +5,7 @@ import { Alert } from '../ui/Alert';
 import { apiErrorMessage } from '../../lib/api/client';
 import { IMAP_PRESETS, addImapAccount, addOpenInboxAccount, getMailStatus, getMicrosoftAuthorizeUrl } from '../../lib/api/mail.api';
 import { mailKeys } from '../../lib/query-keys';
+import { Listbox } from '../ui/Listbox';
 
 type Kind = 'microsoft' | 'gmail' | 'outlook' | 'custom' | 'openinbox';
 
@@ -65,9 +66,9 @@ export function AddAccountModal({ open, onClose, onAdded }: { open: boolean; onC
             {kind === 'custom' && (
               <div className="grid grid-cols-3 gap-4">
                 <div className="col-span-2"><label className="field-label" htmlFor="am-ih">IMAP server</label><input id="am-ih" required className="field-input" value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.example.com" /></div>
-                <div><label className="field-label" htmlFor="am-ip">Port</label><select id="am-ip" className="field-input" value={imapPort} onChange={(e) => setImapPort(Number(e.target.value))}><option value={993}>993 (TLS)</option><option value={143}>143 (STARTTLS)</option></select></div>
+                <div><label className="field-label" htmlFor="am-ip">Port</label><Listbox id="am-ip" className="field-input" value={imapPort} onChange={(e) => setImapPort(Number(e.target.value))}><option value={993}>993 (TLS)</option><option value={143}>143 (STARTTLS)</option></Listbox></div>
                 <div className="col-span-2"><label className="field-label" htmlFor="am-sh">SMTP server</label><input id="am-sh" required className="field-input" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.example.com" /></div>
-                <div><label className="field-label" htmlFor="am-sp">Port</label><select id="am-sp" className="field-input" value={smtpPort} onChange={(e) => setSmtpPort(Number(e.target.value))}><option value={465}>465 (TLS)</option><option value={587}>587 (STARTTLS)</option></select></div>
+                <div><label className="field-label" htmlFor="am-sp">Port</label><Listbox id="am-sp" className="field-input" value={smtpPort} onChange={(e) => setSmtpPort(Number(e.target.value))}><option value={465}>465 (TLS)</option><option value={587}>587 (STARTTLS)</option></Listbox></div>
               </div>
             )}
             <p className="text-xs text-ink-500">The password is encrypted on the server and is never shown again. Connections use TLS only.</p>

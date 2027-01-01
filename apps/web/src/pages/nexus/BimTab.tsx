@@ -11,6 +11,7 @@ import StageMarker from './StageMarker';
 import CopyLinks from './CopyLinks';
 import { DISCIPLINE_LABELS, fmtDate, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
 import { Blank } from './brand';
+import { Listbox } from '../../components/ui/Listbox';
 
 export default function BimTab({ projectId }: { projectId: string }) {
   const canManage = useCanManageNexus(projectId);
@@ -128,11 +129,11 @@ export default function BimTab({ projectId }: { projectId: string }) {
   if (models.isError) return <Note>{apiErrorMessage(models.error)}</Note>;
   if (!models.data) return <Blank>Loading…</Blank>;
   const buildingPicker = named.length > 0 && (
-    <select aria-label="Building" className="field-input w-64" value={building} onChange={(e) => { setBuilding(e.target.value); setChosen(''); }}>
+    <Listbox aria-label="Building" className="field-input w-full sm:w-64" value={building} onChange={(e) => { setBuilding(e.target.value); setChosen(''); }}>
       <option value="">All buildings</option>
       {named.map((b) => <option key={b.buildingId} value={b.buildingId!}>{b.name}</option>)}
       <option value="none">Not assigned to a building</option>
-    </select>
+    </Listbox>
   );
   if (!model) {
     return building
@@ -156,33 +157,33 @@ export default function BimTab({ projectId }: { projectId: string }) {
       <Section title="Model" actions={(
         <>
           {buildingPicker}
-          <select aria-label="Model" className="field-input w-80" value={modelId} onChange={(e) => setChosen(e.target.value)}>
+          <Listbox aria-label="Model" className="field-input w-full sm:w-80" value={modelId} onChange={(e) => setChosen(e.target.value)}>
             {inBuilding.map((m) => <option key={m.id} value={m.id}>{label(m)} v{m.version}{m.isCurrent ? ' (current)' : ' (superseded)'} · {m.elementCount} elements</option>)}
-          </select>
+          </Listbox>
         </>
       )}>
         <div className="flex flex-wrap gap-2">
           {named.length > 0 && (
-            <select aria-label="Building of this model" className="field-input w-64" value={model.buildingId ?? ''} disabled={!canManage || assign.isPending}
+            <Listbox aria-label="Building of this model" className="field-input w-full sm:w-64" value={model.buildingId ?? ''} disabled={!canManage || assign.isPending}
               onChange={(e) => { setChosen(modelId); assign.mutate(e.target.value || null); }}>
               <option value="">No building</option>
               {named.map((b) => <option key={b.buildingId} value={b.buildingId!}>{b.name}</option>)}
-            </select>
+            </Listbox>
           )}
-          <select aria-label="Model discipline" className="field-input w-64" value={elementGroups.data?.discipline ?? 'structural'} disabled={!elementGroups.data || !canManage}
+          <Listbox aria-label="Model discipline" className="field-input w-full sm:w-64" value={elementGroups.data?.discipline ?? 'structural'} disabled={!elementGroups.data || !canManage}
             onChange={(e) => discipline.mutate(e.target.value as NexusDiscipline)}>
             {NEXUS_DISCIPLINES.map((d) => <option key={d} value={d}>{DISCIPLINE_LABELS[d]} model</option>)}
-          </select>
+          </Listbox>
           {canManage && (
-            <select aria-label="This model is a new revision of" className="field-input w-80" value="" onChange={(e) => e.target.value && series.mutate(e.target.value)}>
+            <Listbox aria-label="This model is a new revision of" className="field-input w-full sm:w-80" value="" onChange={(e) => e.target.value && series.mutate(e.target.value)}>
               <option value="">This is a new revision of…</option>
               {older.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}</option>)}
-            </select>
+            </Listbox>
           )}
-          <select aria-label="Compare model with" className="field-input w-80" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
+          <Listbox aria-label="Compare model with" className="field-input w-full sm:w-80" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
             <option value="">Compare with…</option>
             {older.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}</option>)}
-          </select>
+          </Listbox>
         </div>
         {diff.data && compareWith !== modelId && (
           <p className="text-sm mt-4">
@@ -214,17 +215,17 @@ export default function BimTab({ projectId }: { projectId: string }) {
           {view === 'select' && <StageMarker key={modelId} projectId={projectId} modelId={modelId} selected={selected} data={stages.data}
             groups={lists.data ?? []} elements={elementGroups.data} onMarked={(done) => setSelected((s) => s.filter((g) => !done.includes(g)))} />}
           <Section title="4D sequence" actions={(
-            <select aria-label="4D view" className="field-input w-64" value={view} onChange={(e) => { setView(e.target.value as typeof view); setPlaying(false); }}>
+            <Listbox aria-label="4D view" className="field-input w-full sm:w-64" value={view} onChange={(e) => { setView(e.target.value as typeof view); setPlaying(false); }}>
               <option value="select">Off (mark and select)</option>
               <option value="site">Site progress by date</option>
               <option value="planned">Planned sequence</option>
               <option value="actual">Actual progress</option>
               <option value="variance">Planned against actual</option>
-            </select>
+            </Listbox>
           )}>
             {view === 'site' ? (
               <div className="space-y-4">
-                <label className="text-xs">Show work done by<input type="date" className="field-input w-48" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+                <label className="text-xs">Show work done by<input type="date" className="field-input w-full sm:w-48" value={date} onChange={(e) => setDate(e.target.value)} /></label>
                 <div className="flex flex-wrap gap-4 text-sm">
                   {stageColoring(stages.data?.marks ?? [], lists.data ?? [], date || undefined).map((g) => (
                     <span key={`${g.color}${g.label}`} className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: g.color }} />{g.label} {g.guids.length}</span>
@@ -235,7 +236,7 @@ export default function BimTab({ projectId }: { projectId: string }) {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" className="btn btn-secondary" onClick={() => { if (!playing && day >= range.to) setDate(range.from); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</button>
-                  <input type="date" aria-label="Simulation date" className="field-input w-48" value={day} onChange={(e) => setDate(e.target.value)} />
+                  <input type="date" aria-label="Simulation date" className="field-input w-full sm:w-48" value={day} onChange={(e) => setDate(e.target.value)} />
                   <input type="range" aria-label="Timeline" className="min-w-0 flex-1" min={0} step={1}
                     max={Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000)}
                     value={Math.max(0, Math.round((Date.parse(day) - Date.parse(range.from)) / 86_400_000))}
@@ -275,14 +276,14 @@ export default function BimTab({ projectId }: { projectId: string }) {
           </Section>
           <Section title={`Map ${selected.length} selected`} actions={selected.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => setSelected([])}>Clear</button>}>
             <form hidden={!canManage} className={canManage ? "flex flex-wrap items-end gap-2" : undefined} onSubmit={(e) => { e.preventDefault(); linkActivity.mutate(undefined); }}>
-              <label className="text-xs">Activity ID<input required list="nexus-activities" className="field-input w-48" {...activityCode.bind} /></label>
+              <label className="text-xs">Activity ID<input required list="nexus-activities" className="field-input w-full sm:w-48" {...activityCode.bind} /></label>
               <datalist id="nexus-activities">{simulation.data?.activities.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}</datalist>
               <button type="submit" className="btn btn-secondary" disabled={!selected.length || linkActivity.isPending}>Link activity</button>
               {linkedTo(activityCode.value.trim()).length > 0 && <button type="button" className="underline text-sm" onClick={() => { setView('select'); setSelected(linkedTo(activityCode.value.trim())); }}>Show its elements</button>}
             </form>
             <form hidden={!canEdit} className={canEdit ? "flex flex-wrap items-end gap-2 mt-4" : undefined} onSubmit={(e) => { e.preventDefault(); linkBoq.mutate(undefined); }}>
-              <label className="text-xs">BOQ item<input required className="field-input w-32" {...itemNo.bind} /></label>
-              <label className="text-xs">Quantity property<input required list="nexus-quantities" className="field-input w-48" {...quantityName.bind} /></label>
+              <label className="text-xs">BOQ item<input required className="field-input w-full sm:w-32" {...itemNo.bind} /></label>
+              <label className="text-xs">Quantity property<input required list="nexus-quantities" className="field-input w-full sm:w-48" {...quantityName.bind} /></label>
               <datalist id="nexus-quantities">{[...new Set(['Count', ...(elements.data?.elements.flatMap((e) => e.quantities.map((q) => q.name)) ?? [])])].map((n) => <option key={n} value={n} />)}</datalist>
               <button type="submit" className="btn btn-secondary" disabled={!selected.length || linkBoq.isPending}>Map to BOQ</button>
             </form>
@@ -295,10 +296,10 @@ export default function BimTab({ projectId }: { projectId: string }) {
 
       <Section title="Model quantities" actions={(
         <>
-          <input aria-label="Search elements" placeholder="Name, type or GlobalId" className="field-input w-64" value={search.value} onChange={(e) => { search.set(e.target.value); setPage(1); }} />
-          <select aria-label="Element type" className="field-input w-48" value={ifcType} onChange={(e) => { setIfcType(e.target.value); setPage(1); }}><option value="">All types</option>{elements.data?.ifcTypes.map((t) => <option key={t}>{t}</option>)}</select>
-          <select aria-label="Level" className="field-input w-48" value={storey} onChange={(e) => { setStorey(e.target.value); setPage(1); }}><option value="">All levels</option>{elements.data?.storeys.map((t) => <option key={t}>{t}</option>)}</select>
-          <select aria-label="Mapping status" className="field-input w-48" value={mapped} onChange={(e) => { setMapped(e.target.value); setPage(1); }}><option value="">Any mapping</option><option value="unmapped">Unmapped</option><option value="mapped">Mapped to BOQ</option></select>
+          <input aria-label="Search elements" placeholder="Name, type or GlobalId" className="field-input w-full sm:w-64" value={search.value} onChange={(e) => { search.set(e.target.value); setPage(1); }} />
+          <Listbox aria-label="Element type" className="field-input w-full sm:w-48" value={ifcType} onChange={(e) => { setIfcType(e.target.value); setPage(1); }}><option value="">All types</option>{elements.data?.ifcTypes.map((t) => <option key={t}>{t}</option>)}</Listbox>
+          <Listbox aria-label="Level" className="field-input w-full sm:w-48" value={storey} onChange={(e) => { setStorey(e.target.value); setPage(1); }}><option value="">All levels</option>{elements.data?.storeys.map((t) => <option key={t}>{t}</option>)}</Listbox>
+          <Listbox aria-label="Mapping status" className="field-input w-full sm:w-48" value={mapped} onChange={(e) => { setMapped(e.target.value); setPage(1); }}><option value="">Any mapping</option><option value="unmapped">Unmapped</option><option value="mapped">Mapped to BOQ</option></Listbox>
           <button type="button" className="btn btn-secondary" disabled={selectAll.isPending} onClick={() => selectAll.mutate(undefined)}>Select all matching</button>
         </>
       )}>

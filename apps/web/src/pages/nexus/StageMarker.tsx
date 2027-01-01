@@ -4,6 +4,7 @@ import type { NexusElementGroups, NexusStageActivity, NexusStageGroup, NexusStag
 import { nexus } from '../../lib/api/nexus.api';
 import { allMarked, STAGE_COLORS } from './stages';
 import { Note, Section, Table, useNexusAction, useCanManageNexus } from './common';
+import { Listbox } from '../../components/ui/Listbox';
 
 const localToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
@@ -56,14 +57,14 @@ export default function StageMarker({ projectId, modelId, selected, data, groups
           </div>
         ))}
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs">Done on<input type="date" required max={localToday()} className="field-input w-48" value={doneOn} onChange={(e) => setDoneOn(e.target.value || localToday())} /></label>
+          <label className="text-xs">Done on<input type="date" required max={localToday()} className="field-input w-full sm:w-48" value={doneOn} onChange={(e) => setDoneOn(e.target.value || localToday())} /></label>
           <label className="text-xs">Part done %<input type="number" min={1} max={100} className="field-input w-24" value={part} onChange={(e) => setPart(e.target.value)} /></label>
           {selected.length > 0 && (
             <label className="text-xs">Wrong buttons?
-              <select className="field-input w-64" value={other} onChange={(e) => setOther(e.target.value)}>
+              <Listbox aria-label="Wrong buttons?" className="field-input w-full sm:w-64" value={other} onChange={(e) => setOther(e.target.value)}>
                 <option value="">Follow what is selected</option>
                 {offered.map((g) => <option key={g.key} value={g.key}>Use: {g.label}</option>)}
-              </select>
+              </Listbox>
             </label>
           )}
         </div>

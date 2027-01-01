@@ -38,7 +38,6 @@ describe('chosen project', () => {
   it('is filled into a design', async () => {
     localStorage.setItem('forma.projectId', 'p1');
     renderWithProviders(<WallStudio />);
-    await screen.findByRole('option', { name: 'Tower A' });
     await vi.waitFor(() => expect(screen.getByLabelText('Project number')).toHaveValue('TA-01'));
     expect(screen.getByLabelText('Project name')).toHaveValue('Tower A');
     localStorage.clear();

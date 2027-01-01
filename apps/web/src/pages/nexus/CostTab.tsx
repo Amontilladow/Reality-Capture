@@ -25,12 +25,12 @@ export default function CostTab({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <StatTile label={`Contract (${data.boq.currency})`} value={moneyShort(data.totals.contractValue)} />
-        <StatTile label="Model estimate" value={moneyShort(data.totals.modelValue)} />
-        <StatTile label="Verified executed" value={moneyShort(data.totals.executedValue)} />
-        <StatTile label="Model variance" value={moneyShort(data.totals.costVariance)} />
-        <StatTile label="Remaining to execute" value={moneyShort(data.totals.remainingValue)} />
+      <div className="grid grid-cols-2 gap-2 [&_.truncate]:whitespace-normal [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1 sm:grid-cols-3 lg:grid-cols-5">
+        <StatTile size="compact" label={`Contract (${data.boq.currency})`} value={moneyShort(data.totals.contractValue)} />
+        <StatTile size="compact" label="Model estimate" value={moneyShort(data.totals.modelValue)} />
+        <StatTile size="compact" label="Verified executed" value={moneyShort(data.totals.executedValue)} />
+        <StatTile size="compact" label="Model variance" value={moneyShort(data.totals.costVariance)} />
+        <StatTile size="compact" label="Remaining to execute" value={moneyShort(data.totals.remainingValue)} />
       </div>
       <Note>Model quantities are an estimate from the IFC model. They are not certified payment quantities. Model variance covers mapped items only.</Note>
 

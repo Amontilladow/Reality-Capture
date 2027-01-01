@@ -16,6 +16,7 @@ vi.mock('../../lib/api/public-site.api', () => pub);
 vi.mock('../../lib/api/client', () => ({ apiErrorMessage: () => 'Not found.' }));
 
 import WebsiteAdminPage from './WebsiteAdminPage';
+import { pick } from '../../test/pick';
 
 const demo = (o: Partial<DemoRequest>): DemoRequest => ({
   id: 'd1', name: 'Sara Ahmed', email: 'sara@example.com', company: 'Gulf Builders', jobTitle: 'Project Manager',
@@ -53,7 +54,7 @@ describe('WebsiteAdminPage (Platform Owner only)', () => {
     const user = userEvent.setup();
     renderIt();
     const card = await screen.findByRole('article', { name: 'Sara Ahmed, Gulf Builders' });
-    await user.selectOptions(within(card).getByLabelText('Status'), 'contacted');
+    await pick(user, within(card).getByLabelText('Status'), /contacted/i);
     expect(api.updateDemoRequest).toHaveBeenCalledWith('d1', { status: 'contacted' });
   });
 

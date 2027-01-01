@@ -6,6 +6,7 @@ import { useAuthStore } from '../../store/auth.store';
 import MeetingDetailPage from './MeetingDetailPage';
 import * as mt from '../../lib/api/meetings.api';
 import { getAssignableMembers } from '../../lib/api/projects.api';
+import { pick } from '../../test/pick';
 
 vi.mock('../../lib/api/meetings.api', async (orig) => ({
   ...(await orig<typeof import('../../lib/api/meetings.api')>()),
@@ -84,7 +85,7 @@ describe('MeetingDetailPage', () => {
     const section = await screen.findByRole('region', { name: 'Invite guests' });
     expect(within(section).getByText(/Turned off/)).toBeInTheDocument();
     await user.type(within(section).getByLabelText('Who is it for (optional)'), ' Consultant ');
-    await user.selectOptions(within(section).getByLabelText('Link works for'), '72');
+    await pick(user, within(section).getByLabelText('Link works for'), '3 days');
     await user.click(within(section).getByRole('button', { name: 'Create guest link' }));
     await waitFor(() => expect(mt.createMeetingInvitation).toHaveBeenCalledWith('mt1', { expiresInHours: 72, label: 'Consultant' }));
     const link = await within(section).findByLabelText('Guest link');

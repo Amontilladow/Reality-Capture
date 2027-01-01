@@ -8,6 +8,7 @@ import { Tabs } from '../../../components/ui/Tabs';
 import { Attachment } from './Doc';
 import { useCanEditStandards, useUserName } from './docHooks';
 import type { BackProp, Beam, Confirmable, Edits, Member, ProfileId, Project, Pt } from '../../../lib/forma/types';
+import { Listbox } from '../../../components/ui/Listbox';
 
 type Change = (next: Partial<Project>) => void;
 
@@ -130,12 +131,12 @@ function Import({ onSlab }: { onSlab: (outline: Pt[], openings: Pt[][]) => void 
       {found && (
         <div className="fm-fields">
           <label className="fm-field fm-wide"><span>Slab edge</span>
-            <select value={index} onChange={(e) => setIndex(Number(e.target.value))}>
+            <Listbox aria-label="Slab edge" value={index} onChange={(e) => setIndex(Number(e.target.value))}>
               {found.outlines.slice(0, 40).map((o, i) => <option key={i} value={i}>{o.layer}: {(o.area * unit * unit).toFixed(1)} m²</option>)}
-            </select>
+            </Listbox>
           </label>
-          <label className="fm-field"><span>Openings layer</span><select value={layer} onChange={(e) => setLayer(e.target.value)}>{layers.map((l) => <option key={l}>{l}</option>)}</select></label>
-          <label className="fm-field"><span>Drawing unit</span><select value={unit} onChange={(e) => setUnit(Number(e.target.value))}><option value={0.001}>mm</option><option value={0.01}>cm</option><option value={1}>m</option></select></label>
+          <label className="fm-field"><span>Openings layer</span><Listbox aria-label="Openings layer" value={layer} onChange={(e) => setLayer(e.target.value)}>{layers.map((l) => <option key={l}>{l}</option>)}</Listbox></label>
+          <label className="fm-field"><span>Drawing unit</span><Listbox aria-label="Drawing unit" value={unit} onChange={(e) => setUnit(Number(e.target.value))}><option value={0.001}>mm</option><option value={0.01}>cm</option><option value={1}>m</option></Listbox></label>
           <button type="button" className="btn-secondary fm-wide" onClick={() => { const s = toSlab(found.outlines, index, layer, unit); onSlab(s.outline, s.openings); setFound(null); setMessage(`Outline imported. Openings: ${s.openings.length}. Beams are not read from the drawing; add them below.`); }}>Use this outline</button>
         </div>
       )}
@@ -184,7 +185,7 @@ export function SlabInputs({ project, change }: { project: Project; change: Chan
         <p className="text-sm text-ink-500 fm-wide">A beam runs the full width of the slab, along x or along y.</p>
         {slab.beams.map((b, i) => (
           <div key={i} className="fm-row fm-wide">
-            <label className="fm-field"><span>Runs along</span><select value={b.axis} onChange={(e) => beam(i, { axis: e.target.value as 'x' | 'y' })}><option value="x">y, at x =</option><option value="y">x, at y =</option></select></label>
+            <label className="fm-field"><span>Runs along</span><Listbox aria-label="Runs along" value={b.axis} onChange={(e) => beam(i, { axis: e.target.value as 'x' | 'y' })}><option value="x">y, at x =</option><option value="y">x, at y =</option></Listbox></label>
             <Num label="At (m)" value={b.at} onChange={(v) => beam(i, { at: v })} />
             <Num label="Width (m)" value={b.width} onChange={(v) => beam(i, { width: v })} />
             <Num label="Depth incl. slab (m)" value={b.depth} onChange={(v) => beam(i, { depth: v })} />
@@ -236,9 +237,9 @@ export function LoadInputs({ project, change }: { project: Project; change: Chan
     <>
       <Group title="Design basis" open>
         <label className="fm-field fm-wide"><span>Standard</span>
-          <select value={project.profile} disabled={!mayEdit && !!Object.keys(project.profileEdits ?? {}).length} onChange={(e) => change({ profile: e.target.value as ProfileId, basis: { confirmed: false, source: '' }, profileEdits: undefined, edits: project.edits?.gammaConcrete ? { gammaConcrete: project.edits.gammaConcrete } : {} })}>
+          <Listbox aria-label="Standard" value={project.profile} disabled={!mayEdit && !!Object.keys(project.profileEdits ?? {}).length} onChange={(e) => change({ profile: e.target.value as ProfileId, basis: { confirmed: false, source: '' }, profileEdits: undefined, edits: project.edits?.gammaConcrete ? { gammaConcrete: project.edits.gammaConcrete } : {} })}>
             {Object.entries(PROFILES).map(([id, p]) => <option key={id} value={id}>{p.title}</option>)}
-          </select>
+          </Listbox>
         </label>
         <p className="text-sm text-ink-500 fm-wide">{profile.note}</p>
         {std(gamma, 0.5)}

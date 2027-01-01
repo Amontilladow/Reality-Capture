@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useSlidingPill } from '../../lib/hooks/use-sliding-pill';
 
-export interface PageTab { to: string; label: string; badge?: number }
+export interface PageTab { to: string; label: string; badge?: number; short?: string }
 
 const PILL = '-z-10 inset-0 rounded-full bg-blueprint/10 ring-1 ring-inset ring-blueprint/50';
 
@@ -10,7 +10,7 @@ const PILL = '-z-10 inset-0 rounded-full bg-blueprint/10 ring-1 ring-inset ring-
 // of content (Reports, Drawings, Reality Capture, RFIs) share one sidebar row
 // and this tab bar, so moving between them is one click and the sidebar
 // stays short. Each tab is its own address, so links and Back still work.
-export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
+export function PageTabs({ label, tabs, tight }: { label: string; tabs: PageTab[]; tight?: boolean }) {
   // On a phone the row scrolls sideways; keep the page you are on in sight.
   const nav = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
@@ -21,19 +21,20 @@ export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
     if (row && active) row.scrollLeft = active.offsetLeft - row.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
   }, [pathname]);
   return (
-    <nav ref={nav} aria-label={label} className="chip-row">
+    <nav ref={nav} aria-label={label} className={tight ? 'chip-row max-sm:!gap-0' : 'chip-row'}>
       {tabs.map((t) => (
         <NavLink
           key={t.to}
           to={t.to}
           end
+          aria-label={t.short ? t.label : undefined}
           className={({ isActive }) =>
-            `relative isolate inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${isActive ? 'text-ink-100' : 'text-ink-500 hover:text-ink-100 hover:bg-ink-100/5'}`}
+            `relative isolate inline-flex items-center gap-2 rounded-full px-4 py-2 ${tight ? 'max-sm:px-2' : ''} text-xs font-semibold transition-colors ${isActive ? 'text-ink-100' : 'text-ink-500 hover:text-ink-100 hover:bg-ink-100/5'}`}
         >
           {({ isActive }) => (
             <>
               {isActive && <span aria-hidden="true" data-pill="" className={`pointer-events-none absolute ${PILL}`} />}
-              {t.label}
+              {t.short ? <><span className="sm:hidden">{t.short}</span><span className="max-sm:hidden">{t.label}</span></> : t.label}
               {t.badge ? <span className="rounded-full bg-blueprint/20 px-2 text-xs tabular-nums text-ink-100">{t.badge}</span> : null}
             </>
           )}

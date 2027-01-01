@@ -10,6 +10,7 @@ import { chooseProject, openBlocks, sourceLine, useChosenProject, useDocTables, 
 import { Confirm, Group, Num, StdNum } from './Inputs';
 import { Elevation, Section } from './ScaffoldViews';
 import { Sheets } from './Sheets';
+import { Listbox } from '../../../components/ui/Listbox';
 
 const STORE = 'forma.scaffold.v1';
 const VIEWS = ['Elevation', 'Section', 'Quantities'].map((v) => ({ key: v, label: v }));
@@ -123,9 +124,9 @@ export default function ScaffoldStudio() {
           { label: 'Loads', body: <>
           <Group title="Loads and wind" open>
             <label className="fm-field fm-wide"><span>Imposed load (kN/m²)</span>
-              <select value={l.imposed} onChange={(e) => block('loading', { imposed: Number(e.target.value) })}>
+              <Listbox aria-label="Imposed load (kN/m²)" value={l.imposed} onChange={(e) => block('loading', { imposed: Number(e.target.value) })}>
                 {LOAD_CLASSES.map((v, i) => <option key={v} value={v}>Class {i + 1}: {v} kN/m²</option>)}
-              </select>
+              </Listbox>
             </label>
             <Num label="Platforms at full load" value={l.fullPlatforms} step={1} onChange={(v) => block('loading', { fullPlatforms: v })} />
             <Num label="Platforms at half load" value={l.halfPlatforms} step={1} onChange={(v) => block('loading', { halfPlatforms: v })} />

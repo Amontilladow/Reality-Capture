@@ -17,6 +17,7 @@ import {
   addIncidentUpdate, createIncident, deleteIncident, listDemoRequests, listIncidents, updateDemoRequest,
   type DemoRequest, type DemoStatus, type NewIncident,
 } from '../../lib/api/website-admin.api';
+import { Listbox } from '../../components/ui/Listbox';
 
 // Platform owner > Website: the requests sent from the public "Book a demo" form, and the incidents and
 // maintenance notices shown on the public status page. Visible to the Platform Owner only (the API answers 404
@@ -98,10 +99,10 @@ function DemoCard({ d, highlighted }: { d: DemoRequest; highlighted: boolean }) 
       <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end border-t border-ink-100/10 pt-4">
         <div>
           <label htmlFor={`status-${d.id}`} className="field-label">Status</label>
-          <select id={`status-${d.id}`} className="field-input" value={d.status} disabled={save.isPending}
+          <Listbox id={`status-${d.id}`} className="field-input" value={d.status} disabled={save.isPending}
             onChange={(e) => save.mutate({ status: e.target.value as DemoStatus })}>
             {Object.entries(DEMO_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-          </select>
+          </Listbox>
         </div>
         <div>
           <label htmlFor={`notes-${d.id}`} className="field-label">Your notes</label>
@@ -172,15 +173,15 @@ function NewIncidentForm({ onDone }: { onDone: () => void }) {
       </div>
       <div>
         <label htmlFor="inc-impact" className="field-label">Impact</label>
-        <select id="inc-impact" className="field-input" value={impact} onChange={(e) => setImpact(e.target.value as IncidentImpact)}>
+        <Listbox id="inc-impact" className="field-input" value={impact} onChange={(e) => setImpact(e.target.value as IncidentImpact)}>
           {IMPACTS.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
-        </select>
+        </Listbox>
       </div>
       <div>
         <label htmlFor="inc-status" className="field-label">Status</label>
-        <select id="inc-status" name="status" className="field-input" key={impact} defaultValue={flow[0]}>
+        <Listbox id="inc-status" name="status" className="field-input" key={impact} defaultValue={flow[0]}>
           {flow.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-        </select>
+        </Listbox>
       </div>
       <fieldset className="sm:col-span-2">
         <legend className="field-label">Affected parts <span className="text-danger">*</span></legend>
@@ -258,9 +259,9 @@ function IncidentCard({ i }: { i: Incident }) {
         onSubmit={(e) => { e.preventDefault(); if (message.trim().length >= 3) update.mutate(); }}>
         <div>
           <label htmlFor={`st-${i.id}`} className="field-label">New status</label>
-          <select id={`st-${i.id}`} className="field-input" value={status} onChange={(e) => setStatus(e.target.value as IncidentStatus)}>
+          <Listbox id={`st-${i.id}`} className="field-input" value={status} onChange={(e) => setStatus(e.target.value as IncidentStatus)}>
             {flow.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-          </select>
+          </Listbox>
         </div>
         <div>
           <label htmlFor={`msg-${i.id}`} className="field-label">Update for customers</label>
