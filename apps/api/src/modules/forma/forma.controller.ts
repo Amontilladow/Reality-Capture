@@ -46,10 +46,12 @@ export class FormaController {
   @Get('files/url')
   @ApiOperation({ summary: 'Get a short-lived download link for a supporting document' })
   async fileUrl(@CurrentUser() u: AuthenticatedUser, @Query('key') key: string, @Query('name') name: string) {
+    // A repeated query parameter arrives as a list.
+    if (typeof key !== 'string' || (name !== undefined && typeof name !== 'string')) throw new BadRequestException('Invalid file request.');
     assertStorageKeyOwnedBy(key, u.companyId, SLOT, ['documents']);
     // Pictures are read in place (the report shows them); everything else is sent as a download.
     const picture = ['jpg', 'jpeg', 'png'].includes(fileExtensionOf(key));
-    return ok({ url: picture ? await this.storage.getReadUrl(key) : await this.storage.getDownloadUrl(key, String(name || 'document')) });
+    return ok({ url: picture ? await this.storage.getReadUrl(key) : await this.storage.getDownloadUrl(key, name || 'document') });
   }
 
   @Get('release')

@@ -96,6 +96,11 @@ describe('FORMA supporting documents', () => {
     storage.getDownloadUrl.mockClear();
   });
 
+  it('refuses a repeated query parameter', async () => {
+    await expect(ctrl.fileUrl(u, ['c1/documents/forma/x.pdf'] as never, 'x')).rejects.toThrow('Invalid');
+    await expect(ctrl.fileUrl(u, 'c1/documents/forma/x.pdf', ['a', 'b'] as never)).rejects.toThrow('Invalid');
+  });
+
   it('refuses a key from another company or another area', async () => {
     for (const key of ['c2/documents/forma/x.pdf', 'c1/documents/other-project/x.pdf', 'c1/avatars/forma/x.pdf']) {
       await expect(ctrl.fileUrl(u, key, 'x')).rejects.toThrow();
