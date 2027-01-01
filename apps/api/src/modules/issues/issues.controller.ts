@@ -41,13 +41,9 @@ export class IssuesController {
     private readonly dashboard: IssueDashboardService,
   ) {}
 
-  // Previously ungated: the owner's org-category matrix scopes issue
-  // creation to Construction Team/Engineering Team/QAQC Team/Subcontractor
-  // (and Engineering Manager, always); Management/Document Control are now
-  // restricted here. No fallbackPermissions; no discretionary
-  // grant for "create an issue" existed to preserve.
+  // Every team member except management raises issues (the 'issues' row of the category matrix).
   @Post()
-  @RequireCategoryAction('issues_snags', 'create')
+  @RequireCategoryAction('issues', 'create')
   @ApiOperation({ summary: 'Create a new issue' })
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateIssueDto) {
     return ok(await this.svc.create(u.companyId, pid, u.id, dto));
@@ -195,7 +191,7 @@ export class IssuesController {
   }
 
   @Patch(':id')
-  @RequireCategoryAction('issues_snags', 'edit', 'manage_issues')
+  @RequireCategoryAction('issues', 'edit', 'manage_issues')
   async update(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateIssueDto) {
     return ok(await this.svc.update(u.companyId, pid, id, u.id, dto));
   }

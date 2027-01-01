@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ProjectMember } from '../../lib/api/projects.api';
 import type { IssueDetailItem } from '../../lib/api/issues.api';
 
-vi.mock('../../lib/api/issues.api', () => ({ createIssue: vi.fn(), updateIssue: vi.fn(), addEvidenceCapture: vi.fn() }));
+vi.mock('../../lib/api/issues.api', () => ({ createIssue: vi.fn(), updateIssue: vi.fn(), addEvidenceCapture: vi.fn(), uploadIssueAttachment: vi.fn() }));
 vi.mock('../../lib/api/captures.api', () => ({ uploadCapture: vi.fn() }));
 vi.mock('../hierarchy/BuildingLevelRoomPicker', () => ({
   BuildingLevelRoomPicker: ({ onChange }: { onChange: (v: unknown) => void }) => (
@@ -99,10 +99,10 @@ describe('IssueFormModal', () => {
     const b = new File(['b'], 'b.jpg', { type: 'image/jpeg' });
     const c = new File(['c'], 'c.jpg', { type: 'image/jpeg' });
     fireEvent.change(input, { target: { files: [a, b, c] } });
-    expect(screen.getByText('Photos (3)')).toBeInTheDocument();
+    expect(screen.getByText('Photos, videos and documents (3)')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove c.jpg' }));
     expect(URL.revokeObjectURL).toHaveBeenCalled();
-    expect(screen.getByText('Photos (2)')).toBeInTheDocument();
+    expect(screen.getByText('Photos, videos and documents (2)')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create issue' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(uploadCapture).toHaveBeenNthCalledWith(1, 'p1', a, { captureType: 'photo_standard', locationId: undefined, title: 'Evidence: Crack' });
@@ -120,7 +120,22 @@ describe('IssueFormModal', () => {
     fireEvent.change(input, { target: { files: [new File(['a'], 'a.jpg', { type: 'image/jpeg' })] } });
     await user.click(screen.getByRole('button', { name: 'Create issue' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(show).toHaveBeenCalledWith(expect.stringContaining('Issue saved, but 1 of 1 photo(s) could not be attached: Network down.'), 'danger');
+    expect(show).toHaveBeenCalledWith(expect.stringContaining('Issue saved, but 1 of 1 file(s) could not be attached: Network down.'), 'danger');
+  });
+
+  it('attaches videos and scanned documents to the new issue as files', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    wrap(<IssueFormModal open onClose={onClose} projectId="p1" members={members} hierarchy={[]} draftValues={{ title: 'Crack', discipline: 'CIV', deadline: '2026-12-31' }} />);
+    const input = document.body.querySelector('input[type="file"][multiple]') as HTMLInputElement;
+    const video = new File(['v'], 'site.mp4', { type: 'video/mp4' });
+    const scan = new File(['s'], 'note.pdf', { type: 'application/pdf' });
+    fireEvent.change(input, { target: { files: [video, scan] } });
+    await user.click(screen.getByRole('button', { name: 'Create issue' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(api.uploadIssueAttachment).toHaveBeenNthCalledWith(1, 'p1', 'iss-1', video);
+    expect(api.uploadIssueAttachment).toHaveBeenNthCalledWith(2, 'p1', 'iss-1', scan);
+    expect(uploadCapture).not.toHaveBeenCalled();
   });
 
   it('edits an existing issue via updateIssue, without type or photo fields', async () => {
@@ -133,7 +148,7 @@ describe('IssueFormModal', () => {
     wrap(<IssueFormModal open onClose={onClose} projectId="p1" members={members} hierarchy={[]} issue={issue} />);
     expect(screen.getByText('Edit issue')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Type' })).not.toBeInTheDocument();
-    expect(screen.queryByText('+ Add photo')).not.toBeInTheDocument();
+    expect(screen.queryByText('+ Add file')).not.toBeInTheDocument();
     const title = screen.getByLabelText('Title *');
     expect(title).toHaveValue('Old title');
     await user.clear(title);

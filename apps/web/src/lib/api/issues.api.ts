@@ -224,12 +224,15 @@ export function addEvidenceCapture(projectId: string, issueId: string, captureId
 
 export interface IssueEvidence {
   id: string;
-  captureId: string;
-  isPrimary: boolean;
+  /** Set for a linked capture; a file attached to the issue has fileName and fileUrl instead. */
+  captureId?: string;
+  fileName?: string;
+  fileUrl?: string;
+  isPrimary?: boolean;
   caption?: string;
   createdAt: string;
-  captureType: string;
-  capturedAt: string;
+  captureType?: string;
+  capturedAt?: string;
   title?: string;
   addedByName: string;
   thumbnailUrl?: string;

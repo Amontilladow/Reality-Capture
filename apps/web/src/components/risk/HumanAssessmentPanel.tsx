@@ -136,7 +136,7 @@ export function HumanAssessmentPanel({ projectId, risk, nodeType, entityId, onCh
               {RISK_DRIVERS.map((d) => <option key={d} value={d}>{RISK_DRIVER_LABELS[d]}</option>)}
             </Listbox>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {previewScore !== null ? (
               <span className="text-sm text-ink-300">
                 Risk Score <span className="font-semibold tabular-nums">{previewScore}</span> / 25
@@ -144,7 +144,7 @@ export function HumanAssessmentPanel({ projectId, risk, nodeType, entityId, onCh
             ) : (
               <span className="text-xs text-ink-500">Select probability and impact to see the score.</span>
             )}
-            <button onClick={() => mutation.mutate()} disabled={!canSave || mutation.isPending} className="btn-primary !px-2 !py-2 ml-auto">
+            <button onClick={() => mutation.mutate()} disabled={!canSave || mutation.isPending} className="btn-primary shrink-0 !px-4 !py-2 ml-auto">
               {mutation.isPending ? 'Saving…' : 'Save assessment'}
             </button>
           </div>

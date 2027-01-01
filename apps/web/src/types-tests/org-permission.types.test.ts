@@ -26,8 +26,11 @@ describe('org-permission.types matrix shape', () => {
     }
   });
 
-  it('view_only only ever views', () => {
-    for (const m of ORG_MODULES) {
+  it('view_only only ever views, apart from raising and editing issues', () => {
+    for (const a of ['create', 'view', 'edit'] as const) expect(categoryCan('view_only', 'issues', a)).toBe(true);
+    for (const a of ['approve', 'close'] as const) expect(categoryCan('view_only', 'issues', a)).toBe(false);
+    expect(categoryCan('management', 'issues', 'create')).toBe(false);
+    for (const m of ORG_MODULES.filter((x) => x !== 'issues')) {
       expect(categoryCan('view_only', m, 'view')).toBe(true);
       for (const a of ['create', 'edit', 'approve', 'close'] as const) expect(categoryCan('view_only', m, a)).toBe(false);
     }

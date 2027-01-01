@@ -14,9 +14,9 @@ import type { ForceStatusDto } from './dto/force-status.dto';
 import type { BulkCloseIssuesDto } from './dto/bulk-close-issues.dto';
 import type { IssueAttachmentUploadUrlDto } from './dto/issue-attachment-upload-url.dto';
 import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
-import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
+import { checkStorageQuota } from '../subscription/storage-quota';
 import {
-  COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, isFinalIssueStatus,
+  COMPANY_ROLE_WEIGHT, ISSUE_EVIDENCE_EXTENSIONS, ISSUE_FILE_EXTENSIONS, issueFileMaxBytes, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, isFinalIssueStatus,
   type IssueListQuery, type CompanyRole, type IssueViewerActions, type IssueListItem,
   type Issue, type IssueDetailItem,
 } from '@engineeringos/types';
@@ -49,6 +49,11 @@ function closedIssueError() {
     message: 'This issue is verified and closed. It cannot be reopened or reassigned; raise a new issue if the problem comes back.',
   });
 }
+
+const evidenceRequired = () => new BadRequestException({
+  code: 'EVIDENCE_REQUIRED',
+  message: 'Closing an issue requires at least one photo, video or scanned document attached to it.',
+});
 
 @Injectable()
 export class IssuesService {
@@ -496,13 +501,8 @@ export class IssuesService {
       });
     }
 
-    const evidenceCaptureId = await this.getEvidenceCaptureId(companyId, issueId);
-    if (!evidenceCaptureId) {
-      throw new BadRequestException({
-        code: 'EVIDENCE_REQUIRED',
-        message: 'Closing an issue requires at least one photo or capture attached as evidence.',
-      });
-    }
+    const evidence = await this.findEvidence(companyId, issueId);
+    if (!evidence) throw evidenceRequired();
 
     const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET
@@ -520,7 +520,7 @@ export class IssuesService {
       activityType: 'status_change',
       fromValue: existing.status,
       toValue: 'closed',
-      captureId: evidenceCaptureId,
+      captureId: evidence.captureId,
     });
 
     await this.closeOutPendingNotifications(companyId, issueId);
@@ -653,19 +653,46 @@ export class IssuesService {
     return this.projectAuth.hasProjectPermission({ companyId, id: userId, companyRole: userRole }, projectId, 'manage_issues');
   }
 
-  // The capture that justifies closing this issue, for the closure's
-  // own audit-trail row (issue_activities.capture_id): the primary
-  // evidence photo if one was marked, else the most recently attached one.
-  // Returns null when no evidence exists at all, which callers treat as
-  // "closure not allowed."
-  private async getEvidenceCaptureId(companyId: string, issueId: string): Promise<string | null> {
+  // What justifies closing this issue: a linked capture (the primary one if marked, else the latest; it is named on
+  // the closure's audit row), or a photo, video or scanned document attached to the issue. null = no closing.
+  private async findEvidence(companyId: string, issueId: string): Promise<{ captureId?: string } | null> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
-      SELECT capture_id FROM issue_captures
-      WHERE issue_id = ${issueId} AND company_id = ${companyId}
-      ORDER BY is_primary DESC, created_at DESC
+      SELECT capture_id FROM (
+        SELECT capture_id, is_primary, created_at FROM issue_captures
+        WHERE issue_id = ${issueId} AND company_id = ${companyId}
+        UNION ALL
+        SELECT NULL::uuid, false, created_at FROM issue_activities
+        WHERE issue_id = ${issueId} AND company_id = ${companyId}
+          AND lower(substring(attachment_name from '[^.]*$')) = ANY(${[...ISSUE_EVIDENCE_EXTENSIONS]})
+      ) evidence
+      ORDER BY is_primary DESC, (capture_id IS NOT NULL) DESC, created_at DESC
       LIMIT 1
     `);
-    return (row?.captureId as string | undefined) ?? null;
+    return row ? { captureId: (row.captureId as string | null) ?? undefined } : null;
+  }
+
+  // Proof of the fix, attached after the issue was raised or last sent back: a photo, video or scan by the person
+  // submitting, or a remedy PDF (a revised sequence, a new construction joint detail) from a colleague other than the
+  // person who raised it. The raiser's own attachments describe the problem, not the work done.
+  private async hasCompletionProof(companyId: string, issueId: string, userId: string): Promise<boolean> {
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      WITH since AS (
+        SELECT COALESCE(
+          (SELECT max(created_at) FROM issue_activities WHERE issue_id = ${issueId} AND company_id = ${companyId} AND activity_type = 'reopened'),
+          (SELECT created_at FROM issues WHERE id = ${issueId} AND company_id = ${companyId})
+        ) AS at
+      )
+      SELECT 1 AS ok FROM issue_captures, since
+        WHERE issue_id = ${issueId} AND company_id = ${companyId} AND added_by = ${userId} AND created_at > since.at
+      UNION ALL
+      SELECT 1 FROM issue_activities a, since
+        WHERE a.issue_id = ${issueId} AND a.company_id = ${companyId} AND a.created_at > since.at
+          AND lower(substring(a.attachment_name from '[^.]*$')) = ANY(${[...ISSUE_EVIDENCE_EXTENSIONS]})
+          AND (a.performed_by = ${userId} OR (lower(a.attachment_name) LIKE '%.pdf'
+            AND a.performed_by <> (SELECT created_by FROM issues WHERE id = ${issueId} AND company_id = ${companyId})))
+      LIMIT 1
+    `);
+    return Boolean(row);
   }
 
   // The evidence photos attached to this issue, for the close-out UI to
@@ -687,12 +714,26 @@ export class IssuesService {
       WHERE ic.issue_id = ${issueId} AND ic.company_id = ${companyId}
       ORDER BY ic.is_primary DESC, ic.created_at DESC
     `);
-    const keys = rows.flatMap(r => [r.thumbnailKey, r.originalKey].filter(Boolean)) as string[];
+    const files = await this.db.withTenant(companyId, sql => sql`
+      SELECT a.id, a.attachment_name, a.attachment_url, a.created_at, u.first_name || ' ' || u.last_name AS added_by_name
+      FROM issue_activities a
+      JOIN users u ON u.id = a.performed_by
+      WHERE a.issue_id = ${issueId} AND a.company_id = ${companyId}
+        AND lower(substring(a.attachment_name from '[^.]*$')) = ANY(${[...ISSUE_EVIDENCE_EXTENSIONS]})
+      ORDER BY a.created_at DESC
+    `);
+    const keys = [...rows.flatMap(r => [r.thumbnailKey, r.originalKey]), ...files.map(f => f.attachmentUrl)].filter(Boolean) as string[];
     const urlMap = await this.storage.resolveUrls(keys);
-    return rows.map(r => ({
-      ...r,
-      thumbnailUrl: (r.thumbnailKey ? urlMap.get(r.thumbnailKey as string) : undefined) ?? urlMap.get(r.originalKey as string),
-    }));
+    return [
+      ...rows.map(r => ({
+        ...r,
+        thumbnailUrl: (r.thumbnailKey ? urlMap.get(r.thumbnailKey as string) : undefined) ?? urlMap.get(r.originalKey as string),
+      })),
+      ...files.map(f => ({
+        id: f.id, createdAt: f.createdAt, addedByName: f.addedByName,
+        fileName: f.attachmentName, fileUrl: urlMap.get(f.attachmentUrl as string),
+      })),
+    ];
   }
 
   // ── Add evidence capture ──────────────────────────────────────────────────
@@ -880,6 +921,9 @@ export class IssuesService {
     if (text.length < 5) {
       throw new BadRequestException({ code: 'CORRECTIVE_ACTION_REQUIRED', message: 'Describe the corrective action that was taken.' });
     }
+    if (!(await this.hasCompletionProof(companyId, issueId, userId))) {
+      throw new BadRequestException({ code: 'EVIDENCE_REQUIRED', message: 'Attach a photo or video of the completed work, or the remedy document as a PDF, then submit.' });
+    }
     const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET status = 'pending_verification', updated_at = NOW()
       WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -983,15 +1027,10 @@ export class IssuesService {
 
     // The force-status path is @Roles-gated to the same approvers close()
     // requires, and closing through it needs evidence just the same.
-    let evidenceCaptureId: string | null = null;
+    let evidence: { captureId?: string } | null = null;
     if (isClosing) {
-      evidenceCaptureId = await this.getEvidenceCaptureId(companyId, issueId);
-      if (!evidenceCaptureId) {
-        throw new BadRequestException({
-          code: 'EVIDENCE_REQUIRED',
-          message: 'Closing an issue requires at least one photo or capture attached as evidence.',
-        });
-      }
+      evidence = await this.findEvidence(companyId, issueId);
+      if (!evidence) throw evidenceRequired();
     }
 
     const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
@@ -1008,7 +1047,7 @@ export class IssuesService {
       activityType: 'status_force',
       fromValue: existing.status,
       toValue: dto.status,
-      captureId: evidenceCaptureId ?? undefined,
+      captureId: evidence?.captureId,
     });
 
     if (dto.status !== existing.status) {
@@ -1044,14 +1083,16 @@ export class IssuesService {
       const targets = await sql`
         SELECT i.id, i.status, i.issue_number,
           (SELECT ic.capture_id FROM issue_captures ic WHERE ic.issue_id = i.id AND ic.company_id = ${companyId}
-           ORDER BY ic.is_primary DESC, ic.created_at DESC LIMIT 1) AS evidence_capture_id
+           ORDER BY ic.is_primary DESC, ic.created_at DESC LIMIT 1) AS evidence_capture_id,
+          EXISTS (SELECT 1 FROM issue_activities a WHERE a.issue_id = i.id
+            AND lower(substring(a.attachment_name from '[^.]*$')) = ANY(${[...ISSUE_EVIDENCE_EXTENSIONS]})) AS has_file
         FROM issues i
         WHERE i.id = ANY(${dto.issueIds}::uuid[])
           AND i.project_id = ${projectId} AND i.company_id = ${companyId}
           AND i.status <> 'closed'
           AND ${isAdmin}
       `;
-      const withEvidence = targets.filter(t => t.evidenceCaptureId);
+      const withEvidence = targets.filter(t => t.evidenceCaptureId || t.hasFile);
       if (withEvidence.length === 0) return { closed: 0, issueIds: [], skipped: dto.issueIds.length };
 
       const ids = withEvidence.map(t => t.id as string);
@@ -1095,9 +1136,12 @@ export class IssuesService {
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: IssueAttachmentUploadUrlDto) {
     await assertProjectInCompany(this.db, companyId, projectId);
 
+    const quota = await checkStorageQuota(this.db, companyId, dto.sizeBytes);
+    if (!quota.allowed) throw new ForbiddenException(quota.reason);
+
     return presignAttachmentUpload(this.storage, {
       companyId, projectId, folder: 'issues', filename: dto.filename, sizeBytes: dto.sizeBytes,
-      allowedExtensions: ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS, maxBytes: ISSUE_ATTACHMENT_MAX_SIZE,
+      allowedExtensions: new Set(ISSUE_FILE_EXTENSIONS), maxBytes: issueFileMaxBytes(dto.filename),
     });
   }
 
@@ -1116,7 +1160,7 @@ export class IssuesService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['issues']);
-    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, ISSUE_ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, issueFileMaxBytes(dto.storageKey), { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
     return this.db.withTenant(companyId, async (sql) => {
       const [activity] = await sql`

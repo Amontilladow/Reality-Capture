@@ -12,7 +12,7 @@ describe('what each role may do', () => {
     ['lead@a.test', 201, 201, 201, 201],
     ['control@a.test', 201, 403, 201, 201],
     ['builder@a.test', 201, 403, 403, 403],
-    ['client@a.test', 403, 403, 403, 403],
+    ['client@a.test', 201, 403, 403, 403],
     ['member@a.test', 201, 403, 403, 403],
   ])('%s', async (email, raiseIssue, addDocument, uploadDrawing, uploadModel) => {
     const s = await signIn(email);

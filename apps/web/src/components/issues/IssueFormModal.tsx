@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { IssueType, IssuePriority, IssueDiscipline, IssueCategory, ProjectRole, CompanyRole } from '@engineeringos/types';
+import { ISSUE_EVIDENCE_ACCEPT } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
 import { HelpLink } from '../help/HelpLink';
-import { createIssue, updateIssue, addEvidenceCapture, type IssueDetailItem } from '../../lib/api/issues.api';
+import { createIssue, updateIssue, addEvidenceCapture, uploadIssueAttachment, type IssueDetailItem } from '../../lib/api/issues.api';
 import { uploadCapture } from '../../lib/api/captures.api';
 import type { CameraVector } from '../bim-viewer/BimViewer';
 import type { ProjectMember } from '../../lib/api/projects.api';
@@ -159,6 +160,13 @@ export function IssueFormModal({
         let attached = 0;
         try {
           for (const { file } of photos) {
+            // Photos from people who hold captures stay linked to the place; everything else is a file on the issue.
+            if (!file.type.startsWith('image/') || !can.snagsCreate) {
+              await uploadIssueAttachment(projectId, created.id, file);
+              attached += 1;
+              setUploadProgress((p) => (p ? { ...p, done: p.done + 1 } : p));
+              continue;
+            }
             const capture = await uploadCapture(projectId, file, {
               captureType: 'photo_standard',
               ...(can.capturesCreate ? {} : { origin: 'issue_evidence' as const }),
@@ -172,7 +180,7 @@ export function IssueFormModal({
           }
         } catch (err) {
           useToastStore.getState().show(
-            `Issue saved, but ${photos.length - attached} of ${photos.length} photo(s) could not be attached: ${apiErrorMessage(err)} Open the issue to add them.`,
+            `Issue saved, but ${photos.length - attached} of ${photos.length} file(s) could not be attached: ${apiErrorMessage(err)} Open the issue to add them.`,
             'danger',
           );
         }
@@ -299,14 +307,14 @@ export function IssueFormModal({
         {!isEdit && (
           <div>
             <div className="flex items-center justify-between">
-              <label className="field-label">Photos {photos.length > 0 ? `(${photos.length})` : ''}</label>
+              <label className="field-label">Photos, videos and documents {photos.length > 0 ? `(${photos.length})` : ''}</label>
               <button
                 type="button"
                 className="text-xs text-accent-400 hover:text-accent-300"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={mutation.isPending}
               >
-                + Add photo
+                + Add file
               </button>
               <TakePhotoButton
                 className="text-xs text-accent-400 hover:text-accent-300 ml-4"
@@ -316,7 +324,7 @@ export function IssueFormModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept={ISSUE_EVIDENCE_ACCEPT}
                 // No `capture` attribute: that forces mobile browsers
                 // straight into the camera with no option to pick an
                 // existing photo. Leaving it off is what makes the browser
@@ -331,13 +339,15 @@ export function IssueFormModal({
               />
             </div>
             {photos.length === 0 && (
-              <p className="text-xs text-ink-500 mt-2">{reality ? 'Optional: attach photos as evidence. They stay with this issue; open one in Reality Capture to add it to the library.' : 'Optional: attach photos as evidence. They’ll also appear in the project’s Captures tab.'}</p>
+              <p className="text-xs text-ink-500 mt-2">{reality ? 'Optional: attach photos, videos or scanned documents as evidence. They stay with this issue; open one in Reality Capture to add it to the library.' : 'Optional: attach photos, videos or scanned documents as evidence. They’ll also appear in the project’s Captures tab.'}</p>
             )}
             {photos.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-2">
                 {photos.map(({ file, previewUrl }, i) => (
                   <div key={`${file.name}-${i}`} className="relative w-16 h-16 rounded overflow-hidden border border-base-600 shrink-0">
-                    <img src={previewUrl} alt={file.name} className="w-full h-full object-cover" />
+                    {file.type.startsWith('image/')
+                      ? <img src={encodeURI(previewUrl)} alt={file.name} className="w-full h-full object-cover" />
+                      : <span className="w-full h-full flex items-center justify-center text-xs uppercase text-ink-300">{file.name.split('.').pop()}</span>}
                     <button
                       type="button"
                       onClick={() => setPhotos((prev) => {
