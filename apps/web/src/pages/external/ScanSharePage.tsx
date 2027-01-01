@@ -74,7 +74,13 @@ interface Prefs { quality: ExportQuality; ocr: boolean; language: OcrLanguage }
 function loadPrefs(): Prefs {
   const prefs: Prefs = { quality: 'standard', ocr: true, language: 'eng+ara' };
   try {
-    return { ...prefs, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
+    // Only values this version knows: anything else would break every export until the browser data is cleared.
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
+    return {
+      quality: EXPORT_QUALITIES.find((q) => q.id === saved.quality)?.id ?? prefs.quality,
+      ocr: typeof saved.ocr === 'boolean' ? saved.ocr : prefs.ocr,
+      language: OCR_LANGUAGES.find((l) => l.id === saved.language)?.id ?? prefs.language,
+    };
   } catch {
     return prefs;
   }

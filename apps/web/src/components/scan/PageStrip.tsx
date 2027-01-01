@@ -28,7 +28,8 @@ export function PageStrip({ pages, selectedId, disabled, onSelect, onReorder }: 
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // A short hold, so that swiping the strip still scrolls it.
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // Space picks a page up; Enter is left to select it.
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] } }),
   );
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;

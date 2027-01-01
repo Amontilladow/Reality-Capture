@@ -173,6 +173,13 @@ describe('ScanSharePage', () => {
     expect(screen.getByRole('link', { name: 'Open the Hub' })).toHaveAttribute('href', '/projects/p1/site-drawings');
   });
 
+  it('ignores saved settings it does not know, instead of failing every export', async () => {
+    localStorage.setItem('m4os.scan.prefs', JSON.stringify({ language: 'xxx', quality: 'huge', ocr: 'yes' }));
+    await addOnePage();
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF (1)' }));
+    await waitFor(() => expect(createOcrEngine).toHaveBeenLastCalledWith('eng+ara'));
+  });
+
   it('reads each page once, and not at all when OCR is off', async () => {
     await addOnePage();
     const download = screen.getByRole('button', { name: 'Download PDF (1)' });
