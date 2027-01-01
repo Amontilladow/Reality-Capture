@@ -8,6 +8,7 @@ import { useWebVitalsGate } from './lib/hooks/use-web-vitals-gate';
 import { LegacyWorkforceRedirect } from './components/LegacyWorkforceRedirect';
 import { RouteLoading } from './components/RouteLoading';
 import { RequireSuperAdmin } from './components/RequireSuperAdmin';
+import { RequirePlatformOwner } from './components/RequirePlatformOwner';
 import { useAuthStore } from './store/auth.store';
 import { usePlatformOwnerStatus } from './lib/hooks/use-platform-owner';
 import { isOwnerEntryHost, ownerEntryTarget, OWNER_HOME } from './lib/owner-entry';
@@ -268,7 +269,7 @@ export default function App() {
             <Route path="/projects/:projectId/my-calendar" element={<MyCalendarPage />} />
             <Route path="/projects/:projectId/saved" element={<SavedItemsPage />} />
             <Route path="/projects/workforce" element={<RequireSuperAdmin><WorkforcePage /></RequireSuperAdmin>} />
-            <Route path="/projects/developer" element={<RequireSuperAdmin><DeveloperSettingsPage /></RequireSuperAdmin>} />
+            <Route path="/projects/developer" element={<RequireSuperAdmin><RequirePlatformOwner><DeveloperSettingsPage /></RequirePlatformOwner></RequireSuperAdmin>} />
             <Route path="/projects/sharepoint-integration" element={<RequireSuperAdmin><SharePointIntegrationPage /></RequireSuperAdmin>} />
             <Route path="/projects/email-intake" element={<RequireSuperAdmin><MailIntakePage /></RequireSuperAdmin>} />
             <Route path="/projects/ai-settings" element={<AiSettingsPage />} />

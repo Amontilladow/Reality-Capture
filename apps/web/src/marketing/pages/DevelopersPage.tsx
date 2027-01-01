@@ -204,7 +204,7 @@ export default function DevelopersPage() {
         <article className="panel p-6 sm:p-10 space-y-10 min-w-0">
           <Section id="quick-start" title="Quick start">
             <ol className="list-decimal pl-6 space-y-2">
-              <li>A super admin of your company opens <strong className="text-ink-100">Company settings &gt; Public API keys</strong> in M4OS, creates a key and chooses the projects it may read. The key is shown once: copy it into your secret store.</li>
+              <li>Ask M4OS for a key through <strong className="text-ink-100">Contact &amp; support</strong>, naming the projects it may read. The key is shown once when created: copy it into your secret store.</li>
               <li>Send it in the <C>X-API-Key</C> header of every request.</li>
               <li>Read the first page of projects, then the issues, captures or progress of any project the key may read.</li>
             </ol>
@@ -214,7 +214,7 @@ export default function DevelopersPage() {
 
           <Section id="authentication" title="Authentication">
             <p>Every request needs a company API key in the <C>X-API-Key</C> header. There is no anonymous access and no access across companies: a key only ever reads its own company’s data.</p>
-            <p>Each key is limited to the projects chosen when it was created. Asking for any other project answers <C>403</C>. A super admin can revoke a key at any time in <strong className="text-ink-100">Company settings</strong>; a revoked key answers <C>401</C> straight away.</p>
+            <p>Each key is limited to the projects chosen when it was created. Asking for any other project answers <C>403</C>. M4OS can revoke a key at any time; a revoked key answers <C>401</C> straight away.</p>
             <p>Keep keys on your server. Never put one in a web page, a mobile app or a public repository.</p>
           </Section>
 

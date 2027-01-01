@@ -109,7 +109,7 @@ export function buildServerCard(mcpUrl: string): Json {
         headers: [
           {
             name: 'X-API-Key',
-            description: 'Company API key, created by a super admin in M4OS under Company settings > Public API keys.',
+            description: 'Company API key, issued by M4OS (ask through Contact & support).',
             isRequired: true,
             isSecret: true,
           },

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { companyNav, phoneTabs, projectNav, settingsNavGroup, type NavViewer } from './nav-config';
+import { companyNav, phoneTabs, projectNav, settingsNavGroup, sidebarNav, type NavViewer } from './nav-config';
 import { duplicateNavTargets, type NavGroup } from './nav-visibility';
 
 const member: NavViewer = { owner: { isOwner: false, engineeringToolsPublic: false }, toolboxRole: false, isSuperAdmin: false };
@@ -28,8 +28,18 @@ describe('sidebar configuration', () => {
     expect(targets(projectNav(owner, false))).toContain('reality');
   });
   it('lists the admin settings, and Email intake while it is on, for a super admin only', () => {
-    expect(settingsNavGroup(false, true).items.map((i) => i.to)).toEqual(['ai-settings', 'email-settings', 'contact']);
-    expect(settingsNavGroup(true, false).items.map((i) => i.to)).toEqual(['ai-settings', 'email-settings', 'contact', 'developer', 'sharepoint-integration']);
-    expect(settingsNavGroup(true, true).items.map((i) => i.to)).toContain('email-intake');
+    expect(settingsNavGroup(false, true, false).items.map((i) => i.to)).toEqual(['ai-settings', 'email-settings', 'contact']);
+    expect(settingsNavGroup(true, false, true).items.map((i) => i.to)).toEqual(['ai-settings', 'email-settings', 'contact', 'developer', 'sharepoint-integration']);
+    expect(settingsNavGroup(true, true, true).items.map((i) => i.to)).toContain('email-intake');
+  });
+  it('keeps Company settings from a super admin who is not the platform owner', () => {
+    expect(settingsNavGroup(true, false, false).items.map((i) => i.to)).toEqual(['ai-settings', 'email-settings', 'contact', 'sharepoint-integration']);
+  });
+  it('puts the project list above every project menu, listing nothing twice', () => {
+    for (const viewer of [member, owner]) {
+      expect(sidebarNav(viewer, false)[0].items[0].href).toBe('/projects');
+      expect(duplicateNavTargets(sidebarNav(viewer, false))).toEqual([]);
+    }
+    expect(targets(sidebarNav(member, false)).filter((t) => /vault|companies|future-updates|website/.test(t))).toEqual([]);
   });
 });
