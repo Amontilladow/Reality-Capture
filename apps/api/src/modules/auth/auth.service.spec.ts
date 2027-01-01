@@ -1,3 +1,4 @@
+import * as argon2 from 'argon2';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type { DatabaseService } from '../../database/database.service';
@@ -132,5 +133,37 @@ describe('AuthService.forgotPassword', () => {
   it('still resolves successfully (never throws) when email sending fails -- SMTP down/unconfigured must not surface to the caller', async () => {
     const { svc } = makeService({ userExists: true, sendSucceeds: false });
     await expect(svc.forgotPassword('pat@aecom.com')).resolves.toBeUndefined();
+  });
+});
+
+describe('AuthService.login with one address in two companies', () => {
+  const account = async (id: string, password: string, extra: Record<string, unknown> = {}) => ({
+    id, companyId: `company-${id}`, companyRole: 'site_engineer', email: 'pat@aecom.com', firstName: 'Pat', lastName: 'Lee',
+    isActive: true, companyActive: true, emailVerified: true, passwordHash: await argon2.hash(password), ...extra,
+  });
+
+  function makeService(rows: unknown[]) {
+    const db = {
+      withSystemBypass: jest.fn((fn: (sql: unknown) => unknown) => fn(jest.fn().mockResolvedValue(rows))),
+      withTenant: jest.fn((_c: string, fn: (sql: unknown) => unknown) => fn(jest.fn().mockResolvedValue([]))),
+    };
+    return new AuthService(
+      db as unknown as DatabaseService,
+      { sign: jest.fn(() => 'access') } as unknown as JwtService,
+      { get: jest.fn() } as unknown as ConfigService,
+      {} as unknown as EmailService,
+    );
+  }
+
+  it('signs in to the account whose password was given, not simply the first one', async () => {
+    const svc = makeService([await account('stranger', 'someone-elses-password'), await account('owner', 'my-own-password')]);
+    const result = await svc.login({ email: 'pat@aecom.com', password: 'my-own-password' });
+    expect(result.user.id).toBe('owner');
+  });
+
+  it('does not say that an account is deactivated to someone who does not know its password', async () => {
+    const svc = makeService([await account('a', 'right-password', { isActive: false })]);
+    await expect(svc.login({ email: 'pat@aecom.com', password: 'wrong-password' })).rejects.toThrow('Invalid email or password.');
+    await expect(svc.login({ email: 'pat@aecom.com', password: 'right-password' })).rejects.toThrow('deactivated');
   });
 });
