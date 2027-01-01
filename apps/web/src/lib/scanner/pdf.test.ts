@@ -1,55 +1,76 @@
+// @vitest-environment node
+import { inflateSync } from 'node:zlib';
 import { describe, it, expect } from 'vitest';
-import { buildJpegPdf } from './pdf';
+import { buildScanPdf, visualOrder } from './pdf';
 
-const fakeJpeg = (n: number) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + 7) & 255);
-const text = (b: Uint8Array) => new TextDecoder('latin1').decode(b);
+const latin = (b: Uint8Array) => Buffer.from(b).toString('latin1');
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
-describe('buildJpegPdf', () => {
-  it('refuses an empty document', () => {
-    expect(() => buildJpegPdf([])).toThrow();
+// Every object must start exactly where the cross-reference table says.
+function checkXref(pdf: Uint8Array) {
+  const text = latin(pdf);
+  const startxref = Number(/startxref\n(\d+)/.exec(text)![1]);
+  expect(text.slice(startxref, startxref + 4)).toBe('xref');
+  const entries = [...text.slice(startxref).matchAll(/(\d{10}) 00000 n /g)].map((m) => Number(m[1]));
+  entries.forEach((at, i) => expect(text.slice(at, at + `${i + 1} 0 obj`.length)).toBe(`${i + 1} 0 obj`));
+  return entries.length;
+}
+
+describe('buildScanPdf', () => {
+  it('writes one page per image, A4 on the long edge, with a valid cross-reference table', async () => {
+    const pdf = await buildScanPdf([{ jpeg, width: 1000, height: 2000 }, { jpeg, width: 2000, height: 1000 }], { title: 'Site (1)' });
+    const text = latin(pdf);
+    expect(text.startsWith('%PDF-1.5')).toBe(true);
+    expect(text).toContain('/Count 2');
+    expect(text).toContain('/MediaBox [0 0 420.94 841.89]');
+    expect(text).toContain('/MediaBox [0 0 841.89 420.94]');
+    expect(text).not.toContain('/Font');
+    expect(checkXref(pdf)).toBe(9);
   });
 
-  it('writes a structurally valid PDF whose xref offsets point at the objects', () => {
-    const pages = [
-      { jpeg: fakeJpeg(500), width: 1000, height: 1400 },
-      { jpeg: fakeJpeg(300), width: 1400, height: 1000 },
-    ];
-    const pdf = buildJpegPdf(pages, { title: 'Site (note) \\ test', now: new Date('2026-12-13T05:00:00Z') });
-    const s = text(pdf);
-    expect(s.startsWith('%PDF-1.4')).toBe(true);
-    expect(s.trimEnd().endsWith('%%EOF')).toBe(true);
-    expect(s).toContain('/Count 2');
-    expect(s).toContain('/CreationDate (D:20261213050000Z)');
-    expect(s).toContain('/Title (Site \\(note\\) \\\\ test)');
-
-    const startxref = Number(/startxref\n(\d+)\n/.exec(s)![1]);
-    expect(s.slice(startxref, startxref + 4)).toBe('xref');
-    const entries = [...s.slice(startxref).matchAll(/(\d{10}) 00000 n /g)].map((m) => Number(m[1]));
-    expect(entries).toHaveLength(9); // catalog, tree, info + 3 per page
-    entries.forEach((offset, i) => expect(s.slice(offset, offset + `${i + 1} 0 obj`.length)).toBe(`${i + 1} 0 obj`));
+  it('keeps an Arabic title', async () => {
+    const pdf = await buildScanPdf([{ jpeg, width: 10, height: 10 }], { title: 'مسح' });
+    expect(latin(pdf)).toContain('/Title <FEFF06450633062D>');
   });
 
-  it('sets image stream lengths exactly and embeds the JPEG bytes unchanged', () => {
-    const jpeg = fakeJpeg(777);
-    const pdf = buildJpegPdf([{ jpeg, width: 10, height: 20 }]);
-    const s = text(pdf);
-    expect(s).toContain('/Length 777');
-    const at = s.indexOf('/DCTDecode');
-    const start = s.indexOf('stream\n', at) + 7;
-    expect(Array.from(pdf.slice(start, start + 777))).toEqual(Array.from(jpeg));
-    expect(s.slice(start + 777, start + 777 + 10)).toBe('\nendstream');
+  it('puts the read words in an invisible layer, Arabic in visual order', async () => {
+    const pdf = await buildScanPdf([{
+      jpeg, width: 841.89, height: 595, words: [
+        { text: 'Beam', x0: 100, y0: 100, x1: 200, y1: 120 },
+        { text: 'جسر', x0: 400, y0: 100, x1: 460, y1: 120, baseline: 115 },
+        { text: '  ', x0: 0, y0: 0, x1: 10, y1: 10 },
+      ],
+    }]);
+    const text = latin(pdf);
+    expect(text).toContain('BT 3 Tr');
+    // 100 px wide, 4 letters, 20 px high: stretched 250%.
+    expect(text).toContain('/F0 20 Tf 250 Tz 1 0 0 1 100 475 Tm <004200650061006D0020> Tj');
+    expect(text).toContain('/F0 20 Tf 200 Tz 1 0 0 1 400 480 Tm <06310633062C0020> Tj');
+    expect(text.match(/ Tj/g)).toHaveLength(2);
+    expect(text).toContain('/ToUnicode 6 0 R');
+    expect(checkXref(pdf)).toBe(12);
   });
 
-  it('keeps the long edge at A4 and follows each page orientation', () => {
-    const s = text(buildJpegPdf([
-      { jpeg: fakeJpeg(10), width: 1000, height: 2000 },
-      { jpeg: fakeJpeg(10), width: 2000, height: 1000 },
-    ]));
-    const boxes = [...s.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
-    expect(boxes).toHaveLength(2);
-    expect(boxes[0][1]).toBe(841.89);
-    expect(boxes[0][0]).toBeCloseTo(420.95, 0);
-    expect(boxes[1][0]).toBe(841.89);
-    expect(boxes[1][1]).toBeCloseTo(420.95, 0);
+  it('mirrors Arabic words only, keeping marks on their letters and figures the right way round', () => {
+    expect(visualOrder('B12')).toBe('B12');
+    expect(visualOrder('جسر')).toBe('رسج');
+    expect(visualOrder('مُحمد')).toBe('دمحمُ');
+    expect(visualOrder('2024م')).toBe('م2024');
+    expect(visualOrder('۱۲۳م')).toBe('م۱۲۳'); // Persian and Urdu figures
+    expect(visualOrder('عab\u0301')).toBe('ab\u0301ع'); // a Latin letter keeps its mark and its place
+  });
+
+  it('stores a black and white page as compressed 1-bit image', async () => {
+    const mono = new Uint8Array([0b10101010, 0b01010101]);
+    const pdf = await buildScanPdf([{ mono, width: 8, height: 2 }]);
+    const text = latin(pdf);
+    expect(text).toContain('/ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /FlateDecode');
+    const m = /BitsPerComponent 1 \/Filter \/FlateDecode \/Length (\d+) >>\nstream\n/.exec(text)!;
+    const at = m.index + m[0].length;
+    expect([...inflateSync(pdf.subarray(at, at + Number(m[1])))]).toEqual([...mono]);
+  });
+
+  it('refuses an empty document', async () => {
+    await expect(buildScanPdf([])).rejects.toThrow('at least one page');
   });
 });

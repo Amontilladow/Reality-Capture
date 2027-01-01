@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { createRequire } from 'node:module';
 
@@ -26,6 +27,37 @@ function versionFile(): Plugin {
           builtAt: new Date().toISOString(),
         }),
       });
+    },
+  };
+}
+
+// OCR for M4OS Scan (src/lib/scanner/ocr.ts): Tesseract's worker, engine and language data, copied from node_modules
+// to /ocr/v7/ so the browser never fetches them from a third party. Served the same way in dev.
+function ocrAssets(): Plugin {
+  const require = createRequire(__filename);
+  const pkg = (name: string) => path.dirname(require.resolve(`${name}/package.json`));
+  const files = (): Record<string, string> => {
+    const core = path.dirname(createRequire(require.resolve('tesseract.js/package.json')).resolve('tesseract.js-core/package.json'));
+    const out: Record<string, string> = { 'worker.min.js': path.join(pkg('tesseract.js'), 'dist/worker.min.js') };
+    // One of these three is downloaded, whichever the device's processor supports.
+    for (const name of ['lstm', 'simd-lstm', 'relaxedsimd-lstm']) out[`tesseract-core-${name}.wasm.js`] = path.join(core, `tesseract-core-${name}.wasm.js`);
+    for (const lang of ['eng', 'ara']) out[`${lang}.traineddata.gz`] = path.join(pkg(`@tesseract.js-data/${lang}`), `4.0.0_best_int/${lang}.traineddata.gz`);
+    return out;
+  };
+  return {
+    name: 'm4os-ocr-assets',
+    configureServer(server) {
+      const map = files();
+      server.middlewares.use('/ocr/v7', (req, res, next) => {
+        const name = (req.url ?? '').split('?')[0].slice(1);
+        const file = Object.prototype.hasOwnProperty.call(map, name) ? map[name] : undefined;
+        if (!file) return next();
+        res.setHeader('Content-Type', name.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+        res.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      for (const [name, file] of Object.entries(files())) this.emitFile({ type: 'asset', fileName: `ocr/v7/${name}`, source: readFileSync(file) });
     },
   };
 }
@@ -73,7 +105,7 @@ function inlineBundle(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), versionFile(), inlineBundle()],
+  plugins: [react(), versionFile(), inlineBundle(), ocrAssets()],
   define: {
     __APP_BUILD__: JSON.stringify(BUILD_ID),
   },

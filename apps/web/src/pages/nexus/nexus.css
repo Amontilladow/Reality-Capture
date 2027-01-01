@@ -95,7 +95,8 @@
 :root[data-brand='nexus'] :is(.rounded-xl, .rounded-2xl) { border-radius: 6px; }
 
 /* Controls: square-cornered, still. */
-:root[data-brand='nexus'] :is(.btn, .chip-row a, .chip-row a [data-pill], .chip-row a > [aria-hidden], input[type='file']::file-selector-button) { border-radius: 4px; }
+:root[data-brand='nexus'] :is(.btn, .chip-row a, .chip-row a [data-pill], .chip-row a > [aria-hidden]) { border-radius: 4px; }
+:root[data-brand='nexus'] input[type='file']::file-selector-button { border-radius: 4px; }
 :root[data-brand='nexus'] .btn:is(:hover, :active):not(:disabled) { transform: none; box-shadow: none; }
 :root[data-brand='nexus'] .btn > svg { transform: none; }
 :root[data-brand='nexus'] .btn-primary { box-shadow: none; }

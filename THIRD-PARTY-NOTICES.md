@@ -100,3 +100,15 @@ SOFTWARE.
 
 Self-hosted fonts for the Nexus pages, under the SIL Open Font License 1.1. Licence texts:
 `apps/web/src/assets/fonts/OFL-SpaceGrotesk.txt` and `OFL-JetBrainsMono.txt`.
+
+## M4OS Scan (in the browser)
+
+- **Scanic** (MIT, https://github.com/marquaye/scanic): page edge detection, straightening and the corner editor.
+- **Tesseract.js** and **tesseract.js-core** (Apache-2.0, https://github.com/naptha/tesseract.js): text reading,
+  with the **Tesseract** engine (Apache-2.0).
+- **English and Arabic language data** (Apache-2.0, https://github.com/tesseract-ocr/tessdata_best), packaged as
+  `@tesseract.js-data/eng` and `@tesseract.js-data/ara`. The build copies the engine and data to `/ocr/`.
+- **Glyphless font** from Tesseract's PDF output (Apache-2.0), embedded in searchable PDFs
+  (`apps/web/src/lib/scanner/pdf.ts`).
+
+The Apache License 2.0 is at https://www.apache.org/licenses/LICENSE-2.0.

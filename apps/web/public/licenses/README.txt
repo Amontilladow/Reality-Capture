@@ -12,3 +12,6 @@ licence-notice obligations:
   OFL-Noto-Sans-Arabic.txt   Noto Sans Arabic, used for drawing text (SIL OFL 1.1)
 
 docx-preview (Apache-2.0), exceljs (MIT) and pdf.js (Apache-2.0) are also used.
+
+M4OS Scan uses Tesseract.js, Tesseract and its English and Arabic language data (Apache-2.0,
+https://www.apache.org/licenses/LICENSE-2.0) and Scanic (MIT).
