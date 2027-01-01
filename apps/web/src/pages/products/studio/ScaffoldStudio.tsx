@@ -82,6 +82,7 @@ export default function ScaffoldStudio() {
       <div className="fm-toolbar">
         <Link to="/projects/products/forma" aria-label="FORMA overview"><img src={FORMA_ART.horizontalDark} alt="FORMA by M4OS" /></Link>
         <Link to="/projects/products/forma/design" className="fm-btn">Slab formwork</Link>
+        <Link to="/projects/products/forma/walls" className="fm-btn">Walls and columns</Link>
         <input className="fm-name" aria-label="Scaffold name" value={s.name} onChange={(e) => change({ name: e.target.value })} />
         <button type="button" className="fm-btn" onClick={() => replace(newScaffold())}>New</button>
         <label className="fm-btn relative overflow-hidden">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>

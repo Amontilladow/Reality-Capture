@@ -57,6 +57,7 @@ const ProductsPage = lazy(() => import('./pages/products/ProductsPage'));
 const FormaPage = lazy(() => import('./pages/products/FormaPage'));
 const FormaStudio = lazy(() => import('./pages/products/studio/FormaStudio'));
 const ScaffoldStudio = lazy(() => import('./pages/products/studio/ScaffoldStudio'));
+const WallStudio = lazy(() => import('./pages/products/studio/WallStudio'));
 const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail'));
 const IssuesPage = lazy(() => import('./pages/issues/IssuesPage'));
 const RfisLandingPage = lazy(() => import('./pages/rfis/RfisLandingPage'));
@@ -255,6 +256,7 @@ export default function App() {
             <Route path="/projects/products/forma" element={<RequirePlatformOwner><FormaPage /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/design" element={<RequirePlatformOwner><FormaStudio /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/scaffold" element={<RequirePlatformOwner><ScaffoldStudio /></RequirePlatformOwner>} />
+            <Route path="/projects/products/forma/walls" element={<RequirePlatformOwner><WallStudio /></RequirePlatformOwner>} />
             {/* Photos shared into M4OS from another app (VYRA's "Send to M4OS"). */}
             <Route path="/share-capture" element={<SharedCapturePage />} />
             <Route path="/projects/messages" element={<MessagesPage />} />

@@ -94,3 +94,11 @@ stability and sole board. The same PASS and REVIEW rules apply per block of valu
 - Anchor capacity is the maker's allowable load, never calculated from the bolt steel alone.
 - Ledger and transom bending is checked against the plain tube, not against a published UDL table.
 
+### FORMA walls and columns
+
+`/projects/products/forma/walls` (platform owner only), engine in `lib/forma/wall.ts` with the beam solver in
+`lib/forma/beam.ts`. Double-sided walls, single-sided walls and columns, as plywood, girders and walers or as a
+supplier panel rated for a pressure. Pressure is CIRIA 108, full liquid head or a value the engineer gives: liquid
+from the top of the pour down to the maximum, constant below. Single-sided work reports anchor tension, rear-foot
+reaction and uplift; anchor embedment, frame members and the slab under the rear foot stay with the engineer.
+Supplier ratings are entered and confirmed, never shipped as approved values.

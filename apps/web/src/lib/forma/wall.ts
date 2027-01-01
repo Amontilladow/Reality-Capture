@@ -1,0 +1,247 @@
+/**
+ * Wall (double or single sided) and column formwork: concrete pressure, facing, vertical girders, walers,
+ * ties or one-sided frames, and push-pull props against wind.
+ */
+import { continuousBeam } from './beam';
+import { drawing } from './dxf';
+import { windPressure } from './scaffold';
+import { spanCheck } from './structural';
+import type { Check, Confirmable, Status } from './types';
+import { workbook } from './workbook';
+import { checksTable } from './xlsx';
+
+export interface Section {
+  name: string;
+  M: number;
+  Q: number;
+  EI: number;
+}
+
+export interface Wall {
+  name: string;
+  kind: 'double' | 'single' | 'column';
+  /** girder: plywood, vertical girders and horizontal walers. panel: a supplier panel rated for a pressure. */
+  facing: 'girder' | 'panel';
+  pourHeight: number;
+  formHeight: number;
+  /** Length of one wall pour, or the longer column side (m). */
+  length: number;
+  /** Shorter column side (m). */
+  side: number;
+  pressure: Confirmable & { method: 'ciria' | 'given' | 'liquid'; rate: number; temperature: number; c2: number; density: number; given: number };
+  materials: Confirmable & { plywood: Section; girder: Section; waler: Section; deflRatio: number };
+  layout: { girderSpacing: number; walerHeights: number[]; tieSpacing: number };
+  hardware: Confirmable & { tie: number; panelPressure: number; anchor: number; anchorAngle: number; frameBase: number; frameSpacing: number; slabReaction: number; prop: number };
+  wind: Confirmable & { speed: number; forceCoeff: number; propHeight: number; propAngle: number; propSpacing: number };
+}
+
+const unconfirmed = (source: string) => ({ confirmed: false, source });
+
+export function newWall(kind: Wall['kind'] = 'double'): Wall {
+  const column = kind === 'column';
+  return {
+    name: column ? 'New column' : 'New wall', kind, facing: 'girder', pourHeight: 3.6, formHeight: 3.75, length: column ? 0.9 : 7.2, side: 0.5,
+    pressure: { method: 'ciria', rate: column ? 3 : 1.5, temperature: 30, c2: 0.45, density: 25, given: 40, ...unconfirmed('') },
+    materials: {
+      plywood: { name: 'Plywood 18 mm', M: 0.78, Q: 16.5, EI: 3.28 },
+      girder: { name: 'Timber girder 240', M: 7, Q: 14, EI: 800 },
+      waler: { name: 'Steel waler, twin U100', M: 11.5, Q: 116, EI: 865 },
+      deflRatio: 270, ...unconfirmed('Indicative values; replace with the supplier data'),
+    },
+    layout: { girderSpacing: column ? 0.25 : 0.3, walerHeights: column ? [0.35, 1.15, 2.05, 3] : [0.45, 1.65, 2.9], tieSpacing: 1.2 },
+    hardware: { tie: 90, panelPressure: 60, anchor: 150, anchorAngle: 45, frameBase: 2.5, frameSpacing: 0.9, slabReaction: 0, prop: 15, ...unconfirmed('Indicative ratings; replace with the supplier data') },
+    wind: { speed: 25, forceCoeff: 1.3, propHeight: 2.7, propAngle: 60, propSpacing: 2.4, ...unconfirmed('') },
+  };
+}
+
+/** Maximum fresh concrete pressure (kN/m2) and the depth at which it is reached. */
+export function concretePressure(w: Wall): { max: number; depth: number } {
+  const { method, rate, temperature, c2, density, given } = w.pressure;
+  const liquid = density * w.pourHeight;
+  let max = liquid;
+  if (method === 'given') max = Math.min(given, liquid);
+  if (method === 'ciria') {
+    // CIRIA Report 108: C1 is 1.0 for walls and 1.5 for columns.
+    const c1r = (w.kind === 'column' ? 1.5 : 1) * Math.sqrt(rate);
+    const K = (36 / (temperature + 16)) ** 2;
+    if (c1r < w.formHeight) max = Math.min(density * (c1r + c2 * K * Math.sqrt(w.formHeight - c1r)), liquid);
+  }
+  return { max, depth: max / density };
+}
+
+/** Pressure at a height above the base: liquid from the top of the pour until the maximum. */
+export function pressureAt(w: Wall, height: number): number {
+  return height >= w.pourHeight ? 0 : Math.min(w.pressure.density * (w.pourHeight - height), concretePressure(w).max);
+}
+
+export interface WallDesign {
+  max: number;
+  depth: number;
+  /** Total horizontal force on one face per metre run (kN/m). */
+  thrust: number;
+  /** Load on each waler level per metre run (kN/m). */
+  walerLoads: number[];
+  tieLoad: number;
+  anchorForce: number;
+  rearReaction: number;
+  propForce: number;
+  checks: Check[];
+  overall: 'FAIL' | 'REVIEW REQUIRED';
+}
+
+const confirmed = (c: Confirmable) => c.confirmed && c.source.trim().length > 0;
+
+export function validateWall(w: Wall): string[] {
+  const e: string[] = [];
+  const within = (v: number, lo: number, hi: number) => Number.isFinite(v) && v >= lo && v <= hi;
+  if (!within(w.pourHeight, 0.5, 12) || !within(w.formHeight, w.pourHeight, 12)) e.push('Pour height 0.5 to 12 m, and the form at least as high as the pour.');
+  if (!within(w.length, 0.2, 100) || (w.kind === 'column' && !within(w.side, 0.15, w.length))) e.push('Check the wall length or column sides; the second side is the shorter one.');
+  const p = w.pressure;
+  if (!within(p.density, 15, 40) || !within(p.rate, 0.1, 30) || !within(p.temperature, 5, 45) || !within(p.c2, 0.3, 0.6) || !within(p.given, 1, 200)) e.push('Check the concrete: density, rate of rise 0.1 to 30 m/h, temperature 5 to 45 °C, C2 0.3 to 0.6.');
+  const m = w.materials;
+  if ([m.plywood, m.girder, m.waler].some((s) => !(s.M > 0 && s.Q > 0 && s.EI > 0)) || !within(m.deflRatio, 100, 1000)) e.push('Every section needs positive capacities and stiffness.');
+  if (w.facing === 'girder') {
+    const h = w.layout.walerHeights;
+    if (!within(w.layout.girderSpacing, 0.1, 1) || h.length < 2 || h.length > 12 || h.some((z, i) => !within(z, 0, w.formHeight) || (i > 0 && z - h[i - 1] < 0.1))) e.push('Give 2 to 12 waler heights, rising, within the form, and girders 0.1 to 1 m apart.');
+  }
+  if (w.kind === 'column' && (w.length > 3 || w.layout.tieSpacing < w.length)) e.push('A column is up to 3 m wide, and its corner ties are at least as far apart as the longer side.');
+  if (!within(w.layout.tieSpacing, 0.2, 3)) e.push('Tie spacing must be 0.2 to 3 m.');
+  const k = w.hardware;
+  if (![k.tie, k.panelPressure, k.anchor, k.prop].every((v) => v > 0) || !within(k.anchorAngle, 20, 70) || !within(k.frameBase, 0.5, 8) || !within(k.frameSpacing, 0.3, 3) || !(k.slabReaction >= 0)) e.push('Check the tie, anchor, frame and prop ratings.');
+  const v = w.wind;
+  if (!within(v.speed, 0, 80) || !within(v.forceCoeff, 0.5, 2.5) || !within(v.propHeight, 0.5, w.formHeight) || !within(v.propAngle, 20, 75) || !within(v.propSpacing, 0.5, 6)) e.push('Check the wind and push-pull prop inputs.');
+  return e;
+}
+
+export function designWall(w: Wall): WallDesign | { errors: string[] } {
+  const errors = validateWall(w);
+  if (errors.length) return { errors };
+  const { max, depth } = concretePressure(w);
+  const { materials: mat, layout, hardware: hw, wind } = w;
+  const single = w.kind === 'single', column = w.kind === 'column';
+  const checks: Check[] = [];
+  const basisOk = confirmed(w.pressure);
+  const add = (group: string, name: string, ratio: number | undefined, inputsOk: boolean, detail: string, status?: Status) =>
+    checks.push({ group, name, ratio, detail, status: status ?? (ratio !== undefined && ratio > 1 + 1e-9 ? 'FAIL' : inputsOk && basisOk ? 'PASS' : 'REVIEW') });
+  const skip = (group: string, name: string, detail: string) => checks.push({ group, name, detail, status: 'NOT CHECKED' });
+
+  const thrust = max * (w.pourHeight - depth) + (max * depth) / 2;
+  if (w.pressure.method === 'ciria') add('Pressure', `Pour rate not above ${w.pressure.rate} m/h at ${w.pressure.temperature} °C or warmer`, undefined, false, `Design pressure ${max.toFixed(1)} kN/m² holds only while the pour is controlled to this (about ${(w.pourHeight / w.pressure.rate).toFixed(1)} h for the lift).`, 'REVIEW');
+
+  let walerLoads: number[] = [];
+  let tieLoad = 0;
+  if (w.facing === 'panel') {
+    add('Facing', 'Concrete pressure within the panel rating', max / hw.panelPressure, confirmed(hw), `${max.toFixed(1)} of ${hw.panelPressure} kN/m²`);
+    if (!single) {
+      // One tie per tie spacing each way, at the full pressure.
+      tieLoad = max * layout.tieSpacing * (column ? w.length / 2 : layout.tieSpacing);
+      add('Ties', 'Tie load at full pressure', tieLoad / hw.tie, confirmed(hw), `${tieLoad.toFixed(1)} of ${hw.tie} kN per tie`);
+    }
+  } else {
+    const s = layout.girderSpacing;
+    const ply = spanCheck(max * 1, s, mat.plywood, 'interior', mat.deflRatio, 1000);
+    add('Facing', 'Plywood between girders', ply.ratio, confirmed(mat), `span ${s} m at ${max.toFixed(1)} kN/m²: M ${ply.M.toFixed(3)} kNm/m, deflection ${ply.d.toFixed(2)} of ${ply.dLimit.toFixed(2)} mm`);
+
+    const heights = layout.walerHeights;
+    const girder = continuousBeam(w.formHeight, heights, (z) => pressureAt(w, z) * s, mat.girder.EI);
+    const spans = heights.slice(1).map((z, i) => z - heights[i]);
+    const dLimit = (Math.max(...spans, heights[0], w.formHeight - heights[heights.length - 1]) * 1000) / mat.deflRatio;
+    add('Girders', 'Vertical girder: bending, shear, deflection', Math.max(girder.M / mat.girder.M, girder.Q / mat.girder.Q, girder.d / dLimit), confirmed(mat),
+      `M ${girder.M.toFixed(2)} of ${mat.girder.M} kNm, V ${girder.Q.toFixed(1)} of ${mat.girder.Q} kN, deflection ${girder.d.toFixed(2)} of ${dLimit.toFixed(2)} mm`);
+    walerLoads = girder.reactions.map((r) => r / s);
+    if (girder.reactions.some((r) => r < -1e-6)) add('Girders', 'A waler level is in tension', undefined, false, 'A girder lifts off one waler: move the waler heights.', 'REVIEW');
+
+    const line = Math.max(...walerLoads);
+    const L = layout.tieSpacing;
+    let M: number, d: number;
+    if (column) {
+      // Load over the concrete width only, waler spanning between the corner ties.
+      const a = Math.min(w.length, L);
+      M = ((line * a) / 2) * (L / 2 - a / 4);
+      d = ((5 * line * L ** 4) / (384 * mat.waler.EI)) * 1000;
+      tieLoad = (line * w.length) / 2;
+    } else {
+      M = (line * L * L) / 10;
+      d = ((line * L ** 4) / (145 * mat.waler.EI)) * 1000;
+      tieLoad = 1.1 * line * L;
+    }
+    const V = column ? tieLoad : 0.6 * line * L;
+    add('Walers', 'Heaviest waler: bending, shear, deflection', Math.max(M / mat.waler.M, V / mat.waler.Q, d / ((L * 1000) / mat.deflRatio)), confirmed(mat),
+      `${line.toFixed(1)} kN/m on ${L} m: M ${M.toFixed(2)} of ${mat.waler.M} kNm, deflection ${d.toFixed(2)} mm`);
+    if (!single) add('Ties', 'Heaviest tie', tieLoad / hw.tie, confirmed(hw), `${tieLoad.toFixed(1)} of ${hw.tie} kN`);
+  }
+
+  let anchorForce = 0, rearReaction = 0, propForce = 0;
+  if (single) {
+    // Anchor line through the front foot at base level; the rear foot holds the overturning moment.
+    const s = hw.frameSpacing;
+    const flat = w.pourHeight - depth;
+    const moment = s * (max * flat * (flat / 2) + ((max * depth) / 2) * (flat + depth / 3));
+    anchorForce = (thrust * s) / Math.cos((hw.anchorAngle * Math.PI) / 180);
+    rearReaction = moment / hw.frameBase;
+    add('Frames', 'Anchor tie in tension', anchorForce / hw.anchor, confirmed(hw), `${anchorForce.toFixed(1)} of ${hw.anchor} kN at ${hw.anchorAngle}° with frames at ${s} m`);
+    add('Frames', 'Concrete pressure within the frame rating', max / hw.panelPressure, confirmed(hw), `${max.toFixed(1)} of ${hw.panelPressure} kN/m²`);
+    if (hw.slabReaction > 0) add('Supports', 'Rear foot on the slab', rearReaction / hw.slabReaction, confirmed(hw), `${rearReaction.toFixed(1)} of ${hw.slabReaction} kN`);
+    else skip('Supports', 'Rear foot on the slab', `Reaction ${rearReaction.toFixed(1)} kN per frame: the permanent works engineer confirms what the slab takes.`);
+    const front = thrust * s * Math.tan((hw.anchorAngle * Math.PI) / 180) - rearReaction;
+    add('Supports', 'Front foot and uplift', undefined, false, front >= 0 ? `Front foot bears ${front.toFixed(1)} kN.` : `Front foot lifts with ${(-front).toFixed(1)} kN: hold it down or widen the anchor angle.`, front >= 0 ? 'REVIEW' : 'FAIL');
+    skip('Frames', 'Anchor embedment, concrete breakout and strength at loading', 'Design the cast-in anchor for tension, shear and edge distance.');
+    skip('Frames', 'Frame members, end stop, bracing between frames and climbing lifts', 'Use the supplier design for the actual frame arrangement.');
+  } else {
+    // Wind on the whole face, held at the prop height, moments about the base.
+    const q = windPressure(wind.speed) * wind.forceCoeff;
+    const horizontal = (q * w.formHeight * (w.formHeight / 2) * (column ? w.length : wind.propSpacing)) / wind.propHeight;
+    propForce = horizontal / Math.cos((wind.propAngle * Math.PI) / 180);
+    add('Stability', 'Push-pull prop under wind', propForce / hw.prop, confirmed(wind) && confirmed(hw), `${propForce.toFixed(1)} of ${hw.prop} kN at ${wind.speed} m/s, ${column ? 'one prop each way' : `props at ${wind.propSpacing} m`}`);
+    skip('Stability', 'Prop and kicker base anchors', 'Design the base fixings for the prop force, pushing and pulling.');
+  }
+  skip('Scope', 'Joints, tie plates, lifting points, platforms and stripping', 'Use the supplier ratings and method statement.');
+
+  return { max, depth, thrust, walerLoads, tieLoad, anchorForce, rearReaction, propForce, checks, overall: checks.some((c) => c.status === 'FAIL') ? 'FAIL' : 'REVIEW REQUIRED' };
+}
+
+export function wallQuantities(w: Wall, d: WallDesign) {
+  const boq: { item: string; size: string; quantity: number; unit: string }[] = [];
+  const add = (item: string, size: string, quantity: number, unit = 'no.') => quantity > 0 && boq.push({ item, size, quantity: Math.round(quantity * 10) / 10, unit });
+  const column = w.kind === 'column';
+  const faceLength = column ? 2 * (w.length + w.side) : w.length * (w.kind === 'single' ? 1 : 2);
+  add(w.facing === 'panel' ? 'Panel face area' : w.materials.plywood.name, 'face area', faceLength * w.formHeight, 'm²');
+  if (w.facing === 'girder') {
+    const perFace = (len: number) => Math.ceil(len / w.layout.girderSpacing) + 1;
+    add(w.materials.girder.name, `${w.formHeight} m`, column ? 2 * (perFace(w.length) + perFace(w.side)) : (w.kind === 'single' ? 1 : 2) * perFace(w.length));
+    add(w.materials.waler.name, 'run', faceLength * w.layout.walerHeights.length, 'm');
+  }
+  const levels = w.facing === 'girder' ? w.layout.walerHeights.length : Math.ceil(w.formHeight / w.layout.tieSpacing);
+  if (w.kind === 'double') add('Tie rod with wing nuts', `rated ${w.hardware.tie} kN`, levels * (Math.floor(w.length / w.layout.tieSpacing) + 1));
+  if (column) add('Corner tie', `rated ${w.hardware.tie} kN`, levels * 4);
+  if (w.kind === 'single') {
+    const frames = Math.ceil(w.length / w.hardware.frameSpacing) + 1;
+    add('One-sided frame', `base ${w.hardware.frameBase} m`, frames);
+    add('Anchor tie assembly', `${d.anchorForce.toFixed(0)} kN`, frames);
+  } else {
+    add('Push-pull prop with kicker', `rated ${w.hardware.prop} kN`, column ? 4 : Math.ceil(w.length / w.wind.propSpacing) + 1);
+  }
+  return boq;
+}
+
+/** Section through the form: concrete, faces, walers with their ties or frame, and the pressure diagram. */
+export function wallDxf(w: Wall, d: WallDesign): string {
+  const { line, poly, text, end } = drawing([['CONCRETE', 8], ['FORM', 5], ['TIE', 1], ['PRESSURE', 6], ['TEXT', 7]]);
+  const t = w.kind === 'column' ? w.side : 0.3;
+  poly('CONCRETE', [[0, 0], [t, 0], [t, w.pourHeight], [0, w.pourHeight]]);
+  for (const x of w.kind === 'single' ? [t] : [0, t]) line('FORM', x, 0, x, w.formHeight);
+  if (w.facing === 'girder') for (const z of w.layout.walerHeights) line('TIE', w.kind === 'single' ? t : -0.3, z, t + 0.3, z);
+  if (w.kind === 'single') poly('FORM', [[t, 0], [t + w.hardware.frameBase, 0], [t, w.formHeight]]);
+  const x0 = -1.5, k = 1 / Math.max(d.max, 1);
+  poly('PRESSURE', [[x0, w.pourHeight], [x0 - d.max * k, w.pourHeight - d.depth], [x0 - d.max * k, 0], [x0, 0]]);
+  [`${w.name} - SECTION (metres)`, 'NOT FOR CONSTRUCTION. Draft for engineering review and approval.', `Design pressure ${d.max.toFixed(1)} kN/m2; check result: ${d.overall}`]
+    .forEach((v, i) => text(x0 - 1, -0.4 - i * 0.25, 0.15, v));
+  return end();
+}
+
+export function wallXlsx(w: Wall, d: WallDesign): Promise<ArrayBuffer> {
+  return workbook(w.name, [
+    { name: 'BOQ', headers: ['Item', 'Size', 'Quantity', 'Unit'], widths: [32, 24, 12, 10], rows: wallQuantities(w, d).map((b) => [b.item, b.size, b.quantity, b.unit]) },
+    checksTable(d.checks),
+  ]);
+}

@@ -84,6 +84,7 @@ export default function FormaStudio() {
     <div className="fm fm-page fm-studio">
       <div className="fm-toolbar">
         <Link to="/projects/products/forma" aria-label="FORMA overview"><img src={FORMA_ART.horizontalDark} alt="FORMA by M4OS" /></Link>
+        <Link to="/projects/products/forma/walls" className="fm-btn">Walls and columns</Link>
         <Link to="/projects/products/forma/scaffold" className="fm-btn">Access scaffold</Link>
         <input className="fm-name" aria-label="Project name" value={project.name} onChange={(e) => change({ name: e.target.value })} />
         <button type="button" className="fm-btn" onClick={() => replace(newProject())}>New</button>

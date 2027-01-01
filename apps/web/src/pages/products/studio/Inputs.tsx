@@ -19,7 +19,7 @@ export function Num({ label, value, onChange, step = 0.01 }: { label: string; va
   );
 }
 
-function List({ label, value, onChange }: { label: string; value: number[]; onChange: (v: number[]) => void }) {
+export function List({ label, value, onChange }: { label: string; value: number[]; onChange: (v: number[]) => void }) {
   const [text, setText] = useState<string | null>(null);
   return (
     <label className="fm-field fm-wide">
