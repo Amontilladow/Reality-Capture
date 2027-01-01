@@ -46,9 +46,13 @@ test('a scanned form becomes a searchable English and Arabic PDF and is filed in
   const photo = await photoOfForm(page);
   const input = page.getByLabel('Upload photos to scan');
   await input.setInputFiles({ name: 'form.jpg', mimeType: 'image/jpeg', buffer: photo });
+  const borders = page.getByRole('dialog', { name: 'Confirm borders' });
+  await borders.getByRole('button', { name: 'Use page' }).click();
   await expect(page.getByRole('button', { name: 'Page 1' })).toBeVisible();
   await expect(page.getByText('Page edges were not found')).toBeHidden();
   await input.setInputFiles({ name: 'form-2.jpg', mimeType: 'image/jpeg', buffer: await photoOfForm(page, 'SECOND SHEET ANNEX') });
+  await borders.getByRole('button', { name: 'Use page' }).click();
+  await expect(borders).toBeHidden();
   await page.getByRole('button', { name: 'B&W' }).click();
   await page.getByRole('button', { name: 'Move earlier' }).click();
 
@@ -108,17 +112,25 @@ test('the camera finds the page and takes it', async ({ page }) => {
   const camera = page.getByRole('dialog', { name: 'Scan pages' });
   await expect(camera.getByText('Page found.', { exact: false })).toBeVisible();
   await camera.getByRole('button', { name: 'Take page' }).click();
-  await expect(camera.getByRole('button', { name: 'Done (1)' })).toBeVisible();
+  // The photo comes first, then its borders: four handles and the choice to keep or retake.
+  const borders = page.getByRole('dialog', { name: 'Confirm borders' });
+  await expect(borders.getByRole('button', { name: 'Use page' })).toBeEnabled();
+  if (process.env.SCAN_KEEP) await page.screenshot({ path: `${process.env.SCAN_KEEP}/borders-${test.info().project.name}.png` });
+  await borders.getByRole('button', { name: 'Retake' }).click();
+  await camera.getByRole('button', { name: 'Take page' }).click();
+  await borders.getByRole('button', { name: 'Use page' }).click();
   await camera.getByRole('button', { name: 'Done (1)' }).click();
   await expect(page.getByRole('button', { name: 'Page 1' })).toBeVisible();
   await page.getByRole('button', { name: 'Adjust corners' }).click();
-  await expect(page.getByText('Drag the four corners', { exact: false })).toBeVisible();
+  await borders.getByRole('button', { name: 'Apply' }).click();
+  await expect(borders).toBeHidden();
 });
 
 test('says so when the text reader cannot be downloaded, and still makes a PDF without it', async ({ page }) => {
   await page.context().route('**/ocr/v7/*.traineddata.gz', (route) => route.fulfill({ status: 404, body: 'gone' }));
   await openAs(page, 'control@a.test', scan);
   await page.getByLabel('Upload photos to scan').setInputFiles({ name: 'form.jpg', mimeType: 'image/jpeg', buffer: await photoOfForm(page) });
+  await page.getByRole('dialog', { name: 'Confirm borders' }).getByRole('button', { name: 'Use page' }).click();
   await page.getByRole('button', { name: 'Download PDF (1)' }).click();
   await expect(page.getByRole('alert')).toContainText(/fetching .*traineddata/);
   await page.getByRole('checkbox', { name: 'Make text searchable (OCR)' }).uncheck();

@@ -25,6 +25,15 @@ vi.mock('../../components/site-drawings/RegisterSiteDrawingModal', () => ({
     <button type="button" onClick={() => { p.onRegistered(); p.onClose(); }}>register {p.initialFile.name} in {p.projectId}</button>
   ),
 }));
+vi.mock('../../components/scan/CornerConfirm', () => ({
+  CornerConfirm: (p: { title: string; discardLabel: string; applyLabel: string; onDiscard: () => void; onApply: (c: object, s: object) => void }) => (
+    <div role="dialog" aria-label="Confirm borders">
+      {p.title}
+      <button type="button" onClick={p.onDiscard}>{p.discardLabel}</button>
+      <button type="button" onClick={() => p.onApply({ topLeft: { x: 5, y: 5 } }, fakeCanvas)}>{p.applyLabel}</button>
+    </div>
+  ),
+}));
 vi.mock('../../lib/share/handoff', () => ({ shareHandoff: { put: vi.fn() } }));
 vi.mock('../../components/scan/LiveScanModal', () => ({ LiveScanModal: (p: { open: boolean }) => (p.open ? <div>live scan modal</div> : null) }));
 vi.mock('../../components/qr/QrReaderModal', () => ({ QrReaderModal: (p: { open: boolean }) => (p.open ? <div>qr reader modal</div> : null) }));
@@ -89,12 +98,24 @@ describe('ScanSharePage', () => {
     expect(screen.getByRole('button', { name: 'Move earlier' })).not.toBeDisabled();
   });
 
+  it('asks to confirm the borders of each new photo, and re-straightens along moved ones', async () => {
+    renderPage();
+    upload([photo(), photo()]);
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm borders' });
+    expect(dialog).toHaveTextContent('Page 1 of 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Use page' }));
+    await waitFor(() => expect(pipeline.cropToCanvas).toHaveBeenLastCalledWith(fakeCanvas, { topLeft: { x: 5, y: 5 } }));
+    expect(screen.getByRole('dialog', { name: 'Confirm borders' })).toHaveTextContent('Page 2 of 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByRole('dialog', { name: 'Confirm borders' })).toBeNull();
+    expect(screen.getByText('1 page. Tap a page to edit it.')).toBeInTheDocument();
+  });
+
   it('warns when a page has no clear edges and uses the whole photo', async () => {
     vi.mocked(pipeline.detectPage).mockResolvedValue({ corners, found: false } as never);
     renderPage();
     upload([photo()]);
-    expect(await screen.findByText(/1 page had no clear edges, so the whole photo is used/)).toBeInTheDocument();
-    expect(screen.getByText('Page edges were not found on this photo. Use Adjust corners to crop it.')).toBeInTheDocument();
+    expect(await screen.findByText('Page edges were not found on this photo. Use Adjust corners to crop it.')).toBeInTheDocument();
     expect(pipeline.cropToCanvas).toHaveBeenCalledWith(fakeCanvas, corners, 0);
   });
 

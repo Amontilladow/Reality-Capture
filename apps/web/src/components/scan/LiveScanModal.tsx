@@ -5,7 +5,8 @@ import { useDialog } from '../../lib/hooks/use-dialog';
 import { findPageInFrame, isSteady } from '../../lib/scanner/live';
 
 // Full-screen camera that finds the page as you point at it, draws its outline, and takes the picture when you tap the
-// shutter, or by itself once the page has been held steady. Stays open for the next page until "Done".
+// shutter, or by itself once the page has been held steady. The borders are confirmed on the photo afterwards; the
+// camera stays open underneath (`paused`) for the next page until "Done".
 const STEADY_MS = 1200;
 const CAPTURE_GAP_MS = 1800;
 const HOLD_MS = 700; // how long the outline stays after a frame that finds nothing
@@ -17,17 +18,17 @@ function blend(a: CornerPoints, b: CornerPoints, t: number): CornerPoints {
 
 export interface LiveCapture { file: File; corners: CornerPoints | null; frameWidth: number; frameHeight: number }
 
-export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
+export function LiveScanModal({ open, onClose, onCapture, pageCount, paused = false }: {
   open: boolean; onClose: () => void; onCapture: (shot: LiveCapture) => void; pageCount: number;
+  paused?: boolean; // the last photo is still being dealt with
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState('');
   const [quad, setQuad] = useState<CornerPoints | null>(null);
   const [size, setSize] = useState({ w: 1, h: 1 });
   const [auto, setAuto] = useState(false); // off until chosen: taking pages by itself surprised people
-  const [locked, setLocked] = useState(false);
-  const lockedRef = useRef(false);
-  lockedRef.current = locked;
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   const shownRef = useRef<CornerPoints | null>(null);
   const shownAtRef = useRef(0); // when the shown outline was detected
   const freshRef = useRef(false); // the shown outline was detected in the latest frame
@@ -46,7 +47,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
 
   useEffect(() => {
     shownRef.current = null; freshRef.current = false; // never carry an outline from an earlier session
-    if (!open) { setQuad(null); setError(''); setLocked(false); setTorch(null); setReady(false); return; }
+    if (!open) { setQuad(null); setError(''); setTorch(null); setReady(false); return; }
     let stopped = false;
     let stream: MediaStream | null = null;
     let timer = 0;
@@ -63,13 +64,13 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
 
     captureRef.current = () => {
       const video = videoRef.current;
-      if (!video || !video.videoWidth) return; // a tap always takes the picture, even mid-detection
+      if (!video || !video.videoWidth || pausedRef.current) return; // a tap always takes the picture, even mid-detection
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       canvas.getContext('2d')?.drawImage(video, 0, 0);
       lastShot = Date.now(); steadySince = 0; rearmed = false;
-      // Outline at the moment of the tap. A held (not just detected) outline may be stale, so it is used only when locked.
-      const corners = lockedRef.current || (freshRef.current && Date.now() - shownAtRef.current < 500) ? shownRef.current : null;
+      // Outline at the moment of the tap. A held (not just detected) outline may be stale, so it is left out.
+      const corners = freshRef.current && Date.now() - shownAtRef.current < 500 ? shownRef.current : null;
       setFlash(true); window.setTimeout(() => setFlash(false), 150);
       canvas.toBlob((blob) => {
         if (blob && !stopped) onCaptureRef.current({ file: new File([blob], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' }), corners, frameWidth: canvas.width, frameHeight: canvas.height });
@@ -78,14 +79,13 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
 
     const tick = async () => {
       if (stopped) return;
-      if (lockedRef.current) { steadySince = 0; anchor = null; } // after unlocking the page must be held steady again
+      if (pausedRef.current) { steadySince = 0; anchor = null; }
       const video = videoRef.current;
-      if (video && video.readyState >= 2 && !busy && !lockedRef.current) { // locked: the outline is kept exactly as it is
+      if (video && video.readyState >= 2 && !busy && !pausedRef.current) {
         busy = true;
         try {
           const raw = await findPageInFrame(video, work);
           if (stopped) return;
-          if (lockedRef.current) throw new Error('locked'); // locked while this ran: drop the result, keep the locked outline
           setSize({ w: video.videoWidth, h: video.videoHeight });
           const now = Date.now();
           // Steadier outline: show it only after two sightings in a row, smooth its movement, and keep the last one
@@ -117,7 +117,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
             rearmed = true;
           }
         } catch {
-          if (!lockedRef.current) { shownRef.current = null; freshRef.current = false; setQuad(null); }
+          shownRef.current = null; freshRef.current = false; setQuad(null);
         } finally {
           busy = false;
         }
@@ -187,13 +187,11 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
         )}
       </div>
       <p className="px-4 py-2 text-xs text-white/70 text-center" role="status">
-        {!ready && !error ? 'Starting the camera…' : locked ? 'Outline locked. Tap "Take page"; the page is cut out along this outline.' : quad ? (auto ? 'Page found. Hold steady and it will be taken for you.' : 'Page found. Tap "Take page"; use "Lock outline" to hold it still.') : 'Lay the page flat on a darker surface and point the camera at it.'}
+        {!ready && !error ? 'Starting the camera…' : paused ? 'Preparing your photo…' : quad ? (auto ? 'Page found. Hold steady and it will be taken for you.' : 'Page found. Tap the shutter; you can check the borders next.') : 'Lay the page flat on a darker surface and point the camera at it.'}
       </p>
       <div className="grid grid-cols-3 items-center gap-2 px-4 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <button type="button" className={`${toggle(locked)} justify-self-start`} disabled={Boolean(error) || (!locked && !quad)} aria-pressed={locked} onClick={() => setLocked((v) => !v)}>
-          {locked ? 'Unlock outline' : 'Lock outline'}
-        </button>
-        <button type="button" aria-label="Take page" className="justify-self-center w-20 h-20 rounded-full border-4 border-white grid place-items-center disabled:opacity-40" disabled={Boolean(error) || !ready} onClick={() => captureRef.current()}>
+        <span />
+        <button type="button" aria-label="Take page" className="justify-self-center w-20 h-20 rounded-full border-4 border-white grid place-items-center disabled:opacity-40" disabled={Boolean(error) || !ready || paused} onClick={() => captureRef.current()}>
           <span className="w-14 h-14 rounded-full bg-white active:bg-sun" />
         </button>
         <button type="button" className={`${control} border-white/40 text-white justify-self-end`} onClick={onClose}>
