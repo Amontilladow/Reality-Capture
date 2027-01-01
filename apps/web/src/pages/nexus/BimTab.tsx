@@ -10,6 +10,7 @@ import { stageColoring } from './stages';
 import StageMarker from './StageMarker';
 import CopyLinks from './CopyLinks';
 import { DISCIPLINE_LABELS, fmtDate, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
+import { Blank } from './brand';
 
 export default function BimTab({ projectId }: { projectId: string }) {
   const canManage = useCanManageNexus(projectId);
@@ -110,14 +111,14 @@ export default function BimTab({ projectId }: { projectId: string }) {
   useEffect(() => {
     const v = viewer.current;
     if (!ready || !v) return;
-    const focused = focus ? [{ guids: [focus], color: '#8b5cf6' }] : [];
+    const focused = focus ? [{ guids: [focus], color: '#e9a51a' }] : [];
     if (!states) {
       // Site stages show while selecting; "Site progress by date" replays them.
       const picks = view === 'site' ? [] : selected;
       const taken = new Set([...picks, ...(focus ? [focus] : [])]);
       const marked = stageColoring(stages.data?.marks ?? [], lists.data ?? [], view === 'site' ? date || undefined : undefined)
         .map((g) => ({ color: g.color, guids: g.guids.filter((x) => !taken.has(x)) }));
-      void v.setHiddenGuids(hidden).then(() => v.applyStatusOverlay([...marked, { guids: picks.filter((g) => g !== focus), color: '#3b82f6' }, ...focused]));
+      void v.setHiddenGuids(hidden).then(() => v.applyStatusOverlay([...marked, { guids: picks.filter((g) => g !== focus), color: '#00b8d4' }, ...focused]));
       return;
     }
     const groups = (Object.keys(STATE_COLORS) as ElementState[]).map((s) => ({ color: STATE_COLORS[s], guids: [...states].filter(([, x]) => x === s).map(([g]) => g) }));
@@ -125,7 +126,7 @@ export default function BimTab({ projectId }: { projectId: string }) {
   }, [ready, states, selected, hideFuture, focus, stages.data, lists.data, hidden, view, date]);
 
   if (models.isError) return <Note>{apiErrorMessage(models.error)}</Note>;
-  if (!models.data) return <Note>Loading…</Note>;
+  if (!models.data) return <Blank>Loading…</Blank>;
   const buildingPicker = named.length > 0 && (
     <select aria-label="Building" className="field-input w-64" value={building} onChange={(e) => { setBuilding(e.target.value); setChosen(''); }}>
       <option value="">All buildings</option>
@@ -135,8 +136,8 @@ export default function BimTab({ projectId }: { projectId: string }) {
   );
   if (!model) {
     return building
-      ? <div className="space-y-4">{buildingPicker}<Note>No processed model for this choice.</Note></div>
-      : <Note>No processed IFC model yet. Upload one under Reality Capture, BIM Models.</Note>;
+      ? <div className="space-y-4">{buildingPicker}<Blank>No processed model for this choice.</Blank></div>
+      : <Blank>No processed IFC model yet. Upload one under Reality Capture, BIM Models.</Blank>;
   }
 
   const toggle = (guid: string) => setSelected((s) => (s.includes(guid) ? s.filter((g) => g !== guid) : [...s, guid]));

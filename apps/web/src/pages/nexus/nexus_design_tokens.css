@@ -1,0 +1,18 @@
+:root {
+  /* M4OS / NEXUS Core Palette */
+  --nx-navy-deep: #071A2B;
+  --nx-navy-surface: #0B263D;
+  --nx-navy-elevated: #0F314E;
+  --nx-teal-electric: #00B8D4;
+  --nx-teal-deep: #087E9B;
+  --nx-amber: #E9A51A;
+  --nx-white: #F4F7FA;
+  --nx-text-muted: rgba(244, 247, 250, 0.68);
+  --nx-border-subtle: rgba(0, 184, 212, 0.18);
+  --nx-border-strong: rgba(0, 184, 212, 0.38);
+
+  /* Typography */
+  --nx-font-display: 'Space Grotesk', 'Exo 2', system-ui, -apple-system, sans-serif;
+  --nx-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --nx-font-mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+}

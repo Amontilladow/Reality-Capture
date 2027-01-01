@@ -7,6 +7,7 @@ import { useThemeColors } from '../../lib/hooks/use-theme-colors';
 import { chartTooltipStyle } from '../../lib/chart-theme';
 import BuildingSummary from './BuildingSummary';
 import { fmtDate, moneyShort, Note, Section, Table } from './common';
+import { Blank } from './brand';
 
 export default function OverviewTab({ projectId }: { projectId: string }) {
   const c = useThemeColors();
@@ -15,7 +16,7 @@ export default function OverviewTab({ projectId }: { projectId: string }) {
   const cost = useQuery({ queryKey: nexusKeys.of(projectId, 'cost'), queryFn: () => nexus.cost(projectId), retry: false });
   const o = overview.data;
   if (overview.isError) return <Note>{apiErrorMessage(overview.error)}</Note>;
-  if (!o) return <Note>Loading…</Note>;
+  if (!o) return <Blank>Loading…</Blank>;
 
   // One row per date: the planned curve's month ends and each revision's status date.
   const points = new Map<string, { date: string; planned?: number; actual?: number }>();
