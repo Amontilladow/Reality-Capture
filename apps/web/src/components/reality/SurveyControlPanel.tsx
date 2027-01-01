@@ -13,6 +13,9 @@ export const emptySurveyRows = (): SurveyRow[] => [{ easting: '', northing: '', 
 const complete = (r: SurveyRow) => Boolean(r.model) && r.easting.trim() !== '' && r.northing.trim() !== ''
   && [r.easting, r.northing, r.elevation].every((v) => v.trim() === '' || Number.isFinite(Number(v)));
 
+// A row with anything in it must be finished, or it would be left out of the save without a word.
+const unfinished = (r: SurveyRow) => !complete(r) && Boolean(r.model || r.easting.trim() || r.northing.trim() || r.elevation.trim());
+
 /**
  * Ties survey coordinates to the model: for two or more control points, type the surveyed coordinates and
  * click the same point in the model. The model panel fills `model` for the active row.
@@ -38,6 +41,7 @@ export function SurveyControlPanel({ projectId, modelId, existing, rows, active,
     if (points.length < 2) return null;
     try { return { fit: fitSurveyToModel(points), problem: '' }; } catch (e) { return { fit: null, problem: (e as Error).message }; }
   }, [points]);
+  const partial = rows.map((r, i) => (unfinished(r) ? i + 1 : 0)).filter(Boolean);
   const done = async () => { await queryClient.invalidateQueries({ queryKey: realityKeys.alignments(projectId) }); onClose(); };
   const save = useMutation({ mutationFn: () => saveSurveyControl(projectId, modelId, points), onSuccess: done, onError: (e) => setError(apiErrorMessage(e)) });
   const remove = useMutation({ mutationFn: () => deleteSurveyControl(projectId, modelId), onSuccess: done, onError: (e) => setError(apiErrorMessage(e)) });
@@ -72,8 +76,9 @@ export function SurveyControlPanel({ projectId, modelId, existing, rows, active,
       {rows.length < 12 && <button type="button" className="btn-ghost !py-2" onClick={() => { onRows([...rows, { easting: '', northing: '', elevation: '' }]); onActive(rows.length); }}>Add point</button>}
       {preview?.problem && <p role="alert" className="field-error">{preview.problem}</p>}
       {preview?.fit && <p className="text-xs text-ink-300">RMS {preview.fit.rmsErrorM.toFixed(3)} m over {points.length} points.{points.length === 2 ? ' Two points cannot show an error in either one: add a third to check.' : ''}</p>}
+      {partial.length > 0 && <p className="text-xs text-warn">To save, finish or clear point {partial.join(', ')}: easting, northing and a picked model point are needed.</p>}
       {error && <p className="field-error">{error}</p>}
-      <button type="button" className="btn-primary" disabled={!preview?.fit || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save survey control'}</button>
+      <button type="button" className="btn-primary" disabled={!preview?.fit || partial.length > 0 || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save survey control'}</button>
     </div>
   );
 }

@@ -396,7 +396,7 @@ export default function RealityPage() {
               <div className="flex flex-wrap items-center gap-2 px-2 py-2 border-b border-base-600 text-xs">
                 <button className="btn-ghost !px-2 !py-2" onClick={() => { setLinked(false); bim.current?.fitToModel(); }}>Fit model</button>
                 {position && <button className="btn-ghost !px-2 !py-2" onClick={() => { setLinked(true); standAtStation(); }}>Stand at camera</button>}
-                <button className={`btn-ghost !px-2 !py-2 ${measuring ? '!text-warn' : ''}`} aria-pressed={measuring} disabled={registering} onClick={() => { setMeasuring(!measuring); setMeasure([]); }}>Measure</button>
+                <button className={`btn-ghost !px-2 !py-2 ${measuring ? '!text-warn' : ''}`} aria-pressed={measuring} disabled={registering} onClick={() => { setMeasuring(!measuring); setMeasure([]); setPlacing(false); setPlaced(null); }}>Measure</button>
                 {canAlign && <button className={`btn-ghost !px-2 !py-2 ${placing ? '!text-warn' : ''}`} aria-pressed={placing} disabled={registering || surveying} onClick={() => { setPlacing(!placing); setPlaced(null); setMeasuring(false); setLinked(false); if (!placing) bim.current?.fitToModel(); }}>Place camera</button>}
                 {measuring && <span className="tabular-nums text-warn">{distance === null ? `Click point ${measure.length + 1}` : `${distance.toFixed(2)} m`}</span>}
                 {groupsPresent.map((g) => (

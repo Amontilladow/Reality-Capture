@@ -136,7 +136,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
   const markerLayerRef = useRef<HTMLDivElement>(null);
 
   // Wheel and pinch move the camera in orbit; at a camera position they zoom the lens instead.
-  const orbitZoomRef = useRef<{ wheel: unknown; two: unknown } | null>(null);
+  const orbitZoomRef = useRef<{ wheel: unknown; two: unknown; near: number } | null>(null);
 
   function exitStationView() {
     const world = worldRef.current;
@@ -145,14 +145,16 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
     const controls = world.camera.controls;
     controls.azimuthRotateSpeed = 1;
     controls.polarRotateSpeed = 1;
+    const camera = world.camera.three as THREE.PerspectiveCamera;
     if (orbitZoomRef.current) {
       controls.mouseButtons.wheel = orbitZoomRef.current.wheel as typeof controls.mouseButtons.wheel;
       controls.touches.two = orbitZoomRef.current.two as typeof controls.touches.two;
+      camera.near = orbitZoomRef.current.near;
       orbitZoomRef.current = null;
     }
-    const camera = world.camera.three as THREE.PerspectiveCamera;
     camera.fov = 60;
     camera.updateProjectionMatrix();
+    delete containerRef.current?.dataset.fov;
   }
 
   async function clearHighlight() {
@@ -205,7 +207,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       if (!world) return;
       stationViewRef.current = true;
       const controls = world.camera.controls;
-      orbitZoomRef.current ??= { wheel: controls.mouseButtons.wheel, two: controls.touches.two };
+      orbitZoomRef.current ??= { wheel: controls.mouseButtons.wheel, two: controls.touches.two, near: (world.camera.three as THREE.PerspectiveCamera).near };
       controls.mouseButtons.wheel = 0 as typeof controls.mouseButtons.wheel;
       controls.touches.two = 0 as typeof controls.touches.two;
       controls.minDistance = 0.01;

@@ -19,7 +19,7 @@ export function CameraDetails({ projectId, locationId, canEdit = true }: { proje
   });
   const location = (locations.data ?? []).find((l) => l.id === locationId);
   const photos = (captures.data?.data ?? []).filter((c) => c.captureType === 'photo_360');
-  if (locations.isError) return <p className="field-error">{apiErrorMessage(locations.error)}</p>;
+  if (locations.isError || captures.isError) return <p className="field-error">{apiErrorMessage(locations.error ?? captures.error)}</p>;
   if (!location) return null;
   return (
     <div className="space-y-4">
@@ -46,7 +46,7 @@ function Position({ projectId, location, canEdit }: { projectId: string; locatio
     onSuccess: () => queryClient.invalidateQueries({ queryKey: captureLocationKeys.cameras(projectId) }),
   });
   return (
-    <form className="space-y-2" onSubmit={(ev) => { ev.preventDefault(); save.mutate(); }}>
+    <form className="space-y-2" onSubmit={(ev) => { ev.preventDefault(); save.mutate(); }} onChange={() => { if (save.isSuccess) save.reset(); }}>
       <div className="field-label">Camera position</div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <Input label="Height above floor (m)" requirement="optional" type="number" step="0.01" min="0" max="10" value={height} disabled={!canEdit} onChange={(ev) => setHeight(ev.target.value)} />

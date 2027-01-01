@@ -38,11 +38,14 @@ test('a 360° photo is placed, aimed, compared and surveyed in the model and on 
   await form.locator('input[type=file]').setInputFiles({ name: 'positioning-house.ifc', mimeType: 'application/x-step', buffer: readFileSync(HOUSE) });
   await form.getByRole('button', { name: 'Upload', exact: true }).click();
   await form.getByText('Close', { exact: true }).click();
-  await expect(page.getByText('40 elements')).toBeVisible({ timeout: 30_000 });
 
-  // Other specs upload models into the same project, so this one is selected by id.
-  const own = (await call('get', '/bim/models')).find((m: object) => JSON.stringify(m).includes('positioning-house'));
-  const modelId: string = own.id;
+  // Other specs upload the same file into this project, so wait for this upload by name and select it by id.
+  let modelId = '';
+  await expect(async () => {
+    const own = (await call('get', '/bim/models')).find((m: { name: string }) => m.name === 'positioning-house');
+    expect(own?.status).toBe('ready');
+    modelId = own.id;
+  }).toPass({ timeout: 30_000 });
 
   // ── Place a new camera point by clicking the model. ──
   await page.goto(`/projects/${PROJECT_A}/reality?model=${modelId}`);

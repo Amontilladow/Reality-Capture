@@ -24,7 +24,9 @@ export function PlaceCameraPanel({ projectId, modelId, point, location, defaultL
   const levels = (hierarchy.data ?? []).flatMap((b) => (b.levels ?? []).map((l) => ({ id: l.id, label: `${b.name} · ${l.name}` })));
   const [levelId, setLevelId] = useState('');
   const [name, setName] = useState('');
-  const chosenLevel = levelId || location?.levelId || defaultLevelId || '';
+  const wanted = levelId || location?.levelId || defaultLevelId || '';
+  // Only a floor the list shows can be saved to.
+  const chosenLevel = levels.some((l) => l.id === wanted) ? wanted : '';
   const done = async (locationId: string) => {
     await queryClient.invalidateQueries({ queryKey: captureLocationKeys.cameras(projectId) });
     onDone(locationId);
@@ -46,12 +48,12 @@ export function PlaceCameraPanel({ projectId, modelId, point, location, defaultL
         <button type="button" className="btn-ghost !py-2" onClick={() => onDone()}>Cancel</button>
       </div>
       {point && location && (
-        <button type="button" className="btn-primary !py-2" disabled={move.isPending} onClick={() => move.mutate()}>
+        <button type="button" className="btn-primary !py-2" disabled={move.isPending} onClick={() => { create.reset(); move.mutate(); }}>
           Set as position of {cameraLocationLabel(location)}
         </button>
       )}
       {point && (
-        <form className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+        <form className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end" onSubmit={(e) => { e.preventDefault(); move.reset(); create.mutate(); }}>
           <SelectField label="Building and floor" value={chosenLevel} onChange={(e) => setLevelId(e.target.value)}>
             <option value="">Choose a floor…</option>
             {levels.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
