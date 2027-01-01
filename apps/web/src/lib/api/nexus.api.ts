@@ -2,7 +2,7 @@ import { apiDelete, apiDownload, apiGet, apiPost, apiPut } from './client';
 import { presignedUpload, type PresignedTarget } from './storage-upload';
 import type {
   NexusAdjustment, NexusBoqRevision, NexusCostSummary, NexusElement, NexusElementPage, NexusExecuted, NexusModel, NexusModelDiff,
-  NexusOverview, NexusRevisionDiff, NexusSchedule, NexusScheduleRevision, NexusSimulation, NexusDiscipline, NexusElementGroups, NexusStageGroup, NexusStages,
+  NexusOverview, NexusRevisionDiff, NexusSchedule, NexusScheduleRevision, NexusSimulation, NexusBuildingProgress, NexusCopyResult, NexusDiscipline, NexusElementGroups, NexusStageGroup, NexusStages,
 } from '@engineeringos/types';
 
 const base = (pid: string) => `/projects/${pid}/nexus`;
@@ -45,6 +45,11 @@ export const nexus = {
   setDiscipline: (pid: string, modelId: string, discipline: NexusDiscipline) => apiPut(`${base(pid)}/models/${modelId}/discipline`, { discipline }),
   stageGroups: (pid: string) => apiGet<NexusStageGroup[]>(`${base(pid)}/stage-shares`),
   setStageGroup: (pid: string, group: string, stages: Array<{ key?: string; label: string; share: number }>) => apiPut(`${base(pid)}/stage-shares`, { group, stages }),
+
+  buildingProgress: (pid: string) => apiGet<NexusBuildingProgress[]>(`${base(pid)}/buildings/progress`),
+  setBuilding: (pid: string, modelId: string, buildingId: string | null) => apiPut(`${base(pid)}/models/${modelId}/building`, { buildingId }),
+  copyLinks: (pid: string, modelId: string, body: { fromModelId: string; find?: string; replace?: string; preview?: boolean }) =>
+    apiPost<NexusCopyResult>(`${base(pid)}/models/${modelId}/copy-links`, body),
 
   linkBoq: (pid: string, body: { modelId: string; guids: string[]; itemNo: string; quantityName: string }) =>
     apiPost<{ linked: number; alreadyMeasured: Array<{ ifcGuid: string; itemNo: string }> }>(`${base(pid)}/links/boq`, body),

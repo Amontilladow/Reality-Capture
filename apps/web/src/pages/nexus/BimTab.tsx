@@ -8,6 +8,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { addDays, elementStates, simulationRange, STATE_COLORS, STATE_LABELS, type ElementState, type SimulationMode } from './simulation';
 import { stageColoring } from './stages';
 import StageMarker from './StageMarker';
+import CopyLinks from './CopyLinks';
 import { DISCIPLINE_LABELS, fmtDate, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
 
 export default function BimTab({ projectId }: { projectId: string }) {
@@ -15,7 +16,14 @@ export default function BimTab({ projectId }: { projectId: string }) {
   const canEdit = useCanEditQuantities(projectId);
   const models = useQuery({ queryKey: nexusKeys.of(projectId, 'models'), queryFn: () => nexus.models(projectId) });
   const [chosen, setChosen] = useState('');
-  const model = models.data?.find((m) => m.id === chosen) ?? models.data?.find((m) => m.isCurrent) ?? models.data?.[0];
+  // With many buildings, pick the building first: '' is all of them, 'none' the models not yet assigned.
+  const [building, setBuilding] = useState('');
+  const buildings = useQuery({ queryKey: nexusKeys.of(projectId, 'buildings'), queryFn: () => nexus.buildingProgress(projectId), retry: false });
+  const named = (buildings.data ?? []).filter((b) => b.buildingId);
+  const inBuilding = (models.data ?? []).filter((m) => !building || (m.buildingId ?? 'none') === building);
+  const model = inBuilding.find((m) => m.id === chosen) ?? inBuilding.find((m) => m.isCurrent) ?? inBuilding[0];
+  const label = (m: { name: string; discipline: NexusDiscipline | null; buildingId: string | null }) =>
+    [named.find((b) => b.buildingId === m.buildingId)?.name, m.discipline && DISCIPLINE_LABELS[m.discipline], m.name].filter(Boolean).join(' · ');
   const modelId = model?.id ?? '';
   const viewer = useRef<BimViewerHandle>(null);
   const [ready, setReady] = useState(false);
@@ -35,6 +43,7 @@ export default function BimTab({ projectId }: { projectId: string }) {
     void client.invalidateQueries({ queryKey: ['nexus-groups', projectId] });
     return 'Discipline saved.';
   });
+  const assign = useNexusAction(projectId, (buildingId: string | null) => nexus.setBuilding(projectId, modelId, buildingId), () => 'Building saved.');
   // Stage lists switched off in the view, for example paint, to reach the surface behind it.
   const [hiddenGroups, setHiddenGroups] = useState<string[]>([]);
   const hidden = useMemo(() => (elementGroups.data?.elements ?? []).filter(([, g]) => hiddenGroups.includes(g)).map(([guid]) => guid), [elementGroups.data, hiddenGroups]);
@@ -115,7 +124,18 @@ export default function BimTab({ projectId }: { projectId: string }) {
 
   if (models.isError) return <Note>{apiErrorMessage(models.error)}</Note>;
   if (!models.data) return <Note>Loading…</Note>;
-  if (!model) return <Note>No processed IFC model yet. Upload one under Reality Capture, BIM Models.</Note>;
+  const buildingPicker = named.length > 0 && (
+    <select aria-label="Building" className="field-input w-64" value={building} onChange={(e) => { setBuilding(e.target.value); setChosen(''); }}>
+      <option value="">All buildings</option>
+      {named.map((b) => <option key={b.buildingId} value={b.buildingId!}>{b.name}</option>)}
+      <option value="none">Not assigned to a building</option>
+    </select>
+  );
+  if (!model) {
+    return building
+      ? <div className="space-y-4">{buildingPicker}<Note>No processed model for this choice.</Note></div>
+      : <Note>No processed IFC model yet. Upload one under Reality Capture, BIM Models.</Note>;
+  }
 
   const toggle = (guid: string) => setSelected((s) => (s.includes(guid) ? s.filter((g) => g !== guid) : [...s, guid]));
   const show = (guid: string) => { setPicked(guid); setFocus(guid); };
@@ -131,11 +151,21 @@ export default function BimTab({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-4">
       <Section title="Model" actions={(
-        <select aria-label="Model" className="field-input w-80" value={modelId} onChange={(e) => setChosen(e.target.value)}>
-          {models.data.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}{m.isCurrent ? ' (current)' : ' (superseded)'} · {m.elementCount} elements</option>)}
-        </select>
+        <>
+          {buildingPicker}
+          <select aria-label="Model" className="field-input w-80" value={modelId} onChange={(e) => setChosen(e.target.value)}>
+            {inBuilding.map((m) => <option key={m.id} value={m.id}>{label(m)} v{m.version}{m.isCurrent ? ' (current)' : ' (superseded)'} · {m.elementCount} elements</option>)}
+          </select>
+        </>
       )}>
         <div className="flex flex-wrap gap-2">
+          {named.length > 0 && (
+            <select aria-label="Building of this model" className="field-input w-64" value={model.buildingId ?? ''}
+              onChange={(e) => { if (building) setBuilding(e.target.value || 'none'); setChosen(modelId); assign.mutate(e.target.value || null); }}>
+              <option value="">No building</option>
+              {named.map((b) => <option key={b.buildingId} value={b.buildingId!}>{b.name}</option>)}
+            </select>
+          )}
           <select aria-label="Model discipline" className="field-input w-64" value={elementGroups.data?.discipline ?? 'structural'} disabled={!elementGroups.data || !canManage}
             onChange={(e) => discipline.mutate(e.target.value as NexusDiscipline)}>
             {NEXUS_DISCIPLINES.map((d) => <option key={d} value={d}>{DISCIPLINE_LABELS[d]} model</option>)}
@@ -256,6 +286,9 @@ export default function BimTab({ projectId }: { projectId: string }) {
           </Section>
         </div>
       </div>
+
+      <CopyLinks key={`copy-${modelId}`} projectId={projectId} modelId={modelId}
+        sources={(models.data ?? []).filter((m) => m.isCurrent && m.seriesId !== model.seriesId).map((m) => ({ ...m, label: label(m) }))} />
 
       <Section title="Model quantities" actions={(
         <>

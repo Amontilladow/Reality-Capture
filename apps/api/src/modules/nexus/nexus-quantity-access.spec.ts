@@ -15,7 +15,8 @@ describe('who may enter NEXUS quantities', () => {
   const entry = ['uploadUrl', 'importBoq', 'boqRevisions', 'cost', 'export', 'itemElements', 'rule', 'linkBoq', 'unlinkBoq',
     'adjustments', 'addAdjustment', 'executed', 'addExecuted'] as const;
   const other = ['approveBoq', 'reviewAdjustment', 'reviewExecuted', 'importSchedule', 'baseline', 'progress', 'linkActivity',
-    'markStage', 'verifyStages', 'setShares'] as const;
+    'markStage', 'verifyStages', 'setShares',
+    'setDiscipline', 'setBuilding', 'copyLinks'] as const;
 
   it.each(['quantity_surveyor', 'senior_quantity_surveyor', 'commercial_manager'])('%s enters quantities and nothing else', async (role) => {
     for (const handler of entry) await expect(call(handler, role)).resolves.toBe(true);
