@@ -4,7 +4,7 @@ import { FORMA_ART, FORMA_TAGLINE, useFormaFavicon } from './brand';
 import { FormaDownloadDrawer } from './FormaDownloadDrawer';
 
 const DOES = [
-  ['Reads the drawing', 'DWG, DXF or PDF, with a screen to check and correct what it found.'],
+  ['Reads the drawing', 'A DWG or DXF structural drawing, with a screen to check and correct what it found.'],
   ['Designs the formwork', 'Plywood, joists, main beams, props and beam sides, with each check shown.'],
   ['Issues the documents', 'Drawings, calculation report, bill of quantities and cutting lists.'],
   ['Says what is not proven', 'Every result is PASS, REVIEW or FAIL; anything unverified stays REVIEW.'],
