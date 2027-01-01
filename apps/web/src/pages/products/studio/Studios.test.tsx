@@ -6,7 +6,7 @@ import ScaffoldStudio from './ScaffoldStudio';
 import WallStudio from './WallStudio';
 
 vi.mock('../../../lib/api/client', () => ({ apiGet: () => Promise.resolve({ name: 'Example Contracting' }), apiPost: vi.fn(), apiPut: vi.fn() }));
-vi.mock('../../../lib/api/projects.api', () => ({ listProjects: () => Promise.resolve({ data: [] }) }));
+vi.mock('../../../lib/api/projects.api', () => ({ listProjects: () => Promise.resolve({ data: [{ id: 'p1', name: 'Tower A', code: 'TA-01' }] }) }));
 
 const go = (label: string) => fireEvent.click(screen.getByRole('button', { name: label }));
 
@@ -31,5 +31,16 @@ describe.each([
     expect(screen.getByRole('button', { name: 'Export DXF' })).toBeInTheDocument();
     go('Drawing and report');
     expect(screen.getByRole('dialog', { name: 'Drawing and calculation report' })).toBeInTheDocument();
+  });
+});
+
+describe('chosen project', () => {
+  it('is filled into a design', async () => {
+    localStorage.setItem('forma.projectId', 'p1');
+    renderWithProviders(<WallStudio />);
+    await screen.findByRole('option', { name: 'Tower A' });
+    await vi.waitFor(() => expect(screen.getByLabelText('Project number')).toHaveValue('TA-01'));
+    expect(screen.getByLabelText('Project name')).toHaveValue('Tower A');
+    localStorage.clear();
   });
 });

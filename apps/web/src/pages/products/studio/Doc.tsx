@@ -1,10 +1,8 @@
 // Project and document details, the title block every sheet carries, and the record of standard values.
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { listProjects } from '../../../lib/api/projects.api';
 import type { Std } from '../../../lib/forma/standards';
 import type { Confirmable, DocInfo, Edits, Party } from '../../../lib/forma/types';
-import { FIELDS, FILE_ACCEPT, PARTIES, editedBy, filled, openBlocks, openSupport, uploadSupport, useCompany, useLogoUpload, useReportGaps, useSupportImage, useUserName } from './docHooks';
+import { FIELDS, FILE_ACCEPT, PARTIES, chooseProject, editedBy, filled, fromProject, openBlocks, openSupport, uploadSupport, useCompany, useLogoUpload, useProjects, useReportGaps, useSupportImage, useUserName } from './docHooks';
 
 export function UploadButton({ text, label, accept, upload }: { text: string; label: string; accept: string; upload: (file: File) => Promise<void> }) {
   const [state, setState] = useState<'' | 'busy' | 'failed'>('');
@@ -97,21 +95,18 @@ export function DocPanel({ doc, onChange, open }: { doc?: DocInfo; onChange: (do
   const company = useCompany();
   const upload = useLogoUpload();
   const user = useUserName();
-  const projects = useQuery({ queryKey: ['projects', 'forma'], queryFn: () => listProjects({ perPage: 200 }) }).data?.data ?? [];
+  const projects = useProjects();
   const shown = filled(doc);
   const pick = (id: string) => {
     const p = projects.find((x) => x.id === id);
     if (!p) return;
-    onChange({
-      // Another project has other parties, so their logos are not carried over.
-      ...shown, logos: p.name === shown.projectName ? shown.logos : undefined, projectName: p.name, projectNumber: p.code ?? '', client: p.clientName ?? '', consultant: p.consultantName ?? '',
-      pmc: p.pmcName ?? '', mainContractor: p.mainContractor ?? '', subcontractor: p.subcontractor ?? '',
-    });
+    chooseProject(id);
+    onChange(fromProject(doc, p));
   };
   return (
     <details className="panel p-4 fm-group" open={open}><summary>Project and document</summary><div className="fm-fields">
       <label className="fm-field fm-wide"><span>Fill from an M4OS project</span>
-        <select value={projects.find((p) => p.name === shown.projectName)?.id ?? ''} onChange={(e) => pick(e.target.value)}>
+        <select value={projects.find((p) => p.id === shown.projectId)?.id ?? ''} onChange={(e) => pick(e.target.value)}>
           <option value="">Choose a project</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>

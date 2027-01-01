@@ -6,7 +6,7 @@ import { ChecksTable } from './ChecksTable';
 import { Workbench } from './Workbench';
 import { applyStandard, wallStandards, type Std } from '../../../lib/forma/standards';
 import { DocPanel, Missing, StandardsTable, type Block } from './Doc';
-import { openBlocks, sourceLine, useDocTables, useReportGaps, useUserName } from './docHooks';
+import { chooseProject, openBlocks, sourceLine, useChosenProject, useDocTables, useReportGaps, useUserName } from './docHooks';
 import { Confirm, Group, List, Num, StdNum } from './Inputs';
 import { Sheets } from './Sheets';
 import { WallSection } from './WallView';
@@ -75,7 +75,9 @@ export default function WallStudio() {
 
   async function open(f: File) {
     try {
-      replace(parse(await f.text()));
+      const opened = parse(await f.text());
+      chooseProject(opened.doc?.projectId ?? '');
+      replace(opened);
       setMessage('');
     } catch {
       setMessage('This file is not a FORMA wall or column.');
@@ -114,6 +116,7 @@ export default function WallStudio() {
   );
   const blocks: Block[] = [['Concrete pressure data', p, confirm('pressure')], ...(girder ? [['Plywood, girder and waler data', m, confirm('materials')] as Block] : []), ['Supplier ratings', h, confirm('hardware')], ...(single ? [] : [['Wind data', wind, confirm('wind')] as Block])];
   const gaps = useReportGaps(w.doc);
+  useChosenProject(w.doc, (doc) => change({ doc }));
 
   return (
     <>

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { ProjectDoorCard } from '../../components/projects/ProjectDoorCard';
 import { CreateProjectModal } from '../../components/projects/CreateProjectModal';
+import { AppLink } from '../../components/ui/AppTile';
 import { InstallAppButton } from '../../components/projects/InstallAppButton';
 import { GetVyraButton } from '../../components/captures/GetVyraButton';
 import { isAndroidDevice } from '../../lib/pwa-install';
@@ -83,15 +84,19 @@ export default function ProjectList() {
             </div>
           )}
 
+          {/* The apps sit right above the doors (Moe, 26 Dec 2026), each as its own icon: NEXUS and FORMA open here
+              instead of having menu rows; the M4OS one hides itself once installed. VYRA is offered here only on
+              Android, elsewhere on the Captures page. FORMA is the platform owner's alone while it is tested. */}
+          <div className="mb-6 flex flex-wrap gap-2 sm:gap-6">
+            <InstallAppButton />
+            {isAndroidDevice() && <GetVyraButton />}
+            <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />
+            {isPlatformOwner && <AppLink icon="/forma-tile.png" name="FORMA" to="/projects/products/forma" />}
+          </div>
+
           {projects.length > 0 && (
             <section aria-labelledby="your-projects" className="mb-8">
               <h2 id="your-projects" className="sr-only">Your projects</h2>
-              {/* The apps sit right above the doors (Moe, 26 Dec 2026), each as its own icon; the M4OS one hides
-                  itself once installed. VYRA is offered here only on Android, elsewhere on the Captures page. */}
-              <div className="mb-6 flex gap-6 empty:hidden">
-                <InstallAppButton />
-                {isAndroidDevice() && <GetVyraButton />}
-              </div>
               <div className="enter-stagger grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {projects.map((p) => (
                   <ProjectDoorCard key={p.id} project={p} canSetPhoto={canCreateProject} />

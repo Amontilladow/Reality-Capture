@@ -62,13 +62,15 @@ modes of sections 1 to 4; a product is told apart by its approved logo and what 
 
 1. No product palette, theme switch or typeface. `pages/products/forma.css` holds only what M4OS has no class for:
    field source markers, drawing strokes (from `--rc-*` tokens) and the printed sheets.
-2. Logos: every Products card uses `ProductLockup.tsx`. The approved wordmarks are light artwork, so the lockup sits
-   on a `force-dark` band in both themes. The favicon switches on FORMA's pages.
+2. Apps open from icons above the project list (`AppLink` in `components/ui/AppTile.tsx`), in the VYRA tile's size
+   and frame: NEXUS for everyone, FORMA for the platform owner. Neither has a menu row, and there is no Products page.
+   NEXUS asks for the project first; FORMA's page does too, and fills it into every tool. The favicon switches on
+   FORMA's pages.
 3. FORMA's three tools share `studio/Workbench.tsx`: `PageHeader`, six stages (project, geometry or element, loads
    or pressure, components, verification, results and report) and the live result beside the input stages.
    Verification lists failures and the highest utilisation first; the full check table is one fold away.
 4. Printed sheets are white paper in either theme, set in Calibri (Carlito, same widths, where absent).
-5. The Products pages, FORMA's menu row and the FORMA download are the platform owner's alone while FORMA is tested.
+5. FORMA's pages, icon and download are the platform owner's alone while FORMA is tested.
 
 The download is served by `GET /products/forma/download` from object storage. Publish a release with
 `node apps/api/scripts/publish-forma-release.mjs <package.zip> <version>`; until then the page says it is not released.

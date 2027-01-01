@@ -10,7 +10,7 @@ import { writeXlsx } from '../../../lib/forma/xlsx';
 import { Workbench } from './Workbench';
 import { slabStandards } from '../../../lib/forma/standards';
 import { DocPanel, Missing, StandardsTable, type Block } from './Doc';
-import { openBlocks, useDocTables, useReportGaps } from './docHooks';
+import { chooseProject, openBlocks, useChosenProject, useDocTables, useReportGaps } from './docHooks';
 import { ComponentInputs, LoadInputs, SlabInputs } from './Inputs';
 import { PlanView, SectionView, type Layers } from './PlanView';
 import { Report } from './Report';
@@ -71,7 +71,9 @@ export default function FormaStudio() {
 
   async function open(f: File) {
     try {
-      replace(parseProject(await f.text()));
+      const opened = parseProject(await f.text());
+      chooseProject(opened.doc?.projectId ?? '');
+      replace(opened);
       setMessage('');
     } catch {
       setMessage('This file is not a FORMA project.');
@@ -88,6 +90,7 @@ export default function FormaStudio() {
             ...(project.backProp ? [['Back-propping data', project.backProp, (v) => change({ backProp: { ...project.backProp!, ...v } })] as Block] : []),
           ];
   const gaps = useReportGaps(project.doc);
+  useChosenProject(project.doc, (doc) => change({ doc }));
 
   return (
     <>

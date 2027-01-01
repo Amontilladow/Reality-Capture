@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+import { listProjects } from '../../../lib/api/projects.api';
+import type { Project } from '@engineeringos/types';
 // Names, document fields and workbook tables shared by the FORMA screens.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { STANDARD_EDIT_ROLES } from '@engineeringos/types';
@@ -89,6 +92,32 @@ const supportUrl = (file: NonNullable<Confirmable['file']>) =>
 
 export async function openSupport(file: NonNullable<Confirmable['file']>): Promise<void> {
   window.location.assign(await supportUrl(file));
+}
+
+/** The M4OS project being worked on: chosen once in FORMA, filled into every tool. */
+const CHOICE = 'forma.projectId';
+export const chosenProject = () => localStorage.getItem(CHOICE) ?? '';
+export const chooseProject = (id: string) => localStorage.setItem(CHOICE, id);
+
+export function useProjects() {
+  return useQuery({ queryKey: ['projects', 'forma'], queryFn: () => listProjects({ perPage: 200 }) }).data?.data ?? [];
+}
+
+/** The document details with the project's number and parties. Another project has other parties, so its logos go. */
+export function fromProject(doc: DocInfo | undefined, p: Project): DocInfo {
+  const shown = filled(doc);
+  return {
+    ...shown, projectId: p.id, logos: p.id === shown.projectId ? shown.logos : undefined, projectName: p.name, projectNumber: p.code ?? '', client: p.clientName ?? '',
+    consultant: p.consultantName ?? '', pmc: p.pmcName ?? '', mainContractor: p.mainContractor ?? '', subcontractor: p.subcontractor ?? '',
+  };
+}
+
+/** Fills a design from the chosen project. What the engineer types afterwards stays. */
+export function useChosenProject(doc: DocInfo | undefined, onChange: (doc: DocInfo) => void) {
+  const project = useProjects().find((p) => p.id === chosenProject());
+  useEffect(() => {
+    if (project && doc?.projectId !== project.id) onChange(fromProject(doc, project));
+  });
 }
 
 const NEEDED: [TextField, string][] = [['projectName', 'project name'], ['projectNumber', 'project number'], ['client', 'client'], ['consultant', 'consultant'], ['checkedBy', 'checker']];

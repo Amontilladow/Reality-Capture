@@ -6,7 +6,7 @@ import { ChecksTable } from './ChecksTable';
 import { Workbench } from './Workbench';
 import { applyStandard, scaffoldStandards } from '../../../lib/forma/standards';
 import { DocPanel, Missing, StandardsTable, type Block } from './Doc';
-import { openBlocks, sourceLine, useDocTables, useReportGaps, useUserName } from './docHooks';
+import { chooseProject, openBlocks, sourceLine, useChosenProject, useDocTables, useReportGaps, useUserName } from './docHooks';
 import { Confirm, Group, Num, StdNum } from './Inputs';
 import { Elevation, Section } from './ScaffoldViews';
 import { Sheets } from './Sheets';
@@ -63,7 +63,9 @@ export default function ScaffoldStudio() {
 
   async function open(f: File) {
     try {
-      replace(parse(await f.text()));
+      const opened = parse(await f.text());
+      chooseProject(opened.doc?.projectId ?? '');
+      replace(opened);
       setMessage('');
     } catch {
       setMessage('This file is not a FORMA scaffold.');
@@ -87,6 +89,7 @@ export default function ScaffoldStudio() {
 
   const blocks: Block[] = [['Loading and wind data', l, confirm('loading')], ['Component data', c, confirm('components')], ['Board data', board, confirm('board')], ['Tie and anchor data', ties, confirm('ties')], ['Ground data', ground, confirm('ground')]];
   const gaps = useReportGaps(s.doc);
+  useChosenProject(s.doc, (doc) => change({ doc }));
 
   return (
     <>

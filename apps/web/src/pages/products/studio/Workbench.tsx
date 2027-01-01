@@ -67,7 +67,7 @@ export function Workbench({ tool, name, actions, message, outcome, errors, metri
   return (
     <div>
       <PageHeader
-        breadcrumbs={[{ label: 'Products', to: '/projects/products' }, { label: 'FORMA', to: '/projects/products/forma' }, { label: title }]}
+        breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: 'FORMA', to: '/projects/products/forma' }, { label: title }]}
         title={`FORMA ${title}`}
         brand={<span className="inline-flex items-center gap-2"><img src={FORMA_ART.emblem} alt="FORMA" className="h-6 w-6" />{title}</span>}
         actions={actions}
