@@ -114,12 +114,13 @@ const MAIN_CONTRACTOR_ONLY_ACTION_PATTERN =
 // into another module. All three are already low-sensitivity reads (basic
 // project metadata, names/roles/business contacts; no financials, no
 // Issues/Documents content) and none has a write counterpart here; PATCH
+// /my-access (which buttons to offer) belongs here too: it answers only about the caller.
 // :id (edit project settings), POST/DELETE :id/members (add/remove a
 // member), and :id/organizations/:slot (edit an org) stay blocked by the
 // main check below, same as everything else outside /rfis. Deliberately
 // NOT extended to :id/organizations/members (the per-user org-membership
 // list, more detailed than this page needs) or :id/permission-grants.
-const PROJECT_CONTEXT_READ_PATTERN = apiPath(String.raw`\/projects\/[^/]+(\/members|\/organizations)?$`);
+const PROJECT_CONTEXT_READ_PATTERN = apiPath(String.raw`\/projects\/[^/]+(\/members|\/organizations|\/my-access)?$`);
 
 // Owner's org-category RBAC sprint: the Drawings matrix row grants
 // Subcontractor "V; own project scope only". "Own project scope" is

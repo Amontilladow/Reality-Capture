@@ -4,7 +4,7 @@ import { SUBCONTRACTOR_COMPANY_ROLES, type CompanyRole } from './user.types';
 // for the API (QaqcController pre-filter + QaqcService per-type checks) and
 // the web app (which buttons to show).
 //
-//   NCR/SOR: the contractor's QA/QC raises it, the construction team
+//   NCR/SOR: the contractor's QA/QC raises it (an NCR may also be raised by the Engineering Manager), the construction team
 //            responds (fixes it), the contractor's QA/QC confirms.
 //   WIR/MIR: the construction team requests the inspection; the
 //            contractor's QA/QC or the supervision consultant (resident
@@ -37,11 +37,16 @@ export const SUPERVISION_INSPECTION_ROLES: readonly CompanyRole[] = [
 
 export const QAQC_ADMIN_ROLES: readonly CompanyRole[] = ['company_admin', 'super_admin'];
 
+// Who requests an inspection (WIR) or a material approval (MIR): not the Project Manager or Project Director (owner,
+// 31 Dec 2026).
+const QAQC_REQUEST_ROLES: readonly CompanyRole[] =
+  ['construction_manager', 'project_engineer', 'senior_project_engineer', 'technical_director', 'engineering_manager'];
+
 export const QAQC_ISSUE_ROLES: Record<QaqcRecordType, readonly CompanyRole[]> = {
-  ncr: QAQC_TEAM_ROLES,
+  ncr: [...QAQC_TEAM_ROLES, 'engineering_manager'],
   sor: QAQC_TEAM_ROLES,
-  wir: QAQC_CONSTRUCTION_ROLES,
-  mir: QAQC_CONSTRUCTION_ROLES,
+  wir: QAQC_REQUEST_ROLES,
+  mir: QAQC_REQUEST_ROLES,
 };
 
 // Subcontractor staff close (respond to) NCR/SORs addressed to their own

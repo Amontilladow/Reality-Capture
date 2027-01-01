@@ -5,7 +5,7 @@ import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
 import GanttChart from './GanttChart';
-import { FileButton, fmtDate, fmtNum, Note, Pager, Section, Table, useInput, useNexusAction } from './common';
+import { FileButton, fmtDate, fmtNum, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus } from './common';
 
 const PAGE = 100;
 const FILTERS: Record<string, [string, (a: NexusActivity) => boolean]> = {
@@ -19,6 +19,7 @@ const FILTERS: Record<string, [string, (a: NexusActivity) => boolean]> = {
 const ZOOM = [['Year', 1], ['Quarter', 4], ['Month', 12]] as const;
 
 export default function PlanningTab({ projectId }: { projectId: string }) {
+  const canManage = useCanManageNexus(projectId);
   const revisions = useQuery({ queryKey: nexusKeys.of(projectId, 'revisions'), queryFn: () => nexus.revisions(projectId) });
   const [chosen, setChosen] = useState('');
   const revisionId = chosen || revisions.data?.[0]?.id || '';
@@ -65,7 +66,7 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      <Section title="Schedule revisions" actions={<FileButton label="Import XER or XML" accept=".xer,.xml" busy={importFile.isPending} onFile={(f) => importFile.mutate(f)} />}>
+      <Section title="Schedule revisions" actions={canManage && <FileButton label="Import XER or XML" accept=".xer,.xml" busy={importFile.isPending} onFile={(f) => importFile.mutate(f)} />}>
         {revisions.isError ? <Note>{apiErrorMessage(revisions.error)}</Note> : !revisions.data?.length ? <Note>Import a Primavera P6 (.xer or .xml) or Microsoft Project (.xml) schedule. Each import is kept as a new revision.</Note> : (
           <Table head={['Revision', 'Name', 'File', 'Status date', 'Forecast finish', 'Activities', 'Baseline', '']}>
             {revisions.data.map((r) => (
@@ -73,7 +74,7 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
                 <td><button type="button" className="font-semibold underline" onClick={() => { setChosen(r.id); setPage(1); }}>R{r.revisionNo}</button></td>
                 <td>{r.name}</td><td>{r.fileName}</td><td>{fmtDate(r.dataDate)}</td><td>{fmtDate(r.projectFinish)}</td><td>{r.activityCount}</td>
                 <td>{r.isBaseline ? <span className="text-ok">Approved {fmtDate(r.baselineApprovedAt)}</span> : '—'}</td>
-                <td>{!r.isBaseline && (
+                <td>{canManage && !r.isBaseline && (
                   <button type="button" className="btn btn-secondary" disabled={baseline.isPending}
                     onClick={async () => { if (await confirmDialog(`Approve revision ${r.revisionNo} as the baseline? An approval cannot be withdrawn.`)) baseline.mutate(r.id); }}>Approve as baseline</button>
                 )}</td>
@@ -143,15 +144,17 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
               </Table>
             </Section>
             <div className="space-y-4 min-w-0">
-              <Section title="Record progress">
-                <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); progress.mutate(undefined); }}>
-                  <label className="text-xs">Activity ID<input required className="field-input w-32" {...progressCode.bind} /></label>
-                  <label className="text-xs">Complete %<input required type="number" min={0} max={100} className="field-input w-32" {...progressPct.bind} /></label>
-                  <label className="text-xs">Actual start (optional)<input type="date" className="field-input w-48" {...progressStart.bind} /></label>
-                  <label className="text-xs">As of<input required type="date" className="field-input w-48" {...progressDate.bind} /></label>
-                  <button type="submit" className="btn btn-secondary" disabled={progress.isPending}>Record</button>
-                </form>
-              </Section>
+              {canManage && (
+                <Section title="Record progress">
+                  <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); progress.mutate(undefined); }}>
+                    <label className="text-xs">Activity ID<input required className="field-input w-32" {...progressCode.bind} /></label>
+                    <label className="text-xs">Complete %<input required type="number" min={0} max={100} className="field-input w-32" {...progressPct.bind} /></label>
+                    <label className="text-xs">Actual start (optional)<input type="date" className="field-input w-48" {...progressStart.bind} /></label>
+                    <label className="text-xs">As of<input required type="date" className="field-input w-48" {...progressDate.bind} /></label>
+                    <button type="submit" className="btn btn-secondary" disabled={progress.isPending}>Record</button>
+                  </form>
+                </Section>
+              )}
               <Section title="Compare revisions" actions={(
                 <select aria-label="Compare with revision" className="field-input w-48" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
                   <option value="">Compare R{revision.revisionNo} with…</option>

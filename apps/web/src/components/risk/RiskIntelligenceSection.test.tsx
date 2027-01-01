@@ -159,7 +159,7 @@ describe('HumanAssessmentPanel', () => {
     api.setHumanAssessment.mockResolvedValue({} as never);
     wrap(<HumanAssessmentPanel projectId="p1" risk={makeRisk()} onChanged={onChanged} />);
 
-    expect(screen.getByText('Select probability and impact to see the score.')).toBeInTheDocument();
+    expect(await screen.findByText('Select probability and impact to see the score.')).toBeInTheDocument();
     const save = screen.getByRole('button', { name: 'Save assessment' });
     expect(save).toBeDisabled();
 
@@ -178,7 +178,7 @@ describe('HumanAssessmentPanel', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
-  it('shows a saved assessment collapsed with its drivers and AI score', () => {
+  it('shows a saved assessment collapsed with its drivers and AI score', async () => {
     wrap(
       <HumanAssessmentPanel
         projectId="p1"
@@ -194,7 +194,7 @@ describe('HumanAssessmentPanel', () => {
     expect(screen.getByText('Driver: Cost / Design')).toBeInTheDocument();
     expect(screen.getByText('9/25')).toBeInTheDocument();
     expect(screen.getByText(/Confidence: 70%/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save assessment' })).not.toBeInTheDocument();
   });
 
@@ -209,7 +209,7 @@ describe('HumanAssessmentPanel', () => {
     wrap(<HumanAssessmentPanel projectId="p1" risk={risk} onChanged={onChanged} />);
     expect(screen.getByText('Human and AI disagree:')).toBeInTheDocument();
     expect(screen.getByText(/3 levels apart/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Accept AI Assessment' }));
+    await user.click(await screen.findByRole('button', { name: 'Accept AI Assessment' }));
     await waitFor(() => expect(api.setMatrixOverride).toHaveBeenCalledWith('p1', 'r1', { decision: 'ACCEPT_AI' }));
     await user.click(screen.getByRole('button', { name: 'Keep Human Assessment' }));
     await waitFor(() => expect(api.setMatrixOverride).toHaveBeenCalledWith('p1', 'r1', { decision: 'KEEP_HUMAN' }));
@@ -226,6 +226,7 @@ describe('InlineRiskAssessment', () => {
     expect(await screen.findByText(/No automated risk signals detected for this item yet/)).toBeInTheDocument();
     expect(api.getRiskByEntity).toHaveBeenCalledWith('p1', 'rfi', 'rfi-9');
 
+    await screen.findByRole('combobox', { name: 'Probability' });
     await pick(user, 'Probability', '2 - Unlikely');
     await pick(user, 'Impact', '5 - Severe');
     await pick(user, 'Primary driver', 'Quality');

@@ -25,7 +25,6 @@ import {
   markRfiDrawingSentToSite, markRfiDrawingNotSentToSite, remindRfiDrawingUpdate, bulkDeleteRfis,
   type RfiListItem,
 } from '../../lib/api/rfis.api';
-import { hasFullAccessByRole } from '@engineeringos/types';
 import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   RFI_WORKFLOW_STATUS_LABELS,
@@ -39,6 +38,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 import { CheckIcon } from '../../components/ui/icons';
 import { projectKeys, rfiKeys, reportKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // Warning-colored badge classes for the Cost/Time impact columns; uses
 // this codebase's `warn` token, same as RFI_WORKFLOW_STATUS_BADGE_CLASS's
@@ -93,8 +93,9 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   // Mirrors RfiDetailPage.tsx's canDeleteRfi: the bulk-delete route is
   // gated server-side on 'manage_project_records', which only super_admin
   // and project_lead hold by default.
-  const canDelete = currentUser?.companyRole === 'super_admin' || myMembership?.role === 'project_lead';
-  const canWriteLetters = canDelete || hasFullAccessByRole(currentUser?.companyRole);
+  const can = useProjectAccess(projectId);
+  const canDelete = can.rfisDelete;
+  const canWriteLetters = can.rfisLetter;
   const [combine, setCombine] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -210,7 +211,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
           <Listbox aria-label="Drawing impact"
             value={r.drawingImpactLevel ?? 'no'}
             onChange={(e) => updateDrawingLevelMutation.mutate({ rfiId: r.id, level: e.target.value as RfiImpactLevel })}
-            disabled={updateDrawingLevelMutation.isPending || readOnly}
+            disabled={updateDrawingLevelMutation.isPending || readOnly || !can.rfisEdit}
             title={DRAWING_UPDATE_STATUS_LABELS[r.drawingImpactLevel ?? 'no']}
             className={`field-input w-auto !py-2 !text-xs ${(r.drawingImpactLevel ?? 'no') === 'no' ? '!text-ink-300' : '!border-warn/40 !text-warn'}`}
           >
@@ -223,12 +224,12 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
               <button
                 type="button"
                 onClick={() => toggleDrawingAppliedMutation.mutate({ rfiId: r.id, applied: Boolean(r.drawingUpdateApplied) })}
-                disabled={toggleDrawingAppliedMutation.isPending || readOnly}
+                disabled={toggleDrawingAppliedMutation.isPending || readOnly || !can.rfisEdit}
                 className={r.drawingUpdateApplied ? 'text-ok text-xs underline' : 'text-blueprint hover:text-blueprint-hover text-xs underline'}
               >
                 {r.drawingUpdateApplied ? 'Applied' : 'Not applied'}
               </button>
-              {!r.drawingUpdateApplied && (
+              {!r.drawingUpdateApplied && can.rfisRemind && (
                 <button
                   type="button"
                   onClick={() => remindDrawingMutation.mutate(r.id)}
@@ -252,7 +253,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
         <Listbox aria-label="Drawing update sent to site"
           value={r.drawingUpdateSentToSite ? 'yes' : 'no'}
           onChange={() => toggleDrawingSentToSiteMutation.mutate({ rfiId: r.id, sent: Boolean(r.drawingUpdateSentToSite) })}
-          disabled={toggleDrawingSentToSiteMutation.isPending || readOnly}
+          disabled={toggleDrawingSentToSiteMutation.isPending || readOnly || !can.rfisEdit}
           className={`field-input w-auto !py-2 !text-xs ${r.drawingUpdateSentToSite ? '!border-ok/40 !text-ok' : '!text-ink-300'}`}
         >
           <option value="no">Not sent</option>
@@ -309,14 +310,18 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
             <span className="badge bg-base-700 text-ink-500">Read-only</span>
           ) : (
             <>
-              {view === 'main' && (
-                <AnimatedButton animation={aUpload} onClick={() => setUploadOpen(true)} className="btn-secondary">
-                  Upload RFI
-                </AnimatedButton>
+              {can.rfisCreate && (
+                <>
+                  {view === 'main' && (
+                    <AnimatedButton animation={aUpload} onClick={() => setUploadOpen(true)} className="btn-secondary">
+                      Upload RFI
+                    </AnimatedButton>
+                  )}
+                  <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
+                    New RFI
+                  </AnimatedButton>
+                </>
               )}
-              <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
-                New RFI
-              </AnimatedButton>
             </>
           )
         }
@@ -404,7 +409,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
         {!readOnly && canWriteLetters && selectedIds.size > 0 && (
           <div className="flex items-center gap-2 tick-frame panel px-4 py-2">
             <span className="text-sm font-medium">{selectedIds.size} selected</span>
-            {(() => {
+            {canWriteLetters && (() => {
               const eligible = rfiRows.filter((r) => selectedIds.has(r.id) && !r.noticeLetterStatus && (r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no'));
               return (
                 <button type="button" className="btn-secondary !px-4 !py-2 text-sm" disabled={eligible.length === 0}

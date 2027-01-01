@@ -129,7 +129,7 @@ describe('SnaggingPage', () => {
     vi.mocked(snagApi.listSnagItems).mockResolvedValue({ data: [snag({})], meta: undefined } as never);
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole('button', { name: /New snag item/ }));
+    await user.click(await screen.findByRole('button', { name: /New snag item/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('New snag form');
     const table = (await screen.findAllByRole('table'))[0];
     await user.click(within(table).getByText('Chipped tile'));

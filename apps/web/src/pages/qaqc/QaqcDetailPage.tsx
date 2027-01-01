@@ -35,6 +35,7 @@ import { TakePhotoButton } from '../../components/ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
 import { FileAttachmentLink } from '../../components/file-viewer/FileAttachmentLink';
 import { projectKeys, qaqcKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export default function QaqcDetailPage() {
   const { projectId, recordType, id } = useParams<{ projectId: string; recordType: QaqcRecordType; id: string }>();
@@ -119,6 +120,7 @@ export default function QaqcDetailPage() {
     }
   }
 
+  const can = useProjectAccess(projectId);
   if (!projectId || !recordType || !id) return null;
 
   const record = recordQuery.data;
@@ -150,11 +152,11 @@ export default function QaqcDetailPage() {
   // record's own recordType, not a fixed list. Confirm never swaps:
   // QAQC-in-charge confirms every type, a deliberately narrower gate than
   // respond; the whole point of the two-step close.
-  const canRespond = Boolean(
+  const canRespond = can.qaqcRespond && Boolean(
     (record.status === 'open' || record.status === 'reopened') &&
     currentUser?.companyRole && QAQC_RESPOND_ROLES_BY_TYPE[record.recordType].includes(currentUser.companyRole),
   );
-  const canConfirm = Boolean(
+  const canConfirm = can.qaqcRespond && Boolean(
     record.status === 'pending_confirmation' &&
     currentUser?.companyRole && QAQC_CONFIRM_ROLES_BY_TYPE[record.recordType].includes(currentUser.companyRole),
   );
@@ -165,10 +167,10 @@ export default function QaqcDetailPage() {
   // they forgot, even after the record moved on (including past closed).
   // The confirm step itself, and the response/description text, stay
   // exactly as status-gated as before; only "attach what I forgot" opens up.
-  const canUploadIssueEvidence = Boolean(
+  const canUploadIssueEvidence = can.qaqcWrite && Boolean(
     currentUser?.companyRole && QAQC_ISSUE_ROLES_BY_TYPE[record.recordType].includes(currentUser.companyRole),
   );
-  const canUploadResponseEvidence = Boolean(
+  const canUploadResponseEvidence = can.qaqcRespond && Boolean(
     currentUser?.companyRole && QAQC_RESPOND_ROLES_BY_TYPE[record.recordType].includes(currentUser.companyRole),
   );
 
@@ -516,9 +518,10 @@ function CaptureSection({
   canUpload: boolean;
   onChanged: () => void;
 }) {
+  const can = useProjectAccess(projectId);
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
-      const capture = await uploadCapture(projectId, file, { captureType: 'photo_standard' });
+      const capture = await uploadCapture(projectId, file, { captureType: 'photo_standard', ...(can.capturesCreate ? {} : { origin: 'qaqc_evidence' as const }) });
       return linkQaqcCapture(projectId, qaqcId, capture.id, kind);
     },
     onSuccess: onChanged,

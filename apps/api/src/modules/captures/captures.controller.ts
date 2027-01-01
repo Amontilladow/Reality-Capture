@@ -11,6 +11,7 @@ import { CreateHotspotDto } from './dto/create-hotspot.dto';
 import { SyncCapturesDto } from './dto/sync-captures.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { assertRoleNotRefused } from '../../common/authorization/refused-roles';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
@@ -45,6 +46,7 @@ export class CapturesController {
     @Param('projectId') pid: string,
     @Body() dto: RegisterCaptureDto,
   ) {
+    if ((dto.origin ?? 'site') === 'site') assertRoleNotRefused(u, 'capturesCreate');
     return ok(await this.svc.register(u.companyId, pid, u.id, dto));
   }
 
@@ -83,6 +85,7 @@ export class CapturesController {
     @Param('id') id: string,
     @Body() dto: UpdateCaptureDto,
   ) {
+    if (dto.origin === 'site') assertRoleNotRefused(u, 'capturesCreate');
     return ok(await this.svc.update(u.companyId, pid, id, dto));
   }
 
@@ -157,6 +160,7 @@ export class CapturesSyncController {
     @Query('projectId') projectId: string,
     @Body() dto: SyncCapturesDto,
   ) {
+    assertRoleNotRefused(u, 'capturesCreate');
     if (!projectId) {
       throw new BadRequestException({ code: 'PROJECT_ID_REQUIRED', message: 'projectId is required.' });
     }

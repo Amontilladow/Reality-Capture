@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import type { Response } from 'express';
 import { StreamableFile } from '@nestjs/common';
 import type { AuthenticatedUser } from '@engineeringos/types';
@@ -15,7 +16,7 @@ const stub = () => new Proxy({} as Record<string, jest.Mock>, {
 });
 
 describe('RfisController', () => {
-  const u = { id: 'u1', companyId: 'c1', companyRole: 'project_manager' } as AuthenticatedUser;
+  const u = { id: 'u1', companyId: 'c1', companyRole: 'engineering_manager' } as AuthenticatedUser;
   let svc: Record<string, jest.Mock>;
   let exp: Record<string, jest.Mock>;
   let ctrl: RfisController;
@@ -43,7 +44,7 @@ describe('RfisController', () => {
     ['addAttachment', [u, 'p1', 'r1', dto], 'addAttachment', ['c1', 'p1', 'r1', 'u1', dto]],
     ['getAttachments', [u, 'p1', 'r1'], 'getAttachments', ['c1', 'p1', 'r1']],
     ['deleteAttachment', [u, 'p1', 'r1', 'a1'], 'deleteAttachment', ['c1', 'p1', 'r1', 'a1']],
-    ['submit', [u, 'p1', 'r1'], 'submit', ['c1', 'p1', 'r1', 'u1', 'project_manager']],
+    ['submit', [u, 'p1', 'r1'], 'submit', ['c1', 'p1', 'r1', 'u1', 'engineering_manager']],
     ['requestClarification', [u, 'p1', 'r1', dto], 'requestClarification', ['c1', 'p1', 'r1', 'u1', dto]],
     ['respond', [u, 'p1', 'r1', dto], 'respond', ['c1', 'p1', 'r1', 'u1', dto]],
     ['submitForReview', [u, 'p1', 'r1'], 'submitForReview', ['c1', 'p1', 'r1', 'u1']],
@@ -66,6 +67,14 @@ describe('RfisController', () => {
     const res = await (ctrl[method] as (...a: unknown[]) => Promise<unknown>)(...args);
     expect(svc[svcMethod]).toHaveBeenCalledWith(...expected);
     expect(res).toEqual({ data: { from: svcMethod, args: expected }, error: null });
+  });
+
+  it.each(['project_manager', 'project_director'] as const)('%s cannot create an RFI, typed or read from a file', async (companyRole) => {
+    const refused = { ...u, companyRole };
+    await expect(ctrl.create(refused, 'p1', dto)).rejects.toThrow(ForbiddenException);
+    await expect(ctrl.getReadUploadUrl(refused, 'p1', dto)).rejects.toThrow(ForbiddenException);
+    await expect(ctrl.readFile(refused, 'p1', dto)).rejects.toThrow(ForbiddenException);
+    expect(svc.create).not.toHaveBeenCalled();
   });
 
   it('findAll passes the query and returns the paginated envelope', async () => {

@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query, StreamableFile } from '@nestjs/common';
+import { applyDecorators, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { AuthenticatedUser } from '@engineeringos/types';
+import { QUANTITY_EDITOR_ROLES, type AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
+import { AlsoAllowCompanyRoles, RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { ok } from '../../common/http/ok-response';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { DatabaseService } from '../../database/database.service';
@@ -21,6 +21,8 @@ type U = AuthenticatedUser;
 const Uuid = (name: string) => Param(name, ParseUUIDPipe);
 // Every change needs this; so does every read that shows rates or values (commercially sensitive).
 const Manage = () => RequireProjectPermission('manage_project_records');
+// Entering quantities and reading what they need: quantity surveyors too. Approvals stay on Manage.
+const Quantities = () => applyDecorators(Manage(), AlsoAllowCompanyRoles(QUANTITY_EDITOR_ROLES));
 
 @ApiTags('nexus')
 @ApiBearerAuth()
@@ -35,7 +37,7 @@ export class NexusController {
     private readonly stages: NexusStageService,
   ) {}
 
-  @Post('upload-url') @Manage()
+  @Post('upload-url') @Quantities()
   async uploadUrl(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Body() dto: NexusUploadUrlDto) {
     await assertProjectInCompany(this.db, u.companyId, pid);
     return ok(await this.files.uploadUrl(u.companyId, pid, dto.fileName));
@@ -107,12 +109,12 @@ export class NexusController {
     return ok(await this.planning.simulation(u.companyId, pid, id));
   }
 
-  @Post('links/boq') @Manage()
+  @Post('links/boq') @Quantities()
   async linkBoq(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Body() dto: NexusLinkBoqDto) {
     return ok(await this.bim.linkBoq(u.companyId, pid, u.id, dto));
   }
 
-  @Delete('links/boq/:linkId') @Manage()
+  @Delete('links/boq/:linkId') @Quantities()
   async unlinkBoq(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Uuid('linkId') id: string) {
     return ok(await this.bim.unlink(u.companyId, pid, u.id, 'boq', id));
   }
@@ -158,10 +160,10 @@ export class NexusController {
   }
 
   // ── BOQ, QS and cost ──
-  @Get('boq') @Manage()
+  @Get('boq') @Quantities()
   async boqRevisions(@CurrentUser() u: U, @Uuid('projectId') pid: string) { return ok(await this.qs.listBoqRevisions(u.companyId, pid)); }
 
-  @Post('boq') @Manage() @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('boq') @Quantities() @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async importBoq(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Body() dto: NexusImportBoqDto) {
     return ok(await this.qs.importBoq(u.companyId, pid, u.id, dto));
   }
@@ -171,30 +173,30 @@ export class NexusController {
     return ok(await this.qs.approveBoq(u.companyId, pid, id, u.id));
   }
 
-  @Get('cost') @Manage()
+  @Get('cost') @Quantities()
   async cost(@CurrentUser() u: U, @Uuid('projectId') pid: string) { return ok(await this.qs.costSummary(u.companyId, pid)); }
 
-  @Get('cost/export') @Manage()
+  @Get('cost/export') @Quantities()
   async export(@CurrentUser() u: U, @Uuid('projectId') pid: string) {
     return new StreamableFile(await this.qs.exportMeasurement(u.companyId, pid), {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: 'attachment; filename="nexus-measurement.xlsx"',
     });
   }
 
-  @Get('items/elements') @Manage()
+  @Get('items/elements') @Quantities()
   async itemElements(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Query('itemNo') itemNo: string) {
     return ok(await this.qs.itemElements(u.companyId, pid, String(itemNo ?? '')));
   }
 
-  @Put('rules') @Manage()
+  @Put('rules') @Quantities()
   async rule(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Body() dto: NexusRuleDto) {
     return ok(await this.qs.setRule(u.companyId, pid, u.id, dto));
   }
 
-  @Get('adjustments') @Manage()
+  @Get('adjustments') @Quantities()
   async adjustments(@CurrentUser() u: U, @Uuid('projectId') pid: string) { return ok(await this.qs.listAdjustments(u.companyId, pid)); }
 
-  @Post('adjustments') @Manage()
+  @Post('adjustments') @Quantities()
   async addAdjustment(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Body() dto: NexusAdjustmentDto) {
     return ok(await this.qs.addAdjustment(u.companyId, pid, u.id, dto));
   }
@@ -204,10 +206,10 @@ export class NexusController {
     return ok(await this.qs.review(u, pid, 'adjustment', id, dto.approve, dto.note));
   }
 
-  @Get('executed') @Manage()
+  @Get('executed') @Quantities()
   async executed(@CurrentUser() u: U, @Uuid('projectId') pid: string) { return ok(await this.qs.listExecuted(u.companyId, pid)); }
 
-  @Post('executed') @Manage()
+  @Post('executed') @Quantities()
   async addExecuted(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Body() dto: NexusExecutedDto) {
     return ok(await this.qs.addExecuted(u.companyId, pid, u.id, dto));
   }

@@ -18,6 +18,7 @@ import { getHierarchy } from '../../lib/api/projects.api';
 import { setModelContext } from '../../lib/api/reality.api';
 import { projectKeys, bimModelKeys } from '../../lib/query-keys';
 import { REALITY_EYEBROW } from '../../lib/reality';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 const STATUS_LABEL: Record<BimModel['status'], string> = {
   pending: 'Queued',
@@ -61,6 +62,7 @@ export default function BimModelsPage() {
   });
 
   const hierarchyQuery = useQuery({ queryKey: projectKeys.hierarchy(projectId), queryFn: () => getHierarchy(projectId!), enabled: Boolean(projectId) });
+  const can = useProjectAccess(projectId);
   const contextMutation = useMutation({
     mutationFn: ({ modelId, ...body }: { modelId: string; buildingId: string | null; levelId: string | null }) => setModelContext(projectId!, modelId, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) }),
@@ -115,9 +117,11 @@ export default function BimModelsPage() {
         eyebrow={REALITY_EYEBROW}
         title="BIM Models"
         actions={
-          <button className="btn-primary" onClick={() => setUploadOpen(true)}>
-            Upload IFC model
-          </button>
+          can.bimCreate && (
+            <button className="btn-primary" onClick={() => setUploadOpen(true)}>
+              Upload IFC model
+            </button>
+          )
         }
       />
 
@@ -150,13 +154,15 @@ export default function BimModelsPage() {
             {selectedIds.size > 0 && (
               <>
                 <span className="text-sm font-medium">{selectedIds.size} selected</span>
-                <AnimatedButton animation={aTrash} interaction="hover"
-                  onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} model(s) and every element extracted from them? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
-                  disabled={bulkDeleteMutation.isPending}
-                  className="btn-danger !px-4 !py-2 text-sm ml-auto"
-                >
-                  {bulkDeleteMutation.isPending ? 'Deleting…' : 'Delete selected'}
-                </AnimatedButton>
+                {can.bimDelete && (
+                  <AnimatedButton animation={aTrash} interaction="hover"
+                    onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} model(s) and every element extracted from them? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
+                    disabled={bulkDeleteMutation.isPending}
+                    className="btn-danger !px-4 !py-2 text-sm ml-auto"
+                  >
+                    {bulkDeleteMutation.isPending ? 'Deleting…' : 'Delete selected'}
+                  </AnimatedButton>
+                )}
               </>
             )}
             {bulkDeleteMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkDeleteMutation.error)}</span>}
@@ -218,7 +224,7 @@ export default function BimModelsPage() {
                     </p>
                   </div>
                 )}
-                {model.status === 'failed' && (
+                {model.status === 'failed' && can.bimEdit && (
                   <p className="mt-2 text-xs text-danger"><span className="font-semibold">Import failed.</span> {model.processingError}</p>
                 )}
                 {model.status === 'ready' && (
@@ -277,18 +283,20 @@ export default function BimModelsPage() {
                     Download IFC
                   </button>
                 )}
-                {model.status === 'failed' && (
+                {model.status === 'failed' && can.bimEdit && (
                   <button className="btn-secondary" onClick={() => handleReprocess(model.id)}>
                     Retry
                   </button>
                 )}
-                <AnimatedButton animation={aTrash} interaction="hover"
-                  onClick={async () => { if (await confirmDialog(`Delete "${model.name}" and every element extracted from it? This cannot be undone.`)) deleteMutation.mutate(model.id); }}
-                  disabled={deleteMutation.isPending}
-                  className="btn-secondary !text-danger"
-                >
-                  Delete
-                </AnimatedButton>
+                {can.bimDelete && (
+                  <AnimatedButton animation={aTrash} interaction="hover"
+                    onClick={async () => { if (await confirmDialog(`Delete "${model.name}" and every element extracted from it? This cannot be undone.`)) deleteMutation.mutate(model.id); }}
+                    disabled={deleteMutation.isPending}
+                    className="btn-secondary !text-danger"
+                  >
+                    Delete
+                  </AnimatedButton>
+                )}
               </div>
             </li>
           ))}

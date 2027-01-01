@@ -21,9 +21,9 @@ export function hasFullAccessByRole(role: CompanyRole | string | null | undefine
 // 'manage_project_records' and Project Lead, which keep working exactly as before.
 export const DRAWING_DELETE_COMPANY_ROLES: readonly CompanyRole[] = ['technical_coordinator'];
 
-// Download the CURRENT revision as a PDF file: the whole Construction Team category, the Technical Coordinator
-// and the Technical Manager. Superseded revisions stay view-only and watermarked for everyone (enforced by the API).
-export const DRAWING_PDF_DOWNLOAD_COMPANY_ROLES: readonly CompanyRole[] = ['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager'];
+// Download the CURRENT revision as a PDF file: the whole Construction Team category, the Engineering Team and
+// Document Control, the Engineering Manager, the Technical Coordinator and the Technical Manager. Superseded revisions stay view-only and watermarked for everyone (enforced by the API).
+export const DRAWING_PDF_DOWNLOAD_COMPANY_ROLES: readonly CompanyRole[] = ['super_admin', 'company_admin', 'engineering_manager', 'technical_coordinator', 'technical_manager'];
 
 // Construction Team downloads (Moe, 24 Dec 2026): "construction team should have access to download the approved
 // copies only with our internal stamp". So for the Construction Team category (and not the full-download roles

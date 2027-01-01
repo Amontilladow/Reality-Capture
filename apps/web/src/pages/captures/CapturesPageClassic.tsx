@@ -19,6 +19,7 @@ import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
 import { projectKeys, drawingKeys, pinKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // "Buildlense Captures" (nav label; this route/component keeps its original
 // internal name, same convention as RFI/Issues/QAQC) is the camera-location
@@ -86,6 +87,7 @@ export default function CapturesPageClassic() {
 
   const activeDrawingId = selectedDrawingId ?? drawingsQuery.data?.[0]?.id ?? null;
 
+  const can = useProjectAccess(projectId);
   const deleteDrawingMutation = useMutation({
     mutationFn: (drawingId: string) => deleteDrawing(projectId!, drawingId),
     onSuccess: (_data, drawingId) => {
@@ -206,7 +208,7 @@ export default function CapturesPageClassic() {
         title="Captures"
         actions={
           <div className="flex items-center gap-2">
-            {(drawingsQuery.data ?? []).length > 0 && (
+            {can.floorPlansDelete && (drawingsQuery.data ?? []).length > 0 && (
               <button
                 onClick={() => { setSelecting(!selecting); setSelectedIds(new Set()); }}
                 className="btn-secondary !py-2"
@@ -304,7 +306,7 @@ export default function CapturesPageClassic() {
                   </button>
                 </div>
               ) : !placingMode ? (
-                <button onClick={() => setPlacingMode(true)} className="btn-secondary !py-2">
+                can.floorPlansEdit && <button onClick={() => setPlacingMode(true)} className="btn-secondary !py-2">
                   Assign camera location
                 </button>
               ) : (

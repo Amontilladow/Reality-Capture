@@ -8,6 +8,7 @@ import {
   type Risk, type RiskDriver, type RiskMatrixDiscrepancy,
 } from '../../lib/api/risk.api';
 import { IMPACT_LABELS, MATRIX_LEVEL_LABELS, PROBABILITY_LABELS, matrixLevelColors } from './riskIntelLabels';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // Progressive-disclosure Human Risk Assessment: Probability x Impact (brief
 // sections 3-6, 42-43). A separate component (not inline in its callers)
@@ -32,6 +33,7 @@ export function HumanAssessmentPanel({ projectId, risk, nodeType, entityId, onCh
   const [secondaryDriver, setSecondaryDriver] = useState<RiskDriver | ''>(risk?.secondaryDriver ?? '');
   const [expanded, setExpanded] = useState(risk?.humanScore == null);
 
+  const can = useProjectAccess(projectId);
   const mutation = useMutation({
     mutationFn: () => {
       const input = {
@@ -67,7 +69,7 @@ export function HumanAssessmentPanel({ projectId, risk, nodeType, entityId, onCh
     <div>
       <div className="flex items-center justify-between !mb-2">
         <div className="field-label !mb-0">Human Risk Assessment (Probability × Impact)</div>
-        {risk?.humanScore != null && (
+        {can.riskManage && risk?.humanScore != null && (
           <button onClick={() => setExpanded((v) => !v)} className="text-xs text-blueprint hover:underline">
             {expanded ? 'Collapse' : 'Edit'}
           </button>
@@ -82,7 +84,7 @@ export function HumanAssessmentPanel({ projectId, risk, nodeType, entityId, onCh
             <span className="font-semibold" style={{ color: MATRIX_LEVEL_COLORS[risk.aiLevel!] }}>{MATRIX_LEVEL_LABELS[risk.aiLevel!]}</span>
             {' '}({risk.discrepancy!.levelGap} level{risk.discrepancy!.levelGap === 1 ? '' : 's'} apart).
           </p>
-          <div className="flex items-center gap-2 flex-wrap">
+          {can.riskManage && <div className="flex items-center gap-2 flex-wrap">
             <button onClick={() => keepHumanMutation.mutate()} disabled={keepHumanMutation.isPending} className="btn-secondary !px-2 !py-2 ">
               Keep Human Assessment
             </button>
@@ -92,7 +94,7 @@ export function HumanAssessmentPanel({ projectId, risk, nodeType, entityId, onCh
             <button onClick={() => setExpanded(true)} className="btn-secondary !px-2 !py-2 ">
               Update Assessment
             </button>
-          </div>
+          </div>}
           {(acceptAiMutation.isError || keepHumanMutation.isError) && (
             <p className="field-error">{apiErrorMessage(acceptAiMutation.error ?? keepHumanMutation.error)}</p>
           )}
@@ -112,6 +114,8 @@ export function HumanAssessmentPanel({ projectId, risk, nodeType, entityId, onCh
           </span>
           {risk.primaryDriver && <span className="text-xs text-ink-500">Driver: {RISK_DRIVER_LABELS[risk.primaryDriver]}{risk.secondaryDriver ? ` / ${RISK_DRIVER_LABELS[risk.secondaryDriver]}` : ''}</span>}
         </div>
+      ) : !can.riskManage ? (
+        <p className="text-xs text-ink-500">Not assessed yet.</p>
       ) : (
         <div className="panel p-4 space-y-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

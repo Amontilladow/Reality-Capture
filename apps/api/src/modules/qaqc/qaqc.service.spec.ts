@@ -204,8 +204,8 @@ describe('QaqcService', () => {
 
     // ── Per-type issuer role (role swap: NCR/SOR issued by QAQC, WIR/MIR
     // issued by the construction team) ─────────────────────────────────────
-    it.each(['construction_manager', 'project_manager', 'technical_director', 'engineering_manager'])(
-      '%s CANNOT create an NCR -- only QAQC-in-charge (or admin) can',
+    it.each(['construction_manager', 'project_manager', 'technical_director'])(
+      '%s CANNOT create an NCR -- only QAQC-in-charge, the Engineering Manager (or admin) can',
       async (role) => {
         const { svc } = makeService(() => undefined);
         await expect(svc.create(companyId, projectId, 'user-1', role as CompanyRole, {
@@ -213,6 +213,13 @@ describe('QaqcService', () => {
         } as CreateQaqcRecordDto)).rejects.toBeInstanceOf(ForbiddenException);
       },
     );
+
+    it('engineering_manager CANNOT create an SOR -- the added right is NCRs only', async () => {
+      const { svc } = makeService(() => undefined);
+      await expect(svc.create(companyId, projectId, 'user-1', 'engineering_manager', {
+        recordType: 'sor', subject: 'x', description: 'd', discipline: 'structural',
+      } as CreateQaqcRecordDto)).rejects.toBeInstanceOf(ForbiddenException);
+    });
 
     it('qa_qc_manager CANNOT create a WIR -- only the construction team (or admin) can', async () => {
       const { svc } = makeService(() => undefined);
