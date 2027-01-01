@@ -5,6 +5,7 @@ import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useThemeColors } from '../../lib/hooks/use-theme-colors';
 import { chartTooltipStyle } from '../../lib/chart-theme';
+import BuildingSummary from './BuildingSummary';
 import { fmtDate, moneyShort, Note, Section, Table } from './common';
 
 export default function OverviewTab({ projectId }: { projectId: string }) {
@@ -41,6 +42,7 @@ export default function OverviewTab({ projectId }: { projectId: string }) {
           <StatTile label="Model cost variance" value={moneyShort(cost.data.totals.costVariance)} />
         </div>
       )}
+      <BuildingSummary projectId={projectId} cost={cost.data} />
       <Section title="Programme">
         <dl className="grid grid-cols-2 gap-4 md:grid-cols-4 text-sm">
           {([

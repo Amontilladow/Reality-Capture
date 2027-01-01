@@ -8,6 +8,7 @@ import { NexusPlanningService } from './nexus-planning.service';
 import { NexusBimService } from './nexus-bim.service';
 import { NexusQsService } from './nexus-qs.service';
 import { NexusStageService } from './nexus-stage.service';
+import { NexusBuildingService } from './nexus-building.service';
 import { sampleBoq, sampleXer } from './test-fixtures';
 
 // Real SQL and RLS as the app_user role. Runs only against a disposable local database.
@@ -44,6 +45,7 @@ suite('NEXUS against Postgres', () => {
   let bim: NexusBimService;
   let qs: NexusQsService;
   let stages: NexusStageService;
+  let buildingsService: NexusBuildingService;
 
   async function addModel(name: string, volumes: Record<string, number>, createdAt: string): Promise<string> {
     const id = randomUUID();
@@ -72,6 +74,7 @@ suite('NEXUS against Postgres', () => {
     planning = new NexusPlanningService(db, nexusFiles);
     bim = new NexusBimService(db);
     stages = new NexusStageService(db, bim);
+    buildingsService = new NexusBuildingService(db, bim, stages);
     qs = new NexusQsService(db, nexusFiles, bim, stages);
   });
   afterAll(async () => {
@@ -193,6 +196,20 @@ suite('NEXUS against Postgres', () => {
     expect((await stages.elementGroups(company, project, model.id)).discipline).toBe('mep');
     expect(await stages.mark(company, project, planner.id, { modelId: model.id, guids: [G1], stage: 'rebar', groupKey: 'slab', doneOn: '2026-01-20', remove: true })).toEqual({ marked: 0, removed: 1 });
     expect((await qs.costSummary(company, project)).lines[0].stageQty).toBe(0);
+  });
+
+  it('assigns models to buildings and summarises progress by building', async () => {
+    const buildings = buildingsService;
+    const [model] = await bim.listModels(company, project);
+    await expect(buildings.setBuilding(company, project, model.id, '00000000-0000-4000-8000-000000000000')).rejects.toThrow(/not part of this project/);
+    const [b] = await admin`INSERT INTO buildings (project_id, company_id, name) VALUES (${project}, ${company}, 'Villa 7') RETURNING id`;
+    await buildings.setBuilding(company, project, model.id, b.id as string);
+    expect((await bim.listModels(company, project))[0].buildingId).toBe(b.id);
+    await bim.linkActivity(company, project, planner.id, { modelId: model.id, guids: [G1], activityCode: 'A1000' });
+    const row = (await buildings.progress(company, project, '2027-01-01')).find((r) => r.buildingId === b.id)!;
+    expect(row).toMatchObject({ name: 'Villa 7', elements: 1, plannedPct: 100, actualPct: 0 });
+    await expect(buildings.copyLinks(company, project, planner.id, model.id, { fromModelId: model.id })).rejects.toThrow(/different model/);
+    await admin`DELETE FROM nexus_activity_links WHERE project_id = ${project}`;
   });
 
   it('counts only verified executed quantities', async () => {

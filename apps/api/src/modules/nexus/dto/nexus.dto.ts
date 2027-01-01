@@ -80,3 +80,10 @@ export class NexusStageSharesDto {
   @Matches(STAGE_KEY) group!: string;
   @IsArray() @ArrayMaxSize(8) stages!: Array<{ key?: string; label: string; share: number }>;
 }
+export class NexusBuildingDto { @IsOptional() @IsUUID() buildingId?: string | null }
+export class NexusCopyLinksDto {
+  @IsUUID() fromModelId!: string;
+  @IsOptional() @IsString() @MaxLength(40) find?: string;
+  @IsOptional() @IsString() @MaxLength(40) replace?: string;
+  @IsOptional() @IsBoolean() preview?: boolean;
+}

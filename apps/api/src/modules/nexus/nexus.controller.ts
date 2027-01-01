@@ -12,9 +12,10 @@ import { NexusPlanningService } from './nexus-planning.service';
 import { NexusBimService } from './nexus-bim.service';
 import { NexusQsService } from './nexus-qs.service';
 import { NexusStageService } from './nexus-stage.service';
+import { NexusBuildingService } from './nexus-building.service';
 import {
   NexusAdjustmentDto, NexusElementQueryDto, NexusExecutedDto, NexusImportBoqDto, NexusImportScheduleDto, NexusLinkActivityDto,
-  NexusLinkBoqDto, NexusMarkStageDto, NexusModelRefDto, NexusProgressDto, NexusStageSharesDto, NexusDisciplineDto, NexusReviewDto, NexusRuleDto, NexusSeriesDto, NexusUploadUrlDto,
+  NexusLinkBoqDto, NexusMarkStageDto, NexusModelRefDto, NexusProgressDto, NexusStageSharesDto, NexusDisciplineDto, NexusBuildingDto, NexusCopyLinksDto, NexusReviewDto, NexusRuleDto, NexusSeriesDto, NexusUploadUrlDto,
 } from './dto/nexus.dto';
 
 type U = AuthenticatedUser;
@@ -35,6 +36,7 @@ export class NexusController {
     private readonly bim: NexusBimService,
     private readonly qs: NexusQsService,
     private readonly stages: NexusStageService,
+    private readonly buildings: NexusBuildingService,
   ) {}
 
   @Post('upload-url') @Quantities()
@@ -127,6 +129,20 @@ export class NexusController {
   @Delete('links/activity/:linkId') @Manage()
   async unlinkActivity(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Uuid('linkId') id: string) {
     return ok(await this.bim.unlink(u.companyId, pid, u.id, 'activity', id));
+  }
+
+  // ── Buildings ──
+  @Get('buildings/progress')
+  async buildingProgress(@CurrentUser() u: U, @Uuid('projectId') pid: string) { return ok(await this.buildings.progress(u.companyId, pid)); }
+
+  @Put('models/:modelId/building') @Manage()
+  async setBuilding(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Uuid('modelId') id: string, @Body() dto: NexusBuildingDto) {
+    return ok(await this.buildings.setBuilding(u.companyId, pid, id, dto.buildingId ?? null));
+  }
+
+  @Post('models/:modelId/copy-links') @Manage()
+  async copyLinks(@CurrentUser() u: U, @Uuid('projectId') pid: string, @Uuid('modelId') id: string, @Body() dto: NexusCopyLinksDto) {
+    return ok(await this.buildings.copyLinks(u.companyId, pid, u.id, id, dto));
   }
 
   // ── Stage marks on the model ──
