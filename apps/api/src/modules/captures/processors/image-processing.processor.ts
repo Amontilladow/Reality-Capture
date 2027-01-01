@@ -144,7 +144,9 @@ export class ImageProcessingProcessor {
         type: 'preview',
         quality: 85,
         build: (p) => captureType === 'photo_360'
-          ? p.resize(1920, 960, { fit: 'fill' }) // equirectangular: must stay exactly 2:1, never letterboxed
+          // equirectangular: must stay exactly 2:1, never letterboxed. 4096 wide is the largest texture every
+          // phone GPU takes; a 1920 sphere is too soft to read site detail.
+          ? p.resize(4096, 2048, { fit: 'fill' })
           : p.resize(1920, 1920, { fit: 'inside', withoutEnlargement: true }),
       },
     ];

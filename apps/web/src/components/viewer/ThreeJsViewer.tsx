@@ -22,8 +22,11 @@ export function ThreeJsViewer({
   onRetry,
   loupe = false,
   snapshotRef,
+  video = false,
 }: {
   imageUrl: string;
+  /** The URL is a stitched 360° video rather than a photo. */
+  video?: boolean;
   hotspots: Hotspot[];
   onHotspotClick?: (hotspot: Hotspot) => void;
   // Optional real-world-bearing-continuation yaw (degrees), set by callers
@@ -32,7 +35,7 @@ export function ThreeJsViewer({
   // to before this prop existed (state.current.lon is left untouched).
   initialYaw?: number;
   /** Drive the view from outside (BIM + Reality). A new object applies it; it does not call onViewChange. */
-  view?: { lon: number; lat: number };
+  view?: { lon: number; lat: number; fov?: number };
   /** Called for changes the user makes by dragging or zooming. */
   onViewChange?: (view: { lon: number; lat: number; fov: number }) => void;
   /** Called on retry, so the caller can fetch a fresh link (signed links expire). */
@@ -62,11 +65,19 @@ export function ThreeJsViewer({
     if (!view) return;
     state.current.lon = view.lon;
     state.current.lat = view.lat;
+    if (view.fov !== undefined) fovRef.current = view.fov;
   }, [view]);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
+  const player = useRef<HTMLVideoElement | null>(null);
+  const [playing, setPlaying] = useState(false);
 
   const resetView = useCallback(() => {
     state.current.lon = 0;
     state.current.lat = 0;
+    fovRef.current = 75;
+    onViewChangeRef.current?.({ lon: 0, lat: 0, fov: 75 });
   }, []);
 
   useEffect(() => {
@@ -84,7 +95,7 @@ export function ThreeJsViewer({
     let width = container.clientWidth;
     let height = container.clientHeight;
 
-    const camera = new THREE.PerspectiveCamera(75, width / height, 1, 1100);
+    const camera = new THREE.PerspectiveCamera((fovRef.current = viewRef.current?.fov ?? 75), width / height, 1, 1100);
     const scene = new THREE.Scene();
 
     const geometry = new THREE.SphereGeometry(500, 60, 40);
@@ -106,9 +117,7 @@ export function ThreeJsViewer({
     // A request that never answers would otherwise show "Loading" for ever.
     const timeout = window.setTimeout(fail, LOAD_TIMEOUT_MS);
 
-    const loader = new THREE.TextureLoader();
-    loader.load(imageUrl, (texture) => {
-      if (stale) { texture.dispose(); return; }
+    const show = (texture: THREE.Texture) => {
       window.clearTimeout(timeout);
       setFailed(false);
       texture.colorSpace = THREE.SRGBColorSpace;
@@ -117,17 +126,54 @@ export function ThreeJsViewer({
       material.map = texture;
       material.needsUpdate = true;
       setLoading(false);
-    }, undefined, () => {
+    };
+    const broken = () => {
       window.clearTimeout(timeout);
       fail();
-    });
+    };
+    let clip: HTMLVideoElement | null = null;
+    if (video) {
+      clip = document.createElement('video');
+      clip.crossOrigin = 'anonymous';
+      clip.playsInline = true;
+      clip.loop = true;
+      clip.preload = 'auto';
+      clip.onloadeddata = () => { if (!stale && !material.map) show(new THREE.VideoTexture(clip!)); };
+      clip.onerror = () => { if (!stale) broken(); };
+      clip.onplay = () => setPlaying(true);
+      clip.onpause = () => setPlaying(false);
+      clip.src = imageUrl;
+      player.current = clip;
+      setPlaying(false);
+    } else {
+      new THREE.TextureLoader().load(imageUrl, (texture) => {
+        if (stale) { texture.dispose(); return; }
+        show(texture);
+      }, undefined, broken);
+    }
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(width, height);
     container.appendChild(renderer.domElement);
 
+    // Two fingers zoom; one finger turns.
+    const fingers = new Map<number, { x: number; y: number }>();
+    let pinch: { distance: number; fov: number } | null = null;
+    const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    function zoomTo(fov: number) {
+      fovRef.current = THREE.MathUtils.clamp(fov, 20, 100);
+      onViewChangeRef.current?.({ lon: state.current.lon, lat: state.current.lat, fov: fovRef.current });
+    }
     function onPointerDown(e: PointerEvent) {
+      if (e.pointerType === 'touch') {
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size === 2) {
+          state.current.isDown = false;
+          pinch = { distance: spread(), fov: fovRef.current };
+          return;
+        }
+      }
       state.current.isDown = true;
       state.current.onPointerDownX = e.clientX;
       state.current.onPointerDownY = e.clientY;
@@ -135,20 +181,24 @@ export function ThreeJsViewer({
       state.current.onPointerDownLat = state.current.lat;
     }
     function onPointerMove(e: PointerEvent) {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch) {
+        if (fingers.size === 2) zoomTo((pinch.fov * pinch.distance) / Math.max(spread(), 1));
+        return;
+      }
       if (!state.current.isDown) return;
       state.current.lon = (state.current.onPointerDownX - e.clientX) * 0.15 + state.current.onPointerDownLon;
       state.current.lat = (e.clientY - state.current.onPointerDownY) * 0.15 + state.current.onPointerDownLat;
-      onViewChangeRef.current?.({ lon: state.current.lon, lat: state.current.lat, fov: camera.fov });
+      onViewChangeRef.current?.({ lon: state.current.lon, lat: state.current.lat, fov: fovRef.current });
     }
-    function onPointerUp() {
+    function onPointerUp(e: PointerEvent) {
+      fingers.delete(e.pointerId);
+      if (fingers.size < 2) pinch = null;
       state.current.isDown = false;
     }
     function onWheel(e: WheelEvent) {
       e.preventDefault();
-      camera.fov = THREE.MathUtils.clamp(camera.fov + e.deltaY * 0.04, 20, 100);
-      camera.updateProjectionMatrix();
-      fovRef.current = camera.fov;
-      onViewChangeRef.current?.({ lon: state.current.lon, lat: state.current.lat, fov: camera.fov });
+      zoomTo(fovRef.current + e.deltaY * 0.04);
     }
     function onResize() {
       if (!container) return;
@@ -162,6 +212,8 @@ export function ThreeJsViewer({
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    renderer.domElement.style.touchAction = 'none';
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', onResize);
     const onHover = (e: PointerEvent) => {
@@ -213,6 +265,11 @@ export function ThreeJsViewer({
     let raf = 0;
     function animate() {
       raf = requestAnimationFrame(animate);
+      if (camera.fov !== fovRef.current || !renderer.domElement.dataset.fov) {
+        camera.fov = fovRef.current;
+        camera.updateProjectionMatrix();
+        renderer.domElement.dataset.fov = String(Math.round(camera.fov));
+      }
 
       state.current.lat = Math.max(-85, Math.min(85, state.current.lat));
       const phi = THREE.MathUtils.degToRad(90 - state.current.lat);
@@ -250,9 +307,11 @@ export function ThreeJsViewer({
       stale = true;
       window.clearTimeout(timeout);
       cancelAnimationFrame(raf);
+      if (clip) { clip.pause(); clip.removeAttribute('src'); clip.load(); player.current = null; }
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
       renderer.domElement.removeEventListener('pointermove', onHover);
       renderer.domElement.removeEventListener('pointerdown', onHover);
@@ -317,6 +376,13 @@ export function ThreeJsViewer({
 
       <canvas ref={loupeCanvas} width={LOUPE_PX} height={LOUPE_PX} aria-hidden="true" data-testid="loupe"
         className="pointer-events-none absolute hidden rounded-full border-2 border-signal shadow-xl" />
+
+      {video && !loading && !failed && (
+        <button type="button" className="absolute bottom-4 left-4 btn-secondary !py-2 !px-4"
+          onClick={() => { const v = player.current; if (!v) return; if (v.paused) void v.play(); else v.pause(); }}>
+          {playing ? 'Pause' : 'Play'}
+        </button>
+      )}
 
       <button
         onClick={resetView}

@@ -26,6 +26,8 @@ export interface Capture {
   gpsLng?: number;
   gpsAccuracyM?: number;
   compassHeadingDeg?: number;
+  /** Where the centre of a 360° photo faces, clockwise from the top of the floor plan. Set by a person. */
+  planHeadingDeg?: number | null;
   originalKey: string;
   originalSizeBytes: number;
   originalMimeType: string;
@@ -102,6 +104,15 @@ export interface CameraLocation {
   posYNorm: number | null;
   elementId: string | null;
   captureCount: number;
+  cameraHeightM?: number | null;
+  /** Floor point placed directly in a model (viewer metres, held against the model's first upload). */
+  modelId?: string | null;
+  modelX?: number | null;
+  modelY?: number | null;
+  modelZ?: number | null;
+  surveyE?: number | null;
+  surveyN?: number | null;
+  surveyZ?: number | null;
 }
 
 export interface UploadUrlRequest {

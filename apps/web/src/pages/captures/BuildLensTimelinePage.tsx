@@ -7,6 +7,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Capture, Hotspot, Location } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { ThreeJsViewer } from '../../components/viewer/ThreeJsViewer';
+import { SiteVideo } from '../../components/viewer/SiteVideo';
+import { useSyncedViews, type PanoView } from '../../components/viewer/useSyncedViews';
+import { compareOffset } from '../../lib/reality';
 import { CaptureUploadModal } from '../../components/captures/CaptureUploadModal';
 import {
   getViewerData, getCapture, updateCapture, deleteCapture, bulkDeleteCaptures,
@@ -100,8 +103,10 @@ function toDatetimeLocalValue(iso: string): string {
 // preview + hotspots, CompareView passes its own simpler preview/thumbnail
 // fallback with no hotspots, same as before this component existed).
 function CaptureMedia({
-  capture, src, hotspots, onHotspotClick, initialYaw,
+  capture, src, hotspots, onHotspotClick, initialYaw, view, onViewChange,
 }: {
+  view?: PanoView;
+  onViewChange?: (view: PanoView) => void;
   capture: Capture;
   src?: string;
   hotspots?: Hotspot[];
@@ -116,12 +121,12 @@ function CaptureMedia({
     );
   }
   if (capture.captureType === 'photo_360') {
-    return <ThreeJsViewer imageUrl={src} hotspots={hotspots ?? []} onHotspotClick={onHotspotClick} initialYaw={initialYaw} />;
+    return <ThreeJsViewer key={onViewChange ? capture.id : undefined} imageUrl={src} hotspots={hotspots ?? []} onHotspotClick={onHotspotClick} initialYaw={initialYaw} view={view} onViewChange={onViewChange} />;
   }
   if (capture.captureType === 'video') {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-base-950">
-        <video src={src} controls preload="metadata" className="max-w-full max-h-full" />
+        <SiteVideo key={capture.id} src={src} />
       </div>
     );
   }
@@ -549,8 +554,20 @@ function CompareView({
   const left = captures[leftIndex];
   const right = captures[rightIndex];
   const maxIndex = Math.max(captures.length - 1, 0);
+  const both360 = left?.captureType === 'photo_360' && right?.captureType === 'photo_360';
+  const [together, setTogether] = useState(true);
+  const offset = both360 ? compareOffset(left, right) : { degrees: 0, known: false };
+  const synced = useSyncedViews(offset.degrees, both360 && together);
 
   return (
+    <div className="space-y-2">
+    {both360 && (
+      <label className="flex flex-wrap items-center gap-2 text-xs text-ink-300">
+        <input type="checkbox" checked={together} onChange={(e) => setTogether(e.target.checked)} />
+        Move both together
+        {!offset.known && <span className="text-ink-500">· No direction is set on these photos, so turn one to match first with this off.</span>}
+      </label>
+    )}
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {[
         { capture: left, index: leftIndex, onChange: onLeftChange, label: 'Before' },
@@ -582,7 +599,7 @@ function CompareView({
           />
           <div className="relative h-[50vh] panel overflow-hidden">
             {col.capture ? (
-              <CaptureMedia capture={col.capture} src={col.capture.previewUrl ?? col.capture.thumbnailUrl} />
+              <CaptureMedia capture={col.capture} src={col.capture.previewUrl ?? col.capture.thumbnailUrl} {...(both360 ? (i === 0 ? synced.first : synced.second) : {})} />
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-ink-500 text-sm">
                 No capture selected.
@@ -591,6 +608,7 @@ function CompareView({
           </div>
         </div>
       ))}
+    </div>
     </div>
   );
 }

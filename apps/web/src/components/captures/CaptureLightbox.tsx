@@ -10,6 +10,8 @@ import { cameraLocationLabel, unassignedReason } from '../../lib/camera-location
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { EditIcon, TrashIcon } from '../ui/icons';
+import { ThreeJsViewer } from '../viewer/ThreeJsViewer';
+import { SiteVideo } from '../viewer/SiteVideo';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 import { captureKeys, captureLocationKeys, viewerKeys } from '../../lib/query-keys';
 
@@ -137,7 +139,11 @@ export function CaptureLightbox({
 
         <div className="flex-1 min-h-0 bg-base-950 flex items-center justify-center overflow-hidden">
           {capture.captureType === 'video' ? (
-            src ? <video src={src} controls preload="metadata" className="max-w-full max-h-[70vh]" /> : <EmptyState />
+            !src ? <EmptyState />
+              : reality ? <div className="w-full h-[60vh]"><SiteVideo key={capture.id} src={src} className="max-w-full max-h-full" /></div>
+              : <video src={src} controls preload="metadata" className="max-w-full max-h-[70vh]" />
+          ) : src && reality && capture.captureType === 'photo_360' ? (
+            <div className="w-full h-[60vh]"><ThreeJsViewer key={capture.id} imageUrl={src} hotspots={[]} /></div>
           ) : src ? (
             <img src={src} alt={capture.title ?? 'Capture'} className="max-w-full max-h-[70vh] object-contain" />
           ) : (

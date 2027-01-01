@@ -50,8 +50,13 @@ export function CaptureUploadModal({
     ]);
   }, []);
 
+  const [rejected, setRejected] = useState('');
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
+    onDropAccepted: () => setRejected(''),
+    onDropRejected: (files) => setRejected(files.some((f) => /\.ins[pv]$/i.test(f.file.name))
+      ? 'Insta360 .insp and .insv files are unstitched. Export them from Insta360 Studio or the app as a 360° JPEG or MP4, then upload that.'
+      : `Not added: ${files.map((f) => f.file.name).join(', ')}. Use JPEG, PNG, WebP, MP4 or MOV.`),
     accept: { 'image/*': [], 'video/*': [] },
   });
 
@@ -157,6 +162,7 @@ export function CaptureUploadModal({
           <p className="text-sm text-ink-300">Drag files here, or click to browse</p>
           <p className="text-xs text-ink-500 mt-2">JPEG, PNG or WebP photos and MP4 or MOV video. Video files are filed as video.</p>
         </div>
+        {rejected && <p role="alert" className="field-error">{rejected}</p>}
 
         {files.length > 0 && (
           <div className="space-y-2 max-h-48 overflow-y-auto pr-2">

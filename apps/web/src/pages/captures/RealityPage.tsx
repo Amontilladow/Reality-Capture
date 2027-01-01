@@ -6,12 +6,17 @@ import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 import { BimViewer, type BimMarker, type BimViewerHandle, type PickedPoint } from '../../components/bim-viewer/BimViewer';
 import { ThreeJsViewer } from '../../components/viewer/ThreeJsViewer';
 import { ImageLoupe } from '../../components/viewer/ImageLoupe';
+import { SiteVideo } from '../../components/viewer/SiteVideo';
+import { CameraDetails } from '../../components/reality/CameraDetails';
+import { PlaceCameraPanel } from '../../components/reality/PlaceCameraPanel';
+import { SurveyControlPanel, emptySurveyRows, type SurveyRow } from '../../components/reality/SurveyControlPanel';
 import { IssueFormModal } from '../../components/issues/IssueFormModal';
 import { uploadIssueScreenshot } from '../../lib/api/issues.api';
 import { residuals, unresolved } from '../../lib/registrationAids';
 import { RegistrationPanel, type DraftPoint } from '../../components/reality/RegistrationPanel';
 import type { FloorLevel } from '../../lib/floorDatum';
 import { SelectField } from '../../components/ui/Field';
+import { Listbox } from '../../components/ui/Listbox';
 import { getElementByGuid, getElementStatusMap, getModelViewerData, listBimModels } from '../../lib/api/bim.api';
 import { getCapture, listCameraLocations, listCaptures } from '../../lib/api/captures.api';
 import { getAlignment, getIssueLinks, savePose } from '../../lib/api/reality.api';
@@ -23,7 +28,7 @@ import { useScopedState } from '../../lib/hooks/use-scoped-state';
 import { projectKeys, bimModelKeys, captureKeys, bimKeys, captureLocationKeys, realityKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
 import {
-  REALITY_EYEBROW, directionTo, disciplineOf, modelHeading, nearestStation, panoLon, registrationFor, stationInModel,
+  REALITY_EYEBROW, SOURCE_LABEL, compareOffset, directionTo, disciplineOf, locateStation, modelHeading, nearestStation, panoLon, registrationFor, yawOffsetFromPlan,
   type DisciplineGroup, type Vec3,
 } from '../../lib/reality';
 
@@ -60,12 +65,19 @@ export default function RealityPage() {
 
   const registrations = useMemo(() => alignment.data?.registrations ?? [], [alignment.data]);
   const stations = useMemo(
-    () => (locations.data ?? []).flatMap((l) => { const position = stationInModel(l, registrations); return position ? [{ id: l.id, position, label: cameraLocationLabel(l) }] : []; }),
-    [locations.data, registrations],
+    () => (locations.data ?? []).flatMap((l) => {
+      const at = locateStation(l, registrations, { rootModelId: alignment.data?.rootModelId, survey: alignment.data?.survey });
+      return at ? [{ id: l.id, position: at.position, source: at.source, label: cameraLocationLabel(l) }] : [];
+    }),
+    [locations.data, registrations, alignment.data],
   );
   const stationId = params.get('location') ?? (locations.data ?? []).find((l) => l.captureCount > 0)?.id ?? locations.data?.[0]?.id ?? '';
   const station = (locations.data ?? []).find((l) => l.id === stationId);
-  const position = stations.find((s) => s.id === stationId)?.position;
+  const located = stations.find((s) => s.id === stationId);
+  const position = located?.position;
+  // Camera points that hold captures, in list order, for Previous and Next.
+  const visited = (locations.data ?? []).filter((l) => l.captureCount > 0);
+  const at = visited.findIndex((l) => l.id === stationId);
   const registration = registrationFor(station, registrations);
 
   const stationCaptures = useQuery({
@@ -91,14 +103,19 @@ export default function RealityPage() {
   const bim = useRef<BimViewerHandle>(null);
   const [modelReady, setModelReady] = useState(false);
   const pano = useRef({ lon: 0, lat: 0, fov: 75 });
-  const [panoView, setPanoView] = useState<{ lon: number; lat: number } | undefined>();
+  const [panoView, setPanoView] = useState<{ lon: number; lat: number; fov?: number } | undefined>();
   const [linked, setLinked] = useState(true);
-  const yawOffset = alignment.data?.poses.find((p) => p.captureId === capture?.id)?.yawOffsetDeg;
+  // An alignment made against the model wins over a direction set on the plan.
+  const yawOffset = alignment.data?.poses.find((p) => p.captureId === capture?.id)?.yawOffsetDeg
+    ?? yawOffsetFromPlan(registration, capture?.planHeadingDeg);
   const aligned = Boolean(position && is360 && yawOffset !== undefined);
   const [registering, setRegistering] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const [surveying, setSurveying] = useState(false);
+  const [details, setDetails] = useState(false);
 
   useEffect(() => { setModelReady(false); }, [viewerData.data?.fragmentsUrl]);
-  useEffect(() => { pano.current = { lon: 0, lat: 0, fov: 75 }; setPanoView({ lon: 0, lat: 0 }); }, [capture?.id]);
+  useEffect(() => { pano.current = { lon: 0, lat: 0, fov: 75 }; setPanoView({ lon: 0, lat: 0, fov: 75 }); }, [capture?.id]);
 
   const standAtStation = useCallback(() => {
     if (!position) return;
@@ -113,15 +130,24 @@ export default function RealityPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelReady, linked, registering, stationId, capture?.id, Boolean(position), yawOffset]);
 
+  // ── Another date at the same camera point, turning together. ──
+  const [compareId, setCompareId] = useState<string | null>(null);
+  const others = captures.filter((c) => c.captureType === 'photo_360' && c.id !== capture?.id && (c.previewUrl ?? c.thumbnailUrl));
+  const other = is360 ? others.find((c) => c.id === compareId) : undefined;
+  const offset = capture && other ? compareOffset(capture, other).degrees : 0;
+  const [otherView, setOtherView] = useState<{ lon: number; lat: number; fov?: number } | undefined>();
+
   const onPanoChange = (view: { lon: number; lat: number; fov: number }) => {
     pano.current = view;
+    if (other) setOtherView({ ...view, lon: view.lon + offset });
     if (linked && aligned && position) bim.current?.lookFrom(position, modelHeading(view.lon, yawOffset!), view.lat, view.fov);
   };
-  const onModelLook = (heading: number, pitch: number) => {
+  const onModelLook = (heading: number, pitch: number, fov: number) => {
     if (!linked || !aligned) return;
-    const next = { lon: panoLon(heading, yawOffset!), lat: pitch };
-    pano.current = { ...pano.current, ...next };
+    const next = { lon: panoLon(heading, yawOffset!), lat: pitch, fov };
+    pano.current = next;
     setPanoView(next);
+    if (other) setOtherView({ ...next, lon: next.lon + offset });
   };
 
   const align = useMutation({
@@ -149,6 +175,9 @@ export default function RealityPage() {
   const [floors, setFloors] = useScopedState<FloorLevel[]>(modelId, []);
   const [footprint, setFootprint] = useScopedState<number | null>(modelId, null);
   const [snap, setSnap] = useState(true);
+  const [placed, setPlaced] = useScopedState<Vec3 | null>(modelId, null);
+  const [surveyRows, setSurveyRows] = useScopedState<SurveyRow[]>(modelId, emptySurveyRows());
+  const [surveyRow, setSurveyRow] = useState(0);
 
   const groupsPresent = useMemo(() => GROUPS.filter((g) => (elements.data ?? []).some((e) => e.ifcType && disciplineOf(e.ifcType) === g)), [elements.data]);
   useEffect(() => {
@@ -178,6 +207,12 @@ export default function RealityPage() {
         const at = d.findIndex(unresolved);
         return at < 0 ? d : d.map((p, i) => (i === at ? { ...p, model: point } : p));
       });
+    } else if (surveying) {
+      setSurveyRows((rows) => rows.map((r, i) => (i === surveyRow ? { ...r, model: { x: point.x, y: point.y, z: point.z } } : r)));
+    } else if (placing) {
+      // The storey floor under the click, so a click on a wall still gives a floor position.
+      const floor = [...floors].reverse().find((f) => f.y <= point.y + 0.3);
+      setPlaced({ x: point.x, y: floor?.y ?? point.y, z: point.z });
     } else if (measuring) {
       setMeasure((m) => (m.length >= 2 ? [point] : [...m, point]));
     }
@@ -254,14 +289,15 @@ export default function RealityPage() {
 
   const markers = useMemo<BimMarker[]>(() => [
     ...stations.filter((s) => !(linked && s.id === stationId)).map((s) => ({ id: s.id, label: s.label, ...s.position, tone: 'station' as const })),
+    ...(placing && placed ? [{ id: 'placed', label: 'New camera position', ...placed, tone: 'point' as const }] : []),
     ...measure.map((p, i) => ({ id: `measure-${i}`, label: `Measure point ${i + 1}`, ...p, tone: 'point' as const })),
     ...draft.flatMap((p, i) => (p.model ? [{ id: `draft-${i}`, label: `Registration point ${i + 1}`, ...p.model, tone: 'point' as const, text: String(i + 1) }] : [])),
-  ], [stations, measure, draft, linked, stationId]);
+  ], [stations, measure, draft, linked, stationId, placing, placed]);
 
   const distance = measure.length === 2 ? Math.hypot(measure[1].x - measure[0].x, measure[1].y - measure[0].y, measure[1].z - measure[0].z) : null;
 
   const sync = !station ? { tone: 'text-ink-500', text: 'Choose a camera location.' }
-    : !position ? { tone: 'text-warn', text: 'Not registered: the floor plan of this camera location is not matched to the model, so the two panels move independently.' }
+    : !position ? { tone: 'text-warn', text: 'Not positioned: register its floor plan, place it in the model, or give it survey coordinates. Until then the two panels move independently.' }
     : !is360 ? { tone: 'text-blueprint', text: 'Position linked. Only 360° photos can also follow the viewing direction.' }
     : !aligned ? { tone: 'text-warn', text: 'Position linked, direction not aligned.' + (canAlign ? ' Turn both panels to face the same feature, then press Align view.' : '') }
     : { tone: 'text-ok', text: linked ? 'Aligned: position and direction move together.' : 'Aligned, linking switched off.' };
@@ -279,7 +315,12 @@ export default function RealityPage() {
           <div className="flex flex-wrap items-center gap-2 md:justify-end">
             <Link to={`/projects/${projectId}/bim/${modelId}`} className="btn-secondary !py-2">Full model viewer</Link>
             {canAlign && (
-              <button className="btn-secondary !py-2" onClick={() => { setRegistering((r) => !r); setDraft([]); setMeasuring(false); setLinked(true); bim.current?.fitToModel(); }}>
+              <button className="btn-secondary !py-2" onClick={() => { setSurveying((s) => !s); setRegistering(false); setPlacing(false); setMeasuring(false); setLinked(false); bim.current?.fitToModel(); }}>
+                {surveying ? 'Close survey control' : 'Survey control'}
+              </button>
+            )}
+            {canAlign && (
+              <button className="btn-secondary !py-2" onClick={() => { setRegistering((r) => !r); setDraft([]); setSurveying(false); setPlacing(false); setMeasuring(false); setLinked(true); bim.current?.fitToModel(); }}>
                 {registering ? 'Close registration' : 'Register floor plan'}
               </button>
             )}
@@ -329,12 +370,26 @@ export default function RealityPage() {
                   : 'Registration unchecked (2 points)'}
               </span>
             )}
+            {located && <span className="text-ink-500">Position from {SOURCE_LABEL[located.source]}</span>}
             <span className="ml-auto flex flex-wrap gap-2">
+              {visited.length > 1 && (
+                <>
+                  <button className="btn-ghost !py-2" disabled={at <= 0} onClick={() => setParam('location', visited[at - 1].id)}>Previous point</button>
+                  <button className="btn-ghost !py-2" disabled={at >= visited.length - 1} onClick={() => setParam('location', visited[at + 1].id)}>Next point</button>
+                </>
+              )}
+              {station && <button className="btn-ghost !py-2" aria-expanded={details} onClick={() => setDetails(!details)}>Camera details</button>}
               {canAlign && position && is360 && <button className="btn-secondary !py-2" disabled={align.isPending || !modelReady} onClick={() => align.mutate()}>{aligned ? 'Re-align view' : 'Align view'}</button>}
               {position && <button className="btn-ghost !py-2" aria-pressed={linked} onClick={() => { if (linked) bim.current?.fitToModel(); setLinked(!linked); }}>{linked ? 'Unlink panels' : 'Link panels'}</button>}
             </span>
           </div>
           {align.isError && <p className="field-error">{apiErrorMessage(align.error)}</p>}
+          {details && station && <div className="panel p-4"><CameraDetails key={station.id} projectId={projectId} locationId={station.id} canEdit={canAlign} /></div>}
+          {placing && (
+            <PlaceCameraPanel projectId={projectId} modelId={modelId} point={placed} location={station}
+              defaultLevelId={ready.find((m) => m.id === modelId)?.levelId}
+              onDone={(id) => { setPlacing(false); setPlaced(null); if (id) { setLinked(true); setParam('location', id); } }} />
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
             <section aria-label="BIM model" className="panel overflow-hidden flex flex-col h-[52vh] lg:h-[calc(100dvh-21rem)] lg:min-h-[28rem]">
@@ -342,6 +397,7 @@ export default function RealityPage() {
                 <button className="btn-ghost !px-2 !py-2" onClick={() => { setLinked(false); bim.current?.fitToModel(); }}>Fit model</button>
                 {position && <button className="btn-ghost !px-2 !py-2" onClick={() => { setLinked(true); standAtStation(); }}>Stand at camera</button>}
                 <button className={`btn-ghost !px-2 !py-2 ${measuring ? '!text-warn' : ''}`} aria-pressed={measuring} disabled={registering} onClick={() => { setMeasuring(!measuring); setMeasure([]); }}>Measure</button>
+                {canAlign && <button className={`btn-ghost !px-2 !py-2 ${placing ? '!text-warn' : ''}`} aria-pressed={placing} disabled={registering || surveying} onClick={() => { setPlacing(!placing); setPlaced(null); setMeasuring(false); setLinked(false); if (!placing) bim.current?.fitToModel(); }}>Place camera</button>}
                 {measuring && <span className="tabular-nums text-warn">{distance === null ? `Click point ${measure.length + 1}` : `${distance.toFixed(2)} m`}</span>}
                 {groupsPresent.map((g) => (
                   <label key={g} className="inline-flex items-center gap-2">
@@ -361,7 +417,7 @@ export default function RealityPage() {
               <div className="flex-1 min-h-0 relative">
                 {viewerData.data?.fragmentsUrl ? (
                   <BimViewer key={modelId} ref={bim} fragmentsUrl={viewerData.data.fragmentsUrl}
-                    onSelect={(g) => { if (!registering && !measuring) setGuid(g); }}
+                    onSelect={(g) => { if (!registering && !measuring && !placing && !surveying) setGuid(g); }}
                     onModelReady={() => {
                       setModelReady(true);
                       setRange(bim.current?.getHeightRange() ?? null);
@@ -379,7 +435,10 @@ export default function RealityPage() {
             </section>
 
             <section aria-label={registering ? 'Floor plan registration' : 'Site reality'} className="panel overflow-hidden flex flex-col h-[52vh] lg:h-[calc(100dvh-21rem)] lg:min-h-[28rem]">
-              {registering ? (
+              {surveying ? (
+                <SurveyControlPanel projectId={projectId} modelId={modelId} existing={alignment.data?.survey} rows={surveyRows} active={surveyRow}
+                  onActive={setSurveyRow} onRows={setSurveyRows} onClose={() => setSurveying(false)} />
+              ) : registering ? (
                 <RegistrationPanel projectId={projectId} modelId={modelId} registrations={registrations} points={draft} floors={floors} footprintM={footprint} snap={snap} onSnapChange={setSnap} onPointsChange={setDraft} onClose={() => setRegistering(false)} />
               ) : !capture || !captureUrl ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4 p-6 text-center text-sm text-ink-500">
@@ -397,17 +456,31 @@ export default function RealityPage() {
                   <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-base-600 text-xs">
                     <span className="font-semibold truncate">{capture.title || 'Untitled capture'}</span>
                     <span className="text-ink-500">{TYPE[capture.captureType]} · {new Date(capture.capturedAt).toLocaleString('en-GB', DATE)}{capture.capturedByName ? ` · ${capture.capturedByName}` : ''}{capture.phase ? ` · ${capture.phase.replace(/_/g, ' ')}` : ''}</span>
+                    {is360 && others.length > 0 && (
+                      <Listbox aria-label="Compare with another date" className="field-input !py-2 !text-xs w-auto" value={other?.id ?? ''}
+                        onChange={(e) => { setCompareId(e.target.value || null); setOtherView({ lon: pano.current.lon + (compareOffset(capture, others.find((c) => c.id === e.target.value) ?? capture).degrees), lat: pano.current.lat, fov: pano.current.fov }); }}>
+                        <option value="">Compare with…</option>
+                        {others.map((c) => <option key={c.id} value={c.id}>{new Date(c.capturedAt).toLocaleString('en-GB', DATE)}</option>)}
+                      </Listbox>
+                    )}
                     {capture.captureType !== 'video' && <button className={`btn-ghost !px-2 !py-2 ml-auto ${loupe ? '!text-warn' : ''}`} aria-pressed={loupe} onClick={() => setLoupe(!loupe)}>Loupe</button>}
                   </div>
                   <div className="flex-1 min-h-0 bg-base-950 flex items-center justify-center">
                     {is360 ? (
                       <ThreeJsViewer key={capture.id} imageUrl={captureUrl} hotspots={[]} view={panoView} onViewChange={onPanoChange} onRetry={() => void stationCaptures.refetch()} loupe={loupe} snapshotRef={snapshot} />
                     ) : capture.captureType === 'video' ? (
-                      <video key={capture.id} src={captureUrl} controls preload="metadata" className="max-w-full max-h-full" />
+                      <SiteVideo key={capture.id} src={captureUrl} />
                     ) : (
                       <ImageLoupe key={capture.id} src={captureUrl} alt={capture.title ?? 'Capture'} on={loupe} />
                     )}
                   </div>
+                  {other && (
+                    <div className="flex-1 min-h-0 bg-base-950 border-t border-base-600 relative">
+                      <span className="absolute top-2 left-2 z-10 rounded bg-base-950/90 px-2 text-xs">{new Date(other.capturedAt).toLocaleString('en-GB', DATE)}</span>
+                      <ThreeJsViewer key={other.id} imageUrl={(other.previewUrl ?? other.thumbnailUrl)!} hotspots={[]} view={otherView}
+                        onViewChange={(v) => { const next = { ...v, lon: v.lon - offset }; setPanoView(next); onPanoChange(next); setOtherView(v); }} />
+                    </div>
+                  )}
                 </>
               )}
             </section>
