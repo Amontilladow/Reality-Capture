@@ -11,6 +11,18 @@ export interface ZipExtractionResult {
   rejectedUnsafe: string[];
 }
 
+export interface LazyArchiveEntry {
+  filename: string;
+  read: () => Promise<Buffer>;
+}
+
+export interface ZipArchiveListing {
+  entries: LazyArchiveEntry[];
+  skippedNonPdf: string[];
+  rejectedUnsafe: string[];
+  close: () => Promise<void>;
+}
+
 export interface ZipExtractionLimits {
   maxEntryCount: number;
   maxTotalUncompressedBytes: number;
@@ -29,7 +41,7 @@ export const DEFAULT_ZIP_EXTRACTION_LIMITS: ZipExtractionLimits = {
 
 const PDF_EXTENSION = /\.pdf$/i;
 
-// Extracts every .pdf entry from a ZIP archive into memory, rejecting
+// Lists every .pdf entry of a ZIP archive, rejecting
 // anything unsafe along the way (brief section 2: "prevent path traversal,
 // malicious archive contents"). Deliberately conservative:
 //
@@ -53,12 +65,13 @@ const PDF_EXTENSION = /\.pdf$/i;
 // - The running total entry count and uncompressed size are checked
 //   against the caller's limits BEFORE each entry's data is read, so a
 //   zip-bomb-shaped archive is caught before memory is spent reading it.
-export async function extractPdfEntriesFromZip(
-  zipBuffer: Buffer,
+export async function openPdfEntriesFromZip(
+  source: string | Buffer,
   limits: ZipExtractionLimits = DEFAULT_ZIP_EXTRACTION_LIMITS,
-): Promise<ZipExtractionResult> {
-  const zipfile = await yauzl.fromBufferPromise(zipBuffer, { lazyEntries: true, autoClose: false });
-  const entries: ExtractedZipEntry[] = [];
+): Promise<ZipArchiveListing> {
+  const options = { lazyEntries: true, autoClose: false };
+  const zipfile = typeof source === 'string' ? await yauzl.openPromise(source, options) : await yauzl.fromBufferPromise(source, options);
+  const entries: LazyArchiveEntry[] = [];
   const skippedNonPdf: string[] = [];
   const rejectedUnsafe: string[] = [];
   let totalUncompressedBytes = 0;
@@ -70,54 +83,69 @@ export async function extractPdfEntriesFromZip(
       zipfile.on('end', () => resolve());
 
       zipfile.on('entry', (entry: yauzl.Entry) => {
-        void (async () => {
-          try {
-            entryCount += 1;
-            if (entryCount > limits.maxEntryCount) {
-              reject(new Error(`Archive contains more than ${limits.maxEntryCount} entries -- rejected as an unsafe/oversized package.`));
-              return;
-            }
+        entryCount += 1;
+        if (entryCount > limits.maxEntryCount) {
+          reject(new Error(`Archive contains more than ${limits.maxEntryCount} entries -- rejected as an unsafe/oversized package.`));
+          return;
+        }
 
-            // Directory entries end with '/' in the zip spec.
-            if (entry.fileName.endsWith('/')) {
-              zipfile.readEntry();
-              return;
-            }
+        // Directory entries end with '/' in the zip spec.
+        if (entry.fileName.endsWith('/')) {
+          zipfile.readEntry();
+          return;
+        }
 
-            if (entry.uncompressedSize > limits.maxSingleFileBytes) {
-              rejectedUnsafe.push(entry.fileName);
-              zipfile.readEntry();
-              return;
-            }
+        if (entry.uncompressedSize > limits.maxSingleFileBytes) {
+          rejectedUnsafe.push(entry.fileName);
+          zipfile.readEntry();
+          return;
+        }
 
-            totalUncompressedBytes += entry.uncompressedSize;
-            if (totalUncompressedBytes > limits.maxTotalUncompressedBytes) {
-              reject(new Error(`Archive's total uncompressed size exceeds ${limits.maxTotalUncompressedBytes} bytes -- rejected as a likely zip bomb.`));
-              return;
-            }
+        totalUncompressedBytes += entry.uncompressedSize;
+        if (totalUncompressedBytes > limits.maxTotalUncompressedBytes) {
+          reject(new Error(`Archive's total uncompressed size exceeds ${limits.maxTotalUncompressedBytes} bytes -- rejected as a likely zip bomb.`));
+          return;
+        }
 
-            if (!PDF_EXTENSION.test(entry.fileName)) {
-              skippedNonPdf.push(entry.fileName);
-              zipfile.readEntry();
-              return;
-            }
+        if (!PDF_EXTENSION.test(entry.fileName)) {
+          skippedNonPdf.push(entry.fileName);
+          zipfile.readEntry();
+          return;
+        }
 
+        entries.push({
+          filename: entry.fileName,
+          read: async () => {
             const stream = await zipfile.openReadStreamPromise(entry);
             const chunks: Buffer[] = [];
             for await (const chunk of stream) chunks.push(chunk as Buffer);
-            entries.push({ filename: entry.fileName, buffer: Buffer.concat(chunks) });
-            zipfile.readEntry();
-          } catch (err) {
-            reject(err instanceof Error ? err : new Error(String(err)));
-          }
-        })();
+            return Buffer.concat(chunks);
+          },
+        });
+        zipfile.readEntry();
       });
 
       zipfile.readEntry();
     });
-  } finally {
+  } catch (err) {
     zipfile.close();
+    throw err;
   }
 
-  return { entries, skippedNonPdf, rejectedUnsafe };
+  return { entries, skippedNonPdf, rejectedUnsafe, close: async () => { zipfile.close(); } };
+}
+
+// The same listing with every PDF unpacked at once. Only for small archives.
+export async function extractPdfEntriesFromZip(
+  zipBuffer: Buffer,
+  limits: ZipExtractionLimits = DEFAULT_ZIP_EXTRACTION_LIMITS,
+): Promise<ZipExtractionResult> {
+  const listing = await openPdfEntriesFromZip(zipBuffer, limits);
+  try {
+    const entries: ExtractedZipEntry[] = [];
+    for (const entry of listing.entries) entries.push({ filename: entry.filename, buffer: await entry.read() });
+    return { entries, skippedNonPdf: listing.skippedNonPdf, rejectedUnsafe: listing.rejectedUnsafe };
+  } finally {
+    await listing.close();
+  }
 }

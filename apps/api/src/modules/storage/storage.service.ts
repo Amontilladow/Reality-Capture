@@ -8,6 +8,8 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
 import type { Readable } from 'stream';
+import { createWriteStream } from 'fs';
+import { pipeline } from 'stream/promises';
 
 // Lower-case extension of an uploaded file's name for its storage key; 'bin' when the name has none ("README",
 // "file.", ".env"). Same rule as fileExtensionOf() in @engineeringos/types, except that '?' and '#' are kept as part
@@ -16,6 +18,24 @@ export function keyExtensionOf(filename: string): string {
   const base = filename.slice(Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1);
   const dot = base.lastIndexOf('.');
   return (dot > 0 ? base.slice(dot + 1).toLowerCase() : '') || 'bin';
+}
+
+// What a read link may be served as, decided by the key's extension and never by the Content-Type stored with
+// the object: the uploader chooses that one (see getUploadUrl). Anything not listed is served as plain bytes.
+const READ_CONTENT_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif',
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav',
+  txt: 'text/plain; charset=utf-8', csv: 'text/csv; charset=utf-8', json: 'application/json',
+};
+
+export function readContentTypeOf(key: string): string | undefined {
+  // GIS job outputs (<company>/gis-prep/<project>/<job>/...) are written by the server itself and keep the type they
+  // were stored with. Client uploads into gis-prep have four segments, so they do not qualify.
+  const segments = key.split('/');
+  if (segments[1] === 'gis-prep' && segments.length > 4) return undefined;
+  return READ_CONTENT_TYPES[keyExtensionOf(key)] ?? 'application/octet-stream';
 }
 
 @Injectable()
@@ -84,7 +104,7 @@ export class StorageService {
 
   // Get a presigned URL for reading a private object
   async getReadUrl(key: string, expiresIn?: number): Promise<string> {
-    const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
+    const command = new GetObjectCommand({ Bucket: this.bucket, Key: key, ResponseContentType: readContentTypeOf(key) });
     return getSignedUrl(this.s3, command, { expiresIn: expiresIn ?? this.presignExpiresIn });
   }
 
@@ -176,6 +196,12 @@ export class StorageService {
       chunks.push(chunk as Buffer);
     }
     return Buffer.concat(chunks);
+  }
+
+  // For objects too large to hold in memory (drawing packages): streamed straight to disk.
+  async downloadToFile(key: string, filePath: string): Promise<void> {
+    const result = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    await pipeline(result.Body as Readable, createWriteStream(filePath));
   }
 
   async upload(key: string, body: Buffer, contentType = 'application/octet-stream'): Promise<void> {
