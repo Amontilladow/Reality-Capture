@@ -114,7 +114,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
     ],
   },
   // Planning, BIM, quantities and cost; its pages are tabs at the top.
-  { id: 'nexus', items: [{ to: 'nexus', label: 'M4OS NEXUS', icon: IconLayers, anim: aLayers }] },
+  { id: 'nexus', items: [{ to: 'nexus', label: 'Nexus', icon: IconLayers, anim: aLayers }] },
   // "captures" is the plan-and-pin tool (camera-location pins on an
   // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
   // plays back each location's captures over time, "bim" holds the models.
@@ -213,7 +213,7 @@ const DEPARTMENT_TABS: Record<string, NavItem> = {
   qaqc: { to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
   rfis: { to: 'rfis', label: 'RFIs', icon: IconQuestion },
   risk: { to: 'risk', label: 'Risk', icon: IconShield },
-  nexus: { to: 'nexus', label: 'NEXUS', icon: IconLayers },
+  nexus: { to: 'nexus', label: 'Nexus', icon: IconLayers },
   'progress-report': { to: 'progress-report', label: 'Reports', icon: IconTrending },
 };
 

@@ -3,7 +3,7 @@ import { sampleBoq, sampleXer } from '../../api/src/modules/nexus/test-fixtures'
 import { expect, openAs, PROJECT_A, test } from './app';
 
 const nexus = `/projects/${PROJECT_A}/nexus`;
-const tabs = (page: Page) => page.getByRole('navigation', { name: 'NEXUS' });
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Nexus' });
 
 test('a schedule and a BOQ are imported, and only record managers see the money', async ({ page, browser, userAgent }) => {
   await openAs(page, 'lead@a.test', `${nexus}/planning`);
