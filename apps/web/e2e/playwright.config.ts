@@ -23,6 +23,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: 'pages.e2e.ts', grep: /admin@a.test/ },
+    // Android Chrome: every page for one account, and the scanner, which is used mostly on phones.
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: ['pages.e2e.ts', 'scan.e2e.ts'], grep: /admin@a.test|scan\.e2e/ },
   ],
 });

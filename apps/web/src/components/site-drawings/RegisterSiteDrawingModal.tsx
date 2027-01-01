@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { siteDrawingKeys } from '../../lib/query-keys';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,10 +37,13 @@ type ExtractPhase = 'idle' | 'working' | 'confident' | 'uncertain' | 'none' | 'e
 // Projects Documents Hub: the same form registers every category. It opens on the category and discipline the
 // user is looking at (both can be changed here). Outside Site Drawings the contractor is required, because it is
 // part of the document's identity, and Method Statements also take the submission type.
-export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCategory = 'SITE_DRAWING', disciplineTab = null, party = 'main_contractor' }: {
+export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCategory = 'SITE_DRAWING', disciplineTab = null, party = 'main_contractor', initialFile, onRegistered }: {
   open: boolean; onClose: () => void; projectId: string; documentCategory?: DocumentCategory; disciplineTab?: DisciplineTab | null;
   // Site Drawings: the party chosen on the page when the form opens (Main Contractor unless the Subcontractor row is selected).
   party?: ContractorPartyType;
+  // A file made inside M4OS (a scan): uploaded as soon as the form opens, as if it had been dropped in.
+  initialFile?: File;
+  onRegistered?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<DocumentCategory>(documentCategory);
@@ -161,6 +164,13 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: dropzoneAccept(category), maxFiles: 1 });
 
+  const handedRef = useRef(false); // once only, also when React runs effects twice in development
+  useEffect(() => {
+    if (!open || !initialFile || handedRef.current) return;
+    handedRef.current = true;
+    onDrop([initialFile], []);
+  }, [open, initialFile, onDrop]);
+
   // A drawing number must be unique in this register -- checked live as
   // the user types (debounced), so a collision is caught and blocked
   // BEFORE they attempt the upload at all, not just surfaced as a 409
@@ -210,6 +220,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
       queryClient.invalidateQueries({ queryKey: siteDrawingKeys.filterOptions(projectId) });
       queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
       queryClient.invalidateQueries({ queryKey: siteDrawingKeys.hubCounts(projectId) });
+      onRegistered?.();
       // Created / new revision: done. Anything else (nothing new, older revision kept as history, needs review)
       // stays on screen so the user reads exactly what happened to their file.
       const o = result.resolution?.outcome;
