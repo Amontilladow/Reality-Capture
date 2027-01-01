@@ -17,6 +17,12 @@ export interface Section {
   EI: number;
 }
 
+/** DIN 18218:2010 consistency classes: pressure at setting time 5 h is (a v + b), or 25 + a v for F5 and above. */
+export const DIN_CLASSES = {
+  F1: { a: 5, b: 21, k: 0.03 }, F2: { a: 10, b: 19, k: 0.053 }, F3: { a: 14, b: 18, k: 0.077 }, F4: { a: 17, b: 17, k: 0.14 },
+  F5: { a: 30 }, F6: { a: 38 }, SCC: { a: 33 },
+} as const;
+
 export interface Wall {
   name: string;
   kind: 'double' | 'single' | 'column';
@@ -28,7 +34,11 @@ export interface Wall {
   length: number;
   /** Shorter column side (m). */
   side: number;
-  pressure: Confirmable & { method: 'ciria' | 'aci' | 'given' | 'liquid'; rate: number; temperature: number; c2: number; cc: number; density: number; given: number };
+  pressure: Confirmable & {
+    method: 'ciria' | 'din' | 'aci' | 'given' | 'liquid'; rate: number; temperature: number; c2: number; cc: number; density: number; given: number;
+    /** DIN 18218: consistency class, end of setting (h) at the reference temperature, and vibrator immersion (m, 0 if within the pressure head). */
+    consistency: keyof typeof DIN_CLASSES; setting: number; refTemperature: number; warmCredit: boolean; immersion: number;
+  };
   materials: Confirmable & { plywood: Section; girder: Section; waler: Section; deflRatio: number; bearing: { girderWidth: number; walerContact: number; allowable: number } };
   layout: { girderSpacing: number; walerHeights: number[]; tieSpacing: number };
   hardware: Confirmable & { tie: number; panelPressure: number; anchor: number; anchorAngle: number; frameBase: number; frameSpacing: number; slabReaction: number; prop: number; anchorsPerFrame: number; reportedAnchor: number; reportedRear: number };
@@ -41,7 +51,7 @@ export function newWall(kind: Wall['kind'] = 'double'): Wall {
   const column = kind === 'column';
   return {
     name: column ? 'New column' : 'New wall', kind, facing: 'girder', pourHeight: 3.6, formHeight: 3.75, length: column ? 0.9 : 7.2, side: 0.5,
-    pressure: { method: 'ciria', rate: column ? 3 : 1.5, temperature: 30, c2: 0.45, cc: 1.2, density: 25, given: 40, ...unconfirmed('') },
+    pressure: { method: 'ciria', rate: column ? 3 : 1.5, temperature: 30, c2: 0.45, cc: 1.2, density: 25, given: 40, consistency: 'F3', setting: 7, refTemperature: 20, warmCredit: false, immersion: 0, ...unconfirmed('') },
     materials: {
       plywood: { name: 'Plywood 18 mm', M: 0.78, Q: 16.5, EI: 3.28 },
       girder: { name: 'Timber girder 240', M: 7, Q: 14, EI: 800 },
@@ -61,12 +71,41 @@ export function unitWeightCoefficient(density: number): number {
   return kg <= 2400 ? 1 : kg / 2320;
 }
 
+const fluid = (c: keyof typeof DIN_CLASSES) => !('b' in DIN_CLASSES[c]);
+
+/** Why DIN 18218 cannot be applied to this pour, or nothing. */
+export function dinLimits(w: Wall): string | undefined {
+  const p = w.pressure;
+  if (!(p.consistency in DIN_CLASSES) || !(p.setting >= 5 && p.setting <= 20) || !(p.refTemperature >= 5 && p.refTemperature <= 35) || !(p.immersion >= 0 && p.immersion <= 12)) return 'DIN 18218 needs a consistency class, setting time 5 to 20 h, reference temperature 5 to 35 °C and immersion 0 to 12 m.';
+  if (p.refTemperature - p.temperature > (fluid(p.consistency) ? 5 : 10)) return 'DIN 18218: the concrete is too far below the reference temperature; establish the setting time at a lower one.';
+  if (!fluid(p.consistency) && (p.rate > 7 || w.pourHeight > 10)) return 'DIN 18218: classes F1 to F4 are limited to 7 m/h and 10 m.';
+}
+
+/** Characteristic pressure of DIN 18218:2010, placed from above, before the liquid-head limit. */
+function dinPressure(w: Wall): number {
+  const { consistency, rate, setting, temperature, refTemperature, warmCredit, immersion, density } = w.pressure;
+  const c = DIN_CLASSES[consistency];
+  let s = 'b' in c
+    ? Math.max((c.a * rate + c.b) * (1 + c.k * (setting - 5)), 25)
+    : Math.max(25 + c.a * rate * (setting / 5), 30);
+  const cold = refTemperature - temperature;
+  if (cold > 0) s *= 1 + (fluid(consistency) ? 0.05 : 0.03) * cold;
+  // The reduction for warmer concrete holds only if the heat is kept in until setting, so it is opt-in.
+  else if (warmCredit) s *= 1 - Math.min(0.03 * -cold, 0.3);
+  s *= density / 25;
+  const head = s / density;
+  if (!fluid(consistency) && immersion > head) s = density * immersion;
+  if (fluid(consistency) && immersion > head + 1) s = Math.max(s, density * rate * setting);
+  return s;
+}
+
 /** Maximum fresh concrete pressure (kN/m2) and the depth at which it is reached. */
 export function concretePressure(w: Wall): { max: number; depth: number } {
   const { method, rate, temperature, c2, density, given } = w.pressure;
   const liquid = density * w.pourHeight;
   let max = liquid;
   if (method === 'given') max = Math.min(given, liquid);
+  if (method === 'din') max = Math.min(dinPressure(w), liquid);
   if (method === 'ciria') {
     // CIRIA Report 108: C1 is 1.0 for walls and 1.5 for columns.
     const c1r = (w.kind === 'column' ? 1.5 : 1) * Math.sqrt(rate);
@@ -116,6 +155,8 @@ export function validateWall(w: Wall): string[] {
   if (!within(w.length, 0.2, 100) || (w.kind === 'column' && !within(w.side, 0.15, w.length))) e.push('Check the wall length or column sides; the second side is the shorter one.');
   const p = w.pressure;
   if (!within(p.density, 15, 40) || !within(p.rate, 0.1, 30) || !within(p.temperature, 5, 45) || !within(p.c2, 0.3, 0.6) || !within(p.cc, 1, 1.4) || !within(p.given, 1, 200)) e.push('Check the concrete: density, rate of rise 0.1 to 30 m/h, temperature 5 to 45 °C, C2 0.3 to 0.6, Cc 1.0 to 1.4.');
+  const din = p.method === 'din' ? dinLimits(w) : undefined;
+  if (din) e.push(din);
   const m = w.materials;
   if ([m.plywood, m.girder, m.waler].some((s) => !(s.M > 0 && s.Q > 0 && s.EI > 0)) || !within(m.deflRatio, 100, 1000) || !(m.bearing.girderWidth > 0 && m.bearing.walerContact > 0 && m.bearing.allowable > 0)) e.push('Every section needs positive capacities and stiffness.');
   const h = w.layout.walerHeights;
@@ -144,14 +185,17 @@ export function designWall(w: Wall): WallDesign | { errors: string[] } {
 
   const thrust = max * (w.pourHeight - depth) + (max * depth) / 2;
   if (w.pressure.method === 'aci') add('Pressure', 'ACI 347 conditions', undefined, false, 'Valid for slump up to 175 mm and internal vibration no deeper than 1.2 m. Pumping from the base needs full liquid head plus surge.', 'REVIEW');
-  if (w.pressure.method === 'ciria' || w.pressure.method === 'aci') add('Pressure', `Pour rate not above ${w.pressure.rate} m/h at ${w.pressure.temperature} °C or warmer`, undefined, false, `Design pressure ${max.toFixed(1)} kN/m² holds only while the pour is controlled to this (about ${(w.pourHeight / w.pressure.rate).toFixed(1)} h for the lift).`, 'REVIEW');
+  if (w.pressure.method === 'din') add('Pressure', 'DIN 18218 conditions', undefined, false,
+    `${w.pressure.consistency}, setting ${w.pressure.setting} h at ${w.pressure.refTemperature} °C: confirm for the delivered mix. Placed from above, tight form, internal vibration; pumping from the base needs full liquid head.${w.pressure.warmCredit ? ' The warm-concrete reduction applies only if the heat is kept in until setting.' : ''} Characteristic value, used with permissible capacities.`, 'REVIEW');
+  if (['ciria', 'aci', 'din'].includes(w.pressure.method)) add('Pressure', `Pour rate not above ${w.pressure.rate} m/h at ${w.pressure.temperature} °C or warmer`, undefined, false, `Design pressure ${max.toFixed(1)} kN/m² holds only while the pour is controlled to this (about ${(w.pourHeight / w.pressure.rate).toFixed(1)} h for the lift).`, 'REVIEW');
 
   if (w.pressure.method === 'given') {
     // A supplier's figure is compared with CIRIA 108 for the same pour, using the rate, temperature and C2 entered.
     const ciria = concretePressure({ ...w, pressure: { ...w.pressure, method: 'ciria' } }).max;
-    const short = ciria > max * 1.02;
-    add('Pressure', 'Given pressure against CIRIA 108', undefined, false,
-      `Given ${max.toFixed(1)} kN/m²; CIRIA 108 gives ${ciria.toFixed(1)} at ${w.pressure.rate} m/h, ${w.pressure.temperature} °C, C2 ${w.pressure.c2}.${short ? ' Ask for the basis of the lower figure.' : ''}`, 'REVIEW');
+    const din = dinLimits(w) ? undefined : concretePressure({ ...w, pressure: { ...w.pressure, method: 'din' } }).max;
+    const short = Math.max(ciria, din ?? 0) > max * 1.02;
+    add('Pressure', 'Given pressure against CIRIA 108 and DIN 18218', undefined, false,
+      `Given ${max.toFixed(1)} kN/m²; at ${w.pressure.rate} m/h and ${w.pressure.temperature} °C, CIRIA 108 gives ${ciria.toFixed(1)} (C2 ${w.pressure.c2}) and DIN 18218 ${din === undefined ? 'does not apply' : `${din.toFixed(1)} (${w.pressure.consistency}, ${w.pressure.setting} h)`}.${short ? ' Ask for the basis of the lower figure.' : ''}`, 'REVIEW');
   }
 
   let walerLoads: number[] = [];

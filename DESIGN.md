@@ -98,10 +98,11 @@ stability and sole board. The same PASS and REVIEW rules apply per block of valu
 
 `/projects/products/forma/walls` (platform owner only), engine in `lib/forma/wall.ts` with the beam solver in
 `lib/forma/beam.ts`. Double-sided walls, single-sided walls and columns, as plywood, girders and walers or as a
-supplier panel rated for a pressure. Pressure is CIRIA 108, ACI 347, full liquid head or a value the engineer gives: liquid
+supplier panel rated for a pressure. Pressure is CIRIA 108, DIN 18218:2010, ACI 347, full liquid head or a value the engineer gives: liquid
 from the top of the pour down to the maximum, constant below. Single-sided work reports anchor tension, rear-foot
 reaction and uplift; anchor embedment, frame members and the slab under the rear foot stay with the engineer.
 Supplier ratings are entered and confirmed, never shipped as approved values.
-A given pressure is shown beside the CIRIA 108 figure for the same pour. For single-sided work the pull can be shared
+A given pressure is shown beside the CIRIA 108 and DIN 18218 figures for the same pour. The DIN warm-concrete
+reduction is off unless chosen, and the pressure is held constant to the base. For single-sided work the pull can be shared
 between several anchors per frame, and a supplier's stated anchor and rear-foot forces can be entered and compared with
 statics. Panel systems are tied at listed levels; walers and panel spans for that grid are left NOT CHECKED.

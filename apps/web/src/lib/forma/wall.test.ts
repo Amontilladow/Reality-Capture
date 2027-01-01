@@ -145,3 +145,37 @@ describe('panel ties', () => {
     expect(check(d, 'Walers, and the panel').status).toBe('NOT CHECKED');
   });
 });
+
+describe('DIN 18218 pressure', () => {
+  const din = (next: Partial<Wall['pressure']>, height = 6): Wall => {
+    const w = newWall();
+    return { ...w, pourHeight: height, formHeight: height, pressure: { ...w.pressure, method: 'din', rate: 2, setting: 5, temperature: 20, refTemperature: 20, ...next } };
+  };
+  const max = (next: Partial<Wall['pressure']>, height?: number) => concretePressure(din(next, height)).max;
+
+  it('follows the class, setting time and density, within the liquid head', () => {
+    expect(max({})).toBeCloseTo(14 * 2 + 18, 6);
+    expect(max({ setting: 10 })).toBeCloseTo((14 * 2 + 18) * 1.385, 6);
+    expect(max({ consistency: 'F5', setting: 10 })).toBeCloseTo(25 + 30 * 2 * 2, 6);
+    expect(max({ consistency: 'F1', rate: 0.2 })).toBeCloseTo(25, 6);
+    expect(max({ density: 22 })).toBeCloseTo((46 * 22) / 25, 6);
+    expect(max({ consistency: 'SCC', rate: 6 }, 3)).toBeCloseTo(75, 6);
+  });
+
+  it('adjusts for temperature and deep vibration', () => {
+    expect(max({ temperature: 15 })).toBeCloseTo(46 * 1.15, 6);
+    expect(max({ temperature: 25 })).toBeCloseTo(46, 6);
+    expect(max({ temperature: 25, warmCredit: true })).toBeCloseTo(46 * 0.85, 6);
+    expect(max({ temperature: 35, warmCredit: true })).toBeCloseTo(46 * 0.7, 6);
+    expect(max({ immersion: 3 })).toBeCloseTo(75, 6);
+  });
+
+  it('refuses pours outside the standard and questions a lower given value', () => {
+    expect(designWall(din({ rate: 8 }))).toHaveProperty('errors');
+    expect(designWall(din({ temperature: 8 }))).toHaveProperty('errors');
+    const w = din({});
+    const d = solve({ ...w, pressure: { ...w.pressure, method: 'given', given: 30 } });
+    expect(check(d, 'Given pressure').detail).toContain('DIN 18218 46.0');
+    expect(check(solve(w), 'DIN 18218 conditions').status).toBe('REVIEW');
+  });
+});

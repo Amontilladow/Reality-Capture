@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { saveBlob } from '../../../lib/api/blob';
-import { designWall, newWall, unitWeightCoefficient, wallDxf, wallQuantities, wallXlsx, type Section, type Wall, type WallDesign } from '../../../lib/forma/wall';
+import { designWall, DIN_CLASSES, newWall, unitWeightCoefficient, wallDxf, wallQuantities, wallXlsx, type Section, type Wall, type WallDesign } from '../../../lib/forma/wall';
 import { FORMA_ART, useFormaFavicon } from '../brand';
 import { ChecksTable, Summary } from './ChecksTable';
 import { Confirm, Group, List, Num } from './Inputs';
@@ -19,7 +19,7 @@ function parse(text: string): Wall {
     throw new Error('This file is not a FORMA wall or column.');
   }
   // Files saved before a rating was added take its default.
-  return { ...w, hardware: { ...newWall(w.kind).hardware, ...w.hardware } };
+  return { ...w, pressure: { ...newWall(w.kind).pressure, ...w.pressure }, hardware: { ...newWall(w.kind).hardware, ...w.hardware } };
 }
 
 function stored(): Wall {
@@ -143,6 +143,7 @@ export default function WallStudio() {
             <label className="fm-field fm-wide"><span>Method</span>
               <select value={p.method} onChange={(e) => block('pressure', { method: e.target.value as Wall['pressure']['method'] })}>
                 <option value="ciria">CIRIA Report 108</option>
+                <option value="din">DIN 18218</option>
                 <option value="aci">ACI 347</option>
                 <option value="liquid">Full liquid head</option>
                 <option value="given">Value given by the engineer</option>
@@ -151,9 +152,24 @@ export default function WallStudio() {
             {p.method !== 'liquid' && <>
               <Num label="Rate of rise (m/h)" value={p.rate} step={0.1} onChange={(v) => block('pressure', { rate: v })} />
               <Num label="Concrete temperature (°C)" value={p.temperature} step={1} onChange={(v) => block('pressure', { temperature: v })} />
-              {p.method !== 'aci'
-                ? <Num label="Mix coefficient C2" value={p.c2} step={0.15} onChange={(v) => block('pressure', { c2: v })} />
-                : <Num label="Chemistry coefficient Cc" value={p.cc} step={0.2} onChange={(v) => block('pressure', { cc: v })} />}
+              {(p.method === 'ciria' || p.method === 'given') && <Num label="Mix coefficient C2" value={p.c2} step={0.15} onChange={(v) => block('pressure', { c2: v })} />}
+              {p.method === 'aci' && <Num label="Chemistry coefficient Cc" value={p.cc} step={0.2} onChange={(v) => block('pressure', { cc: v })} />}
+              {(p.method === 'din' || p.method === 'given') && <>
+                <label className="fm-field"><span>Consistency class</span>
+                  <select value={p.consistency} onChange={(e) => block('pressure', { consistency: e.target.value as Wall['pressure']['consistency'] })}>
+                    {Object.keys(DIN_CLASSES).map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </label>
+                <Num label="End of setting (h)" value={p.setting} step={1} onChange={(v) => block('pressure', { setting: v })} />
+                <Num label="Setting reference temperature (°C)" value={p.refTemperature} step={1} onChange={(v) => block('pressure', { refTemperature: v })} />
+                <Num label="Vibrator immersion (m, 0 if shallow)" value={p.immersion} step={0.1} onChange={(v) => block('pressure', { immersion: v })} />
+                <label className="fm-field fm-wide"><span>Warm concrete</span>
+                  <select value={p.warmCredit ? 'yes' : 'no'} onChange={(e) => block('pressure', { warmCredit: e.target.value === 'yes' })}>
+                    <option value="no">No reduction</option>
+                    <option value="yes">Reduce: heat is kept in until setting</option>
+                  </select>
+                </label>
+              </>}
             </>}
             {p.method === 'given' && <Num label="Design pressure (kN/m²)" value={p.given} step={5} onChange={(v) => block('pressure', { given: v })} />}
             <Num label="Concrete density (kN/m³)" value={p.density} step={0.5} onChange={(v) => block('pressure', { density: v })} />
@@ -233,7 +249,7 @@ export default function WallStudio() {
             <h3>Design basis</h3>
             <table><tbody>
               <tr><th>Element</th><td>{KINDS[w.kind]}, {column ? `${w.length} × ${w.side} m` : `${w.length} m long`}, pour {w.pourHeight} m in a {w.formHeight} m form</td></tr>
-              <tr><th>Pressure</th><td>{d.max.toFixed(1)} kN/m² from {d.depth.toFixed(2)} m below the top ({p.method === 'ciria' ? `CIRIA 108: ${p.rate} m/h, ${p.temperature} °C, C2 ${p.c2}` : p.method === 'aci' ? `ACI 347: ${p.rate} m/h, ${p.temperature} °C, Cc ${p.cc}, Cw ${unitWeightCoefficient(p.density).toFixed(2)}` : p.method === 'liquid' ? 'full liquid head' : 'value given by the engineer'}); {d.thrust.toFixed(1)} kN per metre of face</td></tr>
+              <tr><th>Pressure</th><td>{d.max.toFixed(1)} kN/m² from {d.depth.toFixed(2)} m below the top ({p.method === 'ciria' ? `CIRIA 108: ${p.rate} m/h, ${p.temperature} °C, C2 ${p.c2}` : p.method === 'din' ? `DIN 18218: ${p.consistency}, ${p.rate} m/h, setting ${p.setting} h at ${p.refTemperature} °C, concrete ${p.temperature} °C${p.warmCredit ? ', warm reduction taken' : ''}` : p.method === 'aci' ? `ACI 347: ${p.rate} m/h, ${p.temperature} °C, Cc ${p.cc}, Cw ${unitWeightCoefficient(p.density).toFixed(2)}` : p.method === 'liquid' ? 'full liquid head' : 'value given by the engineer'}); {d.thrust.toFixed(1)} kN per metre of face</td></tr>
               {girder && <tr><th>Layout</th><td>Girders at {l.girderSpacing} m; walers at {l.walerHeights.join(', ')} m carrying {d.walerLoads.map((v) => v.toFixed(1)).join(', ')} kN/m</td></tr>}
               {!girder && !single && <tr><th>Layout</th><td>Ties at {l.walerHeights.join(', ')} m, {column ? 'at the corners' : `${l.tieSpacing} m apart`}</td></tr>}
               {([['Pressure data', p], ...(girder ? [['Materials', m]] as const : []), ['Ratings', h], ...(single ? [] : [['Wind', wind]] as const)] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{v.confirmed && v.source.trim() ? `Confirmed: ${v.source}` : `UNCONFIRMED. ${v.source}`}</td></tr>)}
