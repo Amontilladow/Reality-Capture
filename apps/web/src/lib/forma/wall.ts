@@ -20,7 +20,7 @@ export interface Section {
 export interface Wall {
   name: string;
   kind: 'double' | 'single' | 'column';
-  /** girder: plywood, vertical girders and horizontal walers. panel: a supplier panel rated for a pressure. */
+  /** girder: plywood, vertical girders and horizontal walers. panel: a supplier panel rated for a pressure, tied at the same levels. */
   facing: 'girder' | 'panel';
   pourHeight: number;
   formHeight: number;
@@ -31,7 +31,7 @@ export interface Wall {
   pressure: Confirmable & { method: 'ciria' | 'aci' | 'given' | 'liquid'; rate: number; temperature: number; c2: number; cc: number; density: number; given: number };
   materials: Confirmable & { plywood: Section; girder: Section; waler: Section; deflRatio: number; bearing: { girderWidth: number; walerContact: number; allowable: number } };
   layout: { girderSpacing: number; walerHeights: number[]; tieSpacing: number };
-  hardware: Confirmable & { tie: number; panelPressure: number; anchor: number; anchorAngle: number; frameBase: number; frameSpacing: number; slabReaction: number; prop: number };
+  hardware: Confirmable & { tie: number; panelPressure: number; anchor: number; anchorAngle: number; frameBase: number; frameSpacing: number; slabReaction: number; prop: number; anchorsPerFrame: number; reportedAnchor: number; reportedRear: number };
   wind: Confirmable & { speed: number; forceCoeff: number; minTopLoad: number; propHeight: number; propAngle: number; propSpacing: number };
 }
 
@@ -49,7 +49,7 @@ export function newWall(kind: Wall['kind'] = 'double'): Wall {
       deflRatio: 270, bearing: { girderWidth: 80, walerContact: 100, allowable: 2.5 }, ...unconfirmed('Indicative values; replace with the supplier data'),
     },
     layout: { girderSpacing: column ? 0.25 : 0.3, walerHeights: column ? [0.35, 1.15, 2.05, 3] : [0.45, 1.65, 2.9], tieSpacing: 1.2 },
-    hardware: { tie: 90, panelPressure: 60, anchor: 150, anchorAngle: 45, frameBase: 2.5, frameSpacing: 0.9, slabReaction: 0, prop: 15, ...unconfirmed('Indicative ratings; replace with the supplier data') },
+    hardware: { tie: 90, panelPressure: 60, anchor: 150, anchorAngle: 45, frameBase: 2.5, frameSpacing: 0.9, slabReaction: 0, prop: 15, anchorsPerFrame: 1, reportedAnchor: 0, reportedRear: 0, ...unconfirmed('Indicative ratings; replace with the supplier data') },
     wind: { speed: 25, forceCoeff: 1.3, minTopLoad: 1.5, propHeight: 2.7, propAngle: 60, propSpacing: 2.4, ...unconfirmed('') },
   };
 }
@@ -118,14 +118,13 @@ export function validateWall(w: Wall): string[] {
   if (!within(p.density, 15, 40) || !within(p.rate, 0.1, 30) || !within(p.temperature, 5, 45) || !within(p.c2, 0.3, 0.6) || !within(p.cc, 1, 1.4) || !within(p.given, 1, 200)) e.push('Check the concrete: density, rate of rise 0.1 to 30 m/h, temperature 5 to 45 °C, C2 0.3 to 0.6, Cc 1.0 to 1.4.');
   const m = w.materials;
   if ([m.plywood, m.girder, m.waler].some((s) => !(s.M > 0 && s.Q > 0 && s.EI > 0)) || !within(m.deflRatio, 100, 1000) || !(m.bearing.girderWidth > 0 && m.bearing.walerContact > 0 && m.bearing.allowable > 0)) e.push('Every section needs positive capacities and stiffness.');
-  if (w.facing === 'girder') {
-    const h = w.layout.walerHeights;
-    if (!within(w.layout.girderSpacing, 0.1, 1) || h.length < 2 || h.length > 12 || h.some((z, i) => !within(z, 0, w.formHeight) || (i > 0 && z - h[i - 1] < 0.1))) e.push('Give 2 to 12 waler heights, rising, within the form, and girders 0.1 to 1 m apart.');
-  }
+  const h = w.layout.walerHeights;
+  if (w.facing === 'girder' && !within(w.layout.girderSpacing, 0.1, 1)) e.push('Girders must be 0.1 to 1 m apart.');
+  if ((w.facing === 'girder' || w.kind !== 'single') && (h.length < 2 || h.length > 12 || h.some((z, i) => !within(z, 0, w.formHeight) || (i > 0 && z - h[i - 1] < 0.1)))) e.push('Give 2 to 12 waler or tie levels, rising and within the form.');
   if (w.kind === 'column' && (w.length > 3 || w.layout.tieSpacing < w.length)) e.push('A column is up to 3 m wide, and its corner ties are at least as far apart as the longer side.');
   if (!within(w.layout.tieSpacing, 0.2, 3)) e.push('Tie spacing must be 0.2 to 3 m.');
   const k = w.hardware;
-  if (![k.tie, k.panelPressure, k.anchor, k.prop].every((v) => v > 0) || !within(k.anchorAngle, 20, 70) || !within(k.frameBase, 0.5, 8) || !within(k.frameSpacing, 0.3, 3) || !(k.slabReaction >= 0)) e.push('Check the tie, anchor, frame and prop ratings.');
+  if (![k.tie, k.panelPressure, k.anchor, k.prop].every((v) => v > 0) || !within(k.anchorAngle, 20, 70) || !within(k.frameBase, 0.5, 8) || !within(k.frameSpacing, 0.3, 3) || !(k.slabReaction >= 0) || !(Number.isInteger(k.anchorsPerFrame) && within(k.anchorsPerFrame, 1, 6)) || !(k.reportedAnchor >= 0) || !(k.reportedRear >= 0)) e.push('Check the tie, anchor, frame and prop ratings.');
   const v = w.wind;
   if (!within(v.speed, 0, 80) || !within(v.forceCoeff, 0.5, 2.5) || !within(v.minTopLoad, 0, 20) || !within(v.propHeight, 0.5, w.formHeight) || !within(v.propAngle, 20, 75) || !within(v.propSpacing, 0.5, 6)) e.push('Check the wind and push-pull prop inputs.');
   return e;
@@ -147,14 +146,25 @@ export function designWall(w: Wall): WallDesign | { errors: string[] } {
   if (w.pressure.method === 'aci') add('Pressure', 'ACI 347 conditions', undefined, false, 'Valid for slump up to 175 mm and internal vibration no deeper than 1.2 m. Pumping from the base needs full liquid head plus surge.', 'REVIEW');
   if (w.pressure.method === 'ciria' || w.pressure.method === 'aci') add('Pressure', `Pour rate not above ${w.pressure.rate} m/h at ${w.pressure.temperature} °C or warmer`, undefined, false, `Design pressure ${max.toFixed(1)} kN/m² holds only while the pour is controlled to this (about ${(w.pourHeight / w.pressure.rate).toFixed(1)} h for the lift).`, 'REVIEW');
 
+  if (w.pressure.method === 'given') {
+    // A supplier's figure is compared with CIRIA 108 for the same pour, using the rate, temperature and C2 entered.
+    const ciria = concretePressure({ ...w, pressure: { ...w.pressure, method: 'ciria' } }).max;
+    const short = ciria > max * 1.02;
+    add('Pressure', 'Given pressure against CIRIA 108', undefined, false,
+      `Given ${max.toFixed(1)} kN/m²; CIRIA 108 gives ${ciria.toFixed(1)} at ${w.pressure.rate} m/h, ${w.pressure.temperature} °C, C2 ${w.pressure.c2}.${short ? ' Ask for the basis of the lower figure.' : ''}`, 'REVIEW');
+  }
+
   let walerLoads: number[] = [];
   let tieLoad = 0;
   if (w.facing === 'panel') {
     add('Facing', 'Concrete pressure within the panel rating', max / hw.panelPressure, confirmed(hw), `${max.toFixed(1)} of ${hw.panelPressure} kN/m²`);
     if (!single) {
-      // One tie per tie spacing each way, at the full pressure.
-      tieLoad = max * layout.tieSpacing * (column ? w.length / 2 : layout.tieSpacing);
-      add('Ties', 'Tie load at full pressure', tieLoad / hw.tie, confirmed(hw), `${tieLoad.toFixed(1)} of ${hw.tie} kN per tie`);
+      // Each tie level takes its share of the pressure, worked as a continuous span up the panel.
+      const levels = continuousBeam(w.formHeight, layout.walerHeights, (z) => pressureAt(w, z), mat.waler.EI).reactions;
+      const line = Math.max(...levels);
+      tieLoad = line * (column ? w.length / 2 : layout.tieSpacing);
+      add('Ties', 'Heaviest tie', tieLoad / hw.tie, confirmed(hw), `${tieLoad.toFixed(1)} of ${hw.tie} kN, ${line.toFixed(1)} kN/m at the heaviest level`);
+      skip('Ties', 'Walers, and the panel spanning between ties', 'Confirm the panel rating covers this tie grid, and whether the supplier requires walers.');
     }
   } else {
     const s = layout.girderSpacing;
@@ -199,9 +209,14 @@ export function designWall(w: Wall): WallDesign | { errors: string[] } {
     const s = hw.frameSpacing;
     const flat = w.pourHeight - depth;
     const moment = s * (max * flat * (flat / 2) + ((max * depth) / 2) * (flat + depth / 3));
-    anchorForce = (thrust * s) / Math.cos((hw.anchorAngle * Math.PI) / 180);
+    const pull = (thrust * s) / Math.cos((hw.anchorAngle * Math.PI) / 180);
+    anchorForce = pull / hw.anchorsPerFrame;
     rearReaction = moment / hw.frameBase;
-    add('Frames', 'Anchor tie in tension', anchorForce / hw.anchor, confirmed(hw), `${anchorForce.toFixed(1)} of ${hw.anchor} kN at ${hw.anchorAngle}° with frames at ${s} m`);
+    add('Frames', 'Anchor tie in tension', anchorForce / hw.anchor, confirmed(hw), `${anchorForce.toFixed(1)} of ${hw.anchor} kN on each of ${hw.anchorsPerFrame} per frame at ${hw.anchorAngle}°, frames at ${s} m`);
+    for (const [name, ours, theirs] of [['anchor force', anchorForce, hw.reportedAnchor], ['rear foot reaction', rearReaction, hw.reportedRear]] as const) {
+      if (theirs > 0) add('Frames', `Supplier's ${name} against this pressure`, undefined, false,
+        `Supplier states ${theirs} kN; statics here give ${ours.toFixed(1)} kN.${ours > theirs * 1.1 ? ' Ask where the rest of the load goes, with every base reaction.' : ''}`, 'REVIEW');
+    }
     add('Frames', 'Concrete pressure within the frame rating', max / hw.panelPressure, confirmed(hw), `${max.toFixed(1)} of ${hw.panelPressure} kN/m²`);
     if (hw.slabReaction > 0) add('Supports', 'Rear foot on the slab', rearReaction / hw.slabReaction, confirmed(hw), `${rearReaction.toFixed(1)} of ${hw.slabReaction} kN`);
     else skip('Supports', 'Rear foot on the slab', `Reaction ${rearReaction.toFixed(1)} kN per frame: the permanent works engineer confirms what the slab takes.`);
@@ -234,13 +249,13 @@ export function wallQuantities(w: Wall, d: WallDesign) {
     add(w.materials.girder.name, `${w.formHeight} m`, column ? 2 * (perFace(w.length) + perFace(w.side)) : (w.kind === 'single' ? 1 : 2) * perFace(w.length));
     add(w.materials.waler.name, 'run', faceLength * w.layout.walerHeights.length, 'm');
   }
-  const levels = w.facing === 'girder' ? w.layout.walerHeights.length : Math.ceil(w.formHeight / w.layout.tieSpacing);
+  const levels = w.layout.walerHeights.length;
   if (w.kind === 'double') add('Tie rod with wing nuts', `rated ${w.hardware.tie} kN`, levels * (Math.floor(w.length / w.layout.tieSpacing) + 1));
   if (column) add('Corner tie', `rated ${w.hardware.tie} kN`, levels * 4);
   if (w.kind === 'single') {
     const frames = Math.ceil(w.length / w.hardware.frameSpacing) + 1;
     add('One-sided frame', `base ${w.hardware.frameBase} m`, frames);
-    add('Anchor tie assembly', `${d.anchorForce.toFixed(0)} kN`, frames);
+    add('Anchor tie assembly', `${d.anchorForce.toFixed(0)} kN`, frames * w.hardware.anchorsPerFrame);
   } else {
     add('Push-pull prop with kicker', `rated ${w.hardware.prop} kN`, column ? 4 : Math.ceil(w.length / w.wind.propSpacing) + 1);
   }
@@ -253,7 +268,7 @@ export function wallDxf(w: Wall, d: WallDesign): string {
   const t = w.kind === 'column' ? w.side : 0.3;
   poly('CONCRETE', [[0, 0], [t, 0], [t, w.pourHeight], [0, w.pourHeight]]);
   for (const x of w.kind === 'single' ? [t] : [0, t]) line('FORM', x, 0, x, w.formHeight);
-  if (w.facing === 'girder') for (const z of w.layout.walerHeights) line('TIE', w.kind === 'single' ? t : -0.3, z, t + 0.3, z);
+  if (w.facing === 'girder' || w.kind !== 'single') for (const z of w.layout.walerHeights) line('TIE', w.kind === 'single' ? t : -0.3, z, t + 0.3, z);
   if (w.kind === 'single') poly('FORM', [[t, 0], [t + w.hardware.frameBase, 0], [t, w.formHeight]]);
   const x0 = -1.5, k = 1 / Math.max(d.max, 1);
   poly('PRESSURE', [[x0, w.pourHeight], [x0 - d.max * k, w.pourHeight - d.depth], [x0 - d.max * k, 0], [x0, 0]]);

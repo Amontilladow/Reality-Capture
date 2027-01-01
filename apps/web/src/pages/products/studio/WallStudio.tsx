@@ -18,7 +18,8 @@ function parse(text: string): Wall {
   if (!(w && typeof w.name === 'string' && w.kind in KINDS && w.pressure && w.materials?.plywood && w.materials.girder && w.materials.waler && w.materials.bearing && typeof w.pressure.cc === 'number' && typeof w.wind?.minTopLoad === 'number' && Array.isArray(w.layout?.walerHeights) && w.hardware && w.wind)) {
     throw new Error('This file is not a FORMA wall or column.');
   }
-  return w;
+  // Files saved before a rating was added take its default.
+  return { ...w, hardware: { ...newWall(w.kind).hardware, ...w.hardware } };
 }
 
 function stored(): Wall {
@@ -147,10 +148,10 @@ export default function WallStudio() {
                 <option value="given">Value given by the engineer</option>
               </select>
             </label>
-            {(p.method === 'ciria' || p.method === 'aci') && <>
+            {p.method !== 'liquid' && <>
               <Num label="Rate of rise (m/h)" value={p.rate} step={0.1} onChange={(v) => block('pressure', { rate: v })} />
               <Num label="Concrete temperature (°C)" value={p.temperature} step={1} onChange={(v) => block('pressure', { temperature: v })} />
-              {p.method === 'ciria'
+              {p.method !== 'aci'
                 ? <Num label="Mix coefficient C2" value={p.c2} step={0.15} onChange={(v) => block('pressure', { c2: v })} />
                 : <Num label="Chemistry coefficient Cc" value={p.cc} step={0.2} onChange={(v) => block('pressure', { cc: v })} />}
             </>}
@@ -161,10 +162,8 @@ export default function WallStudio() {
             <Confirm value={p} onChange={confirm('pressure')} />
           </Group>
           <Group title="Layout" open>
-            {girder && <>
-              <Num label="Girder spacing (m)" value={l.girderSpacing} onChange={(v) => layout({ girderSpacing: v })} />
-              <List label="Waler heights from base (m)" value={l.walerHeights} onChange={(v) => layout({ walerHeights: v })} />
-            </>}
+            {girder && <Num label="Girder spacing (m)" value={l.girderSpacing} onChange={(v) => layout({ girderSpacing: v })} />}
+            {(girder || !single) && <List label={`${girder ? 'Waler' : 'Tie'} levels from base (m)`} value={l.walerHeights} onChange={(v) => layout({ walerHeights: v })} />}
             <Num label={column ? 'Between corner ties (m)' : 'Tie spacing (m)'} value={l.tieSpacing} step={0.1} onChange={(v) => layout({ tieSpacing: v })} />
           </Group>
           {girder && <Group title="Plywood, girders, walers">
@@ -186,6 +185,9 @@ export default function WallStudio() {
               <Num label="Frame base, anchor to rear foot (m)" value={h.frameBase} step={0.1} onChange={(v) => block('hardware', { frameBase: v })} />
               <Num label="Frame spacing (m)" value={h.frameSpacing} step={0.05} onChange={(v) => block('hardware', { frameSpacing: v })} />
               <Num label="Slab allowable at rear foot (kN)" value={h.slabReaction} step={5} onChange={(v) => block('hardware', { slabReaction: v })} />
+              <Num label="Anchors per frame" value={h.anchorsPerFrame} step={1} onChange={(v) => block('hardware', { anchorsPerFrame: v })} />
+              <Num label="Supplier's anchor force, each (kN, 0 if none)" value={h.reportedAnchor} step={1} onChange={(v) => block('hardware', { reportedAnchor: v })} />
+              <Num label="Supplier's rear foot reaction (kN, 0 if none)" value={h.reportedRear} step={1} onChange={(v) => block('hardware', { reportedRear: v })} />
             </> : <>
               <Num label="Tie rod rating (kN)" value={h.tie} step={5} onChange={(v) => block('hardware', { tie: v })} />
               <Num label="Push-pull prop rating (kN)" value={h.prop} step={1} onChange={(v) => block('hardware', { prop: v })} />
@@ -233,6 +235,7 @@ export default function WallStudio() {
               <tr><th>Element</th><td>{KINDS[w.kind]}, {column ? `${w.length} × ${w.side} m` : `${w.length} m long`}, pour {w.pourHeight} m in a {w.formHeight} m form</td></tr>
               <tr><th>Pressure</th><td>{d.max.toFixed(1)} kN/m² from {d.depth.toFixed(2)} m below the top ({p.method === 'ciria' ? `CIRIA 108: ${p.rate} m/h, ${p.temperature} °C, C2 ${p.c2}` : p.method === 'aci' ? `ACI 347: ${p.rate} m/h, ${p.temperature} °C, Cc ${p.cc}, Cw ${unitWeightCoefficient(p.density).toFixed(2)}` : p.method === 'liquid' ? 'full liquid head' : 'value given by the engineer'}); {d.thrust.toFixed(1)} kN per metre of face</td></tr>
               {girder && <tr><th>Layout</th><td>Girders at {l.girderSpacing} m; walers at {l.walerHeights.join(', ')} m carrying {d.walerLoads.map((v) => v.toFixed(1)).join(', ')} kN/m</td></tr>}
+              {!girder && !single && <tr><th>Layout</th><td>Ties at {l.walerHeights.join(', ')} m, {column ? 'at the corners' : `${l.tieSpacing} m apart`}</td></tr>}
               {([['Pressure data', p], ...(girder ? [['Materials', m]] as const : []), ['Ratings', h], ...(single ? [] : [['Wind', wind]] as const)] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{v.confirmed && v.source.trim() ? `Confirmed: ${v.source}` : `UNCONFIRMED. ${v.source}`}</td></tr>)}
             </tbody></table>
             <h3>Method</h3>

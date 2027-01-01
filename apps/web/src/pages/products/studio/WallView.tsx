@@ -9,7 +9,7 @@ export function WallSection({ w, d }: { w: Wall; d: WallDesign }) {
   const press = 1.2;
   const left = -press - 1;
   const width = t + base + 0.6 - left;
-  const levels = w.facing === 'girder' ? w.layout.walerHeights : [];
+  const levels = w.facing === 'girder' || !single ? w.layout.walerHeights : [];
   const steps = Array.from({ length: 41 }, (_, i) => (w.pourHeight * i) / 40);
   const y = (z: number) => H - z;
   const k = press / Math.max(d.max, 1);

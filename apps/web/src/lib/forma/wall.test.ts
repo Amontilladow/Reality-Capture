@@ -112,3 +112,36 @@ describe('wall and column formwork', () => {
     expect(new Uint8Array(await wallXlsx(w, solve(w))).slice(0, 2)).toEqual(new Uint8Array([0x50, 0x4b]));
   });
 });
+
+describe('supplier figures', () => {
+  const single = (): Wall => {
+    const w = newWall('single');
+    return { ...w, pressure: { ...w.pressure, method: 'given', given: 20, rate: 3 } };
+  };
+
+  it('questions a given pressure below CIRIA', () => {
+    const c = check(solve(single()), 'Given pressure');
+    expect(c.status).toBe('REVIEW');
+    expect(c.detail).toContain('Ask for the basis');
+  });
+
+  it('shares the pull between anchors and questions stated reactions that fall short', () => {
+    const one = solve(single());
+    const w = single();
+    const two = solve({ ...w, hardware: { ...w.hardware, anchorsPerFrame: 2, reportedAnchor: 5 } });
+    expect(two.anchorForce).toBeCloseTo(one.anchorForce / 2, 6);
+    expect(check(two, "Supplier's anchor force").detail).toContain('where the rest of the load goes');
+    expect(wallQuantities(w, one).find((b) => b.item === 'Anchor tie assembly')!.quantity * 2)
+      .toBe(wallQuantities({ ...w, hardware: { ...w.hardware, anchorsPerFrame: 2 } }, two).find((b) => b.item === 'Anchor tie assembly')!.quantity);
+  });
+});
+
+describe('panel ties', () => {
+  it('loads each tie level with its share of the pressure', () => {
+    const w: Wall = { ...newWall(), facing: 'panel' };
+    const d = solve(w);
+    const closer = solve({ ...w, layout: { ...w.layout, walerHeights: [0.3, 0.9, 1.5, 2.1, 2.9] } });
+    expect(closer.tieLoad).toBeLessThan(d.tieLoad);
+    expect(check(d, 'Walers, and the panel').status).toBe('NOT CHECKED');
+  });
+});

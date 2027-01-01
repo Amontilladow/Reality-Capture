@@ -102,3 +102,6 @@ supplier panel rated for a pressure. Pressure is CIRIA 108, ACI 347, full liquid
 from the top of the pour down to the maximum, constant below. Single-sided work reports anchor tension, rear-foot
 reaction and uplift; anchor embedment, frame members and the slab under the rear foot stay with the engineer.
 Supplier ratings are entered and confirmed, never shipped as approved values.
+A given pressure is shown beside the CIRIA 108 figure for the same pour. For single-sided work the pull can be shared
+between several anchors per frame, and a supplier's stated anchor and rear-foot forces can be entered and compared with
+statics. Panel systems are tied at listed levels; walers and panel spans for that grid are left NOT CHECKED.
