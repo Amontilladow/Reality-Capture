@@ -44,9 +44,9 @@ export default function ResetPassword() {
         <Input
           label="New password"
           type="password"
-          placeholder="At least 8 characters"
+          placeholder="At least 12 characters"
           error={errors.newPassword?.message}
-          {...register('newPassword', { required: 'Password is required', minLength: { value: 8, message: 'At least 8 characters' } })}
+          {...register('newPassword', { required: 'Password is required', minLength: { value: 12, message: 'At least 12 characters' } })}
         />
 
         <Input

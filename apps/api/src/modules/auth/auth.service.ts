@@ -159,17 +159,38 @@ export class AuthService {
     `);
 
     if (!stored) {
+      await this.endSessionsIfReplayed(tokenHash);
       this.logger.warn('Session refresh refused: refresh token unknown, expired or already rotated');
       throw new UnauthorizedException('Invalid or expired refresh token.');
     }
     if (!stored.isActive || !stored.companyActive) throw new UnauthorizedException('Account deactivated.');
 
-    // Rotate the token: revoke old, issue new (prevents token reuse).
+    // Rotate the token: revoke old, issue new (prevents token reuse). The marker on the stored digest records that it
+    // was spent by renewing, not by signing out, so that a later replay of it can be recognised.
     await this.db.withTenant(stored.companyId as string, sql => sql`
-      UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = ${stored.refreshTokenId} AND company_id = ${stored.companyId}
+      UPDATE refresh_tokens SET revoked_at = NOW(), token_hash = ${ROTATED + tokenHash} WHERE id = ${stored.refreshTokenId} AND company_id = ${stored.companyId}
     `);
 
     return this.issueTokens(stored, ipAddress, userAgent);
+  }
+
+  // A token that was already exchanged for a new one, presented again, means two holders have it: one of them is not
+  // its owner, and there is no telling which, so every session of that account ends. A replay within a minute of the
+  // exchange is let pass with the plain refusal: that is two tabs or a retry racing each other.
+  private async endSessionsIfReplayed(tokenHash: string): Promise<void> {
+    const [spent] = await this.db.withSystemBypass(sql => sql`
+      SELECT id, user_id, company_id FROM refresh_tokens
+      WHERE token_hash = ${ROTATED + tokenHash}
+        AND revoked_at < NOW() - INTERVAL '60 seconds'
+        AND expires_at > NOW()
+    `);
+    if (!spent) return;
+    await this.db.withTenant(spent.companyId as string, async (sql) => {
+      await sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${spent.userId} AND company_id = ${spent.companyId} AND revoked_at IS NULL`;
+      // Acted on once: whoever holds this old token cannot keep signing the owner out with it.
+      await sql`UPDATE refresh_tokens SET token_hash = ${tokenHash} WHERE id = ${spent.id} AND company_id = ${spent.companyId}`;
+    });
+    this.logger.warn(`SECURITY: a used refresh token was presented again; all sessions of user ${spent.userId as string} ended`);
   }
 
   // ── Logout ────────────────────────────────────────────────────────────────
@@ -445,7 +466,7 @@ export class AuthService {
       `;
 
       // Revoke all existing refresh tokens: force re-login everywhere
-      await sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${user.id} AND company_id = ${user.companyId}`;
+      await sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${user.id} AND company_id = ${user.companyId} AND revoked_at IS NULL`;
     });
     // A new password lifts a sign-in lock.
     await this.attempts?.clear(user.email as string);
@@ -523,6 +544,8 @@ export class AuthService {
     return createHash('sha256').update(token).digest('hex');
   }
 }
+
+const ROTATED = 'rotated:';
 
 /** The most accounts (one per company) one address can sign in to or reset. */
 const MAX_ACCOUNTS_PER_EMAIL = 5;

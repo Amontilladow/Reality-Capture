@@ -17,7 +17,7 @@ export class SelfSignupDto {
   email: string;
 
   @IsString()
-  @MinLength(8)
+  @MinLength(12)
   password: string;
 
   // The external firm this person actually works for (e.g. "AECOM");
