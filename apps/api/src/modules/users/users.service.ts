@@ -266,7 +266,7 @@ export class UsersService {
       throw new NotFoundException(`User ${userId} not found.`);
     }
     // Revoke all sessions
-    await this.db.withTenant(companyId, sql => sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${userId} AND company_id = ${companyId}`);
+    await this.db.withTenant(companyId, sql => sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${userId} AND company_id = ${companyId} AND revoked_at IS NULL`);
     // M-1 fix: this message previously claimed immediate revocation while
     // an already-issued access token actually stayed valid for its full
     // remaining lifetime (refresh tokens were the only thing really

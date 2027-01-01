@@ -1,4 +1,5 @@
 import { createHmac } from 'crypto';
+import { execFileSync } from 'child_process';
 import { client, PASSWORD, PROJECT_A, signIn } from './client';
 
 // The assembled application over HTTP with its own JwtAuthGuard and JwtStrategy: tokens here are the ones
@@ -105,5 +106,24 @@ describe('sessions', () => {
 
     expect((await call('POST', '/auth/logout', { token, body: { refreshToken: next.refreshToken } })).status).toBe(204);
     expect((await call('POST', '/auth/refresh', { body: { refreshToken: next.refreshToken } })).status).toBe(401);
+  });
+
+  it('ends every session of the account when a used token comes back later', async () => {
+    const first = await signIn('member@a.test');
+    const other = await signIn('member@a.test');
+    const renew = (refreshToken: string) => first.call('POST', '/auth/refresh', { body: { refreshToken } });
+    const renewed = await renew(first.refreshToken);
+    const next = (renewed.body!.data.tokens as { refreshToken: string }).refreshToken;
+
+    // Straight away: two tabs racing. Refused, nothing else happens.
+    expect((await renew(first.refreshToken)).status).toBe(401);
+    // The stack's database is the local one; age the exchange instead of waiting a minute.
+    const url = new URL(process.env.STACK_PG_ADMIN_URL!);
+    url.pathname = '/m4os_stack_test';
+    execFileSync('psql', [url.toString(), '-c', "UPDATE refresh_tokens SET revoked_at = revoked_at - INTERVAL '2 minutes' WHERE token_hash LIKE 'rotated:%'"]);
+
+    expect((await renew(first.refreshToken)).status).toBe(401);
+    expect((await renew(next)).status).toBe(401);
+    expect((await renew(other.refreshToken)).status).toBe(401);
   });
 });
