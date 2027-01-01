@@ -544,7 +544,7 @@ class PanoRenderer(
     private fun endRepaint(job: RepaintJob, ok: Boolean) {
         GlUtil.deleteTextures(repaintCamTex, repaintWeightTex)
         repaintCamTex = 0; repaintWeightTex = 0
-        while (true) job.decoded.poll()?.bitmap?.recycle() ?: break
+        while (true) (job.decoded.poll() ?: break).bitmap?.recycle()
         if (repaint === job) repaint = null
         job.finish(ok)
     }

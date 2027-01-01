@@ -296,7 +296,7 @@ fun ViewerScreen(settings: Settings, uri: Uri, ownFile: Boolean, onClose: () -> 
                     Spacer(Modifier.height(12.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RoundButton(Icons.Outlined.Explore, stringResource(R.string.look_around), active = gyro, enabled = mode == ViewMode.PERSPECTIVE) { gyro = !gyro }
+                    RoundButton(Icons.Outlined.Explore, stringResource(R.string.look_around), active = gyro, enabled = mode == ViewMode.PERSPECTIVE || gyro) { gyro = !gyro }
                     RoundButton(Icons.Outlined.Sync, stringResource(R.string.auto_rotate), active = spin) {
                         spin = !spin
                         settings.autoRotate = spin
@@ -310,15 +310,16 @@ fun ViewerScreen(settings: Settings, uri: Uri, ownFile: Boolean, onClose: () -> 
                     }
                     RoundButton(Icons.Outlined.Save, stringResource(R.string.save_view), enabled = !exporting && geometry != null) {
                         exporting = true
-                        val size = if (mode == ViewMode.FLAT) 4096 else 2048
+                        val exported = mode // the mode may change before the export is ready
+                        val size = if (exported == ViewMode.FLAT) 4096 else 2048
                         renderer.requestViewExport(
-                            ExportRequest(size = size, mode = mode) { bmp ->
+                            ExportRequest(size = size, mode = exported) { bmp ->
                                 if (bmp == null) {
                                     exporting = false
                                     return@ExportRequest
                                 }
                                 scope.launch {
-                                    val prefix = when (mode) {
+                                    val prefix = when (exported) {
                                         ViewMode.PLANET -> "PLANET"
                                         ViewMode.TUNNEL -> "TUNNEL"
                                         ViewMode.FLAT -> "MAP"

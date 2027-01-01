@@ -198,7 +198,9 @@ fun CaptureScreen(settings: Settings, onClose: () -> Unit, onSaved: (Uri) -> Uni
     }
 
     fun requestClose() {
-        if (engine.hasContent && !saving) confirmExit = true else onClose()
+        // Back or Close during a save is ignored: leaving would cancel it and lose the panorama.
+        if (saving) return
+        if (engine.hasContent) confirmExit = true else onClose()
     }
     BackHandler { if (showSettings) showSettings = false else requestClose() }
 

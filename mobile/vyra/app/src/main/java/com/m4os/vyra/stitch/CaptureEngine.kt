@@ -575,9 +575,9 @@ class CaptureEngine(
                     onPointCaptured?.invoke()
                 }
                 if (allDone) {
+                    pause() // sets the "paused" hint, so it goes first
                     hint = Hint.DONE
                     onAllPointsDone?.invoke()
-                    pause()
                 }
             }
         }
