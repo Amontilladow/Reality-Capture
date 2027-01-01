@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Tabs } from '../../../components/ui/Tabs';
 import { saveBlob } from '../../../lib/api/blob';
 import { designScaffold, newScaffold, scaffoldDxf, scaffoldQuantities, scaffoldXlsx, windPressure, type Scaffold, type ScaffoldDesign } from '../../../lib/forma/scaffold';
-import { FORMA_ART, useFormaFavicon } from '../brand';
-import { ChecksTable, Summary } from './ChecksTable';
+import { ChecksTable } from './ChecksTable';
+import { Workbench } from './Workbench';
 import { applyStandard, scaffoldStandards } from '../../../lib/forma/standards';
-import { DocPanel, Missing, StandardsTable } from './Doc';
-import { sourceLine, useDocTables, useUserName } from './docHooks';
-import { Confirm, Group, Legend, Num, StdNum } from './Inputs';
+import { DocPanel, Missing, StandardsTable, type Block } from './Doc';
+import { openBlocks, sourceLine, useDocTables, useReportGaps, useUserName } from './docHooks';
+import { Confirm, Group, Num, StdNum } from './Inputs';
 import { Elevation, Section } from './ScaffoldViews';
 import { Sheets } from './Sheets';
 
 const STORE = 'forma.scaffold.v1';
-const TABS = ['Elevation', 'Section', 'Checks', 'Quantities'] as const;
+const VIEWS = ['Elevation', 'Section', 'Quantities'].map((v) => ({ key: v, label: v }));
 const LOAD_CLASSES = [0.75, 1.5, 2, 3, 4.5, 6];
 
 /** A saved scaffold is accepted only if every block the engine reads is there. */
@@ -35,9 +35,8 @@ function stored(): Scaffold {
 type Blocks = 'loading' | 'components' | 'board' | 'ties' | 'ground';
 
 export default function ScaffoldStudio() {
-  useFormaFavicon();
   const [s, setS] = useState<Scaffold>(stored);
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Elevation');
+  const [tab, setTab] = useState('Elevation');
   const [report, setReport] = useState(false);
   const [message, setMessage] = useState('');
   const [version, setVersion] = useState(0);
@@ -81,32 +80,33 @@ export default function ScaffoldStudio() {
   const boq = d ? scaffoldQuantities(s, d) : [];
   const checks = d && <ChecksTable checks={d.checks} />;
   const quantities = (
-    <div className="fm-scroll"><table className="fm-table"><thead><tr><th>Item</th><th>Size</th><th>Quantity</th></tr></thead><tbody>
-      {boq.map((b, i) => <tr key={i}><td>{b.item}</td><td>{b.size}</td><td className="fm-mono">{b.quantity} {b.unit}</td></tr>)}
+    <div className="panel p-4 fm-scroll"><table className="fm-table"><thead><tr><th>Item</th><th>Size</th><th>Quantity</th></tr></thead><tbody>
+      {boq.map((b, i) => <tr key={i}><td>{b.item}</td><td>{b.size}</td><td className="tabular-nums">{b.quantity} {b.unit}</td></tr>)}
     </tbody></table></div>
   );
 
-  return (
-    <div className="fm fm-page fm-studio">
-      <div className="fm-toolbar">
-        <Link to="/projects/products/forma" aria-label="FORMA overview"><img src={FORMA_ART.horizontalDark} alt="FORMA by M4OS" /></Link>
-        <Link to="/projects/products/forma/design" className="fm-btn">Slab formwork</Link>
-        <Link to="/projects/products/forma/walls" className="fm-btn">Walls and columns</Link>
-        <input className="fm-name" aria-label="Scaffold name" value={s.name} onChange={(e) => change({ name: e.target.value })} />
-        <button type="button" className="fm-btn" onClick={() => replace({ ...newScaffold(), doc: s.doc })}>New</button>
-        <label className="fm-btn relative overflow-hidden">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
-        <button type="button" className="fm-btn" onClick={() => file('.scaffold.json', JSON.stringify(s, null, 2), 'application/json')}>Save file</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && file('_elevation.dxf', scaffoldDxf(s, d), 'application/dxf')}>DXF</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && scaffoldXlsx(s, d, docTables(s.doc, standards, s.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
-        <button type="button" className="fm-btn fm-btn-primary" disabled={!d} onClick={() => setReport(true)}>Drawing and report</button>
-      </div>
-      {message && <p className="fm-notice text-sm mb-4" role="alert">{message}</p>}
+  const blocks: Block[] = [['Loading and wind data', l, confirm('loading')], ['Component data', c, confirm('components')], ['Board data', board, confirm('board')], ['Tie and anchor data', ties, confirm('ties')], ['Ground data', ground, confirm('ground')]];
+  const gaps = useReportGaps(s.doc);
 
-      <div className="fm-work">
-        <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
-          <Legend />
-          <Missing onDoc={(doc) => change({ doc })} doc={s.doc} blocks={[['Loading and wind data', l, confirm('loading')], ['Component data', c, confirm('components')], ['Board data', board, confirm('board')], ['Tie and anchor data', ties, confirm('ties')], ['Ground data', ground, confirm('ground')]]} />
-          <DocPanel doc={s.doc} onChange={(doc) => change({ doc })} />
+  return (
+    <>
+      <Workbench
+        tool="scaffold" name={s.name} version={version} message={message}
+        outcome={d} errors={'errors' in result ? result.errors : []}
+        metrics={d ? [['Bays × lifts', `${d.bays} × ${d.lifts}`], ['Leg load', `${d.legLoad.toFixed(1)} kN`], ['Leg capacity', `${d.capacity.toFixed(1)} kN`], ['Tie force', `${d.tieForce.toFixed(2)} kN`]] : []}
+        missingCount={openBlocks(blocks).length + gaps.count}
+        onReport={() => setReport(true)}
+        actions={<>
+          <button type="button" className="btn-ghost" onClick={() => replace({ ...newScaffold(), doc: s.doc })}>New</button>
+          <label className="btn-secondary cursor-pointer">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
+          <button type="button" className="btn-secondary" onClick={() => file('.scaffold.json', JSON.stringify(s, null, 2), 'application/json')}>Save file</button>
+        </>}
+        stages={[
+          { label: 'Project', body: <>
+            <label className="fm-field panel p-4"><span>Scaffold name</span><input value={s.name} onChange={(e) => change({ name: e.target.value })} /></label>
+            <DocPanel open doc={s.doc} onChange={(doc) => change({ doc })} />
+          </> },
+          { label: 'Geometry', body: <>
           <Group title="Geometry" open>
             <Num label="Height (m)" value={s.height} step={0.5} onChange={(v) => change({ height: v })} />
             <Num label="Length along wall (m)" value={s.length} step={0.5} onChange={(v) => change({ length: v })} />
@@ -116,6 +116,8 @@ export default function ScaffoldStudio() {
             <Num label="Boarded platforms" value={s.platforms} step={1} onChange={(v) => change({ platforms: v })} />
             <Num label="Transom spaces per bay" value={s.transomSpaces} step={1} onChange={(v) => change({ transomSpaces: v })} />
           </Group>
+          </> },
+          { label: 'Loads', body: <>
           <Group title="Loads and wind" open>
             <label className="fm-field fm-wide"><span>Imposed load (kN/m²)</span>
               <select value={l.imposed} onChange={(e) => block('loading', { imposed: Number(e.target.value) })}>
@@ -130,10 +132,12 @@ export default function ScaffoldStudio() {
             <Num label="Face solidity (1 if sheeted)" value={l.solidity} step={0.05} onChange={(v) => block('loading', { solidity: v })} />
             {std('loading.deflRatio', 10)}
             {std('loading.notional', 0.005)}
-            <p className="text-sm fm-muted fm-wide">Wind pressure {windPressure(l.windSpeed).toFixed(3)} kPa (0.613 V²). Take the speed from the project wind data.</p>
+            <p className="text-sm text-ink-500 fm-wide">Wind pressure {windPressure(l.windSpeed).toFixed(3)} kPa (0.613 V²). Take the speed from the project wind data.</p>
             <Confirm value={l} onChange={confirm('loading')} />
           </Group>
-          <Group title="Ties and anchors">
+          </> },
+          { label: 'Components', body: <>
+          <Group title="Ties and anchors" open>
             <Num label="Tie spacing along (m)" value={ties.horizontal} step={0.1} onChange={(v) => block('ties', { horizontal: v })} />
             <Num label="Tie spacing up (m)" value={ties.vertical} step={0.5} onChange={(v) => block('ties', { vertical: v })} />
             <Num label="Couplers per tie" value={ties.couplers} step={1} onChange={(v) => block('ties', { couplers: v })} />
@@ -166,30 +170,26 @@ export default function ScaffoldStudio() {
             <Num label="Allowable bearing (kPa)" preset={pre(ground.confirmed, base.ground.bearing)} value={ground.bearing} step={10} onChange={(v) => block('ground', { bearing: v })} />
             <Confirm value={ground} onChange={confirm('ground')} />
           </Group>
-        </aside>
-
-        <main className="fm-card fm-results">
-          {!d ? (
-            <div role="alert">
-              <h2 className="text-base font-bold mb-2">Cannot design yet</h2>
-              {'errors' in result && result.errors.map((e) => <p key={e} className="text-sm">{e}</p>)}
+          </> },
+        ]}
+        missing={<Missing onDoc={(doc) => change({ doc })} doc={s.doc} blocks={blocks} />}
+        assumptions={<>
+          <p className="text-sm text-ink-300">Permissible stress. Loads per standard of an intermediate frame: half the width, one bay. Boards and tubes as simple spans. Wind pressure 0.613 V².</p>
+          <div className="fm-scroll"><StandardsTable rows={standards} edits={s.edits} /></div>
+        </>}
+        results={d && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary" onClick={() => file('_elevation.dxf', scaffoldDxf(s, d), 'application/dxf')}>Export DXF</button>
+              <button type="button" className="btn-secondary" onClick={() => scaffoldXlsx(s, d, docTables(s.doc, standards, s.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Export Excel</button>
             </div>
-          ) : (
-            <>
-              <div className="fm-summary" role="status">
-                <Summary overall={d.overall} checks={d.checks} />
-                <span className="fm-mono text-sm">{d.bays} bays · {d.lifts} lifts · leg {d.legLoad.toFixed(1)} of {d.capacity.toFixed(1)} kN · tie {d.tieForce.toFixed(2)} kN</span>
-              </div>
-              <div className="fm-tabs">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
-              {tab === 'Elevation' && <Elevation s={s} d={d} />}
-              {tab === 'Section' && <Section s={s} d={d} />}
-              {tab === 'Checks' && checks}
-              {tab === 'Quantities' && quantities}
-              <p className="fm-notice text-sm mt-4">Draft only. FORMA does not approve or release a scaffold: a qualified engineer must check and sign, and a competent person must inspect before use.</p>
-            </>
-          )}
-        </main>
-      </div>
+            <Tabs items={VIEWS} active={tab} onChange={setTab} />
+            {tab === 'Elevation' && <div className="panel p-4"><Elevation s={s} d={d} /></div>}
+            {tab === 'Section' && <div className="panel p-4"><Section s={s} d={d} /></div>}
+            {tab === 'Quantities' && quantities}
+          </>
+        )}
+      />
       {report && d && (
         <Sheets doc={s.doc} name={s.name} result={d.overall} onClose={() => setReport(false)} sheets={[
           { title: 'Access scaffold elevation and section', body: <><Elevation s={s} d={d} /><Section s={s} d={d} /></> },
@@ -210,6 +210,6 @@ export default function ScaffoldStudio() {
           { title: 'Bill of quantities', body: quantities },
         ]} />
       )}
-    </div>
+    </>
   );
 }

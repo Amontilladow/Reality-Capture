@@ -1,5 +1,7 @@
 // The sidebar's destinations: which rows exist, in which sections and order, and which people see which of them.
 // Presentation only: every route checks access again and the API re-authorises every request.
+import { createElement } from 'react';
+import formaEmblem from '../../assets/forma/01_forma_emblem_color.svg';
 import aAperture from 'react-useanimations/lib/aperture';
 import aBook from 'react-useanimations/lib/bookOpen';
 import aGrid from 'react-useanimations/lib/grid';
@@ -145,7 +147,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
 ];
 
 // Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
-export const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'products', href: '/projects/products', label: 'Products', icon: IconGrid }, { to: 'companies', href: '/projects/companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }, { to: 'future-updates?tab=about', href: '/projects/future-updates?tab=about', label: 'About the Developer', icon: IconFlag }, { to: 'website', href: '/projects/website', label: 'Website', icon: IconFlag }] };
+export const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'products', href: '/projects/products', label: 'Products', icon: IconGrid, end: true }, { to: 'companies', href: '/projects/companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }, { to: 'future-updates?tab=about', href: '/projects/future-updates?tab=about', label: 'About the Developer', icon: IconFlag }, { to: 'website', href: '/projects/website', label: 'Website', icon: IconFlag }] };
 
 // A 'subcontractor' project member (SubcontractorRfiAccessGuard) has
 // backend access to this project's RFI module only; every other link
@@ -183,16 +185,27 @@ function forViewer(groups: NavGroup[], viewer: NavViewer): NavGroup[] {
   return withoutSuperAdminOnlyItems(withOwnerRows, viewer.isSuperAdmin);
 }
 
+// FORMA has its own row beside Nexus and Reality Capture. Platform owner only while it is tested.
+const FORMA_GROUP: NavGroup = { id: 'forma', items: [{ to: 'forma', href: '/projects/products/forma', label: 'FORMA', icon: ({ className }) => createElement('img', { src: formaEmblem, alt: '', className }) }] };
+
+/** After the last of Nexus and Reality Capture, in whatever order the department has them. */
+function withForma(groups: NavGroup[], owner: OwnerStatus): NavGroup[] {
+  if (owner?.isOwner !== true) return groups;
+  const after = Math.max(...['nexus', 'reality-capture'].map((id) => groups.findIndex((g) => g.id === id)));
+  const at = after < 0 ? 0 : after + 1;
+  return [...groups.slice(0, at), FORMA_GROUP, ...groups.slice(at)];
+}
+
 /** The sidebar outside a project. */
 export function companyNav(viewer: NavViewer): NavGroup[] {
-  return forViewer(NAV_GROUPS, viewer);
+  return withForma(forViewer(NAV_GROUPS, viewer), viewer.owner);
 }
 
 /** The sidebar inside a project; a subcontractor member gets only the pages their access allows. */
 export function projectNav(viewer: NavViewer, subcontractor: boolean): NavGroup[] {
   if (subcontractor) return SUBCONTRACTOR_NAV_GROUPS;
   const withReality = applyRealityNav(PROJECT_NAV_GROUPS, viewer.owner?.realityCapture === true);
-  return forDepartment(forViewer(withReality, viewer), departmentOf(viewer.companyRole));
+  return withForma(forDepartment(forViewer(withReality, viewer), departmentOf(viewer.companyRole)), viewer.owner);
 }
 
 // Back to the project list, at the top of the menu wherever it shows a project's pages.

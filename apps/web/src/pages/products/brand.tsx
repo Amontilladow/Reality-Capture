@@ -5,7 +5,6 @@ import horizontalDark from '../../assets/forma/06_forma_horizontal_dark.svg';
 import horizontalLight from '../../assets/forma/07_forma_horizontal_light.svg';
 import appIcon from '../../assets/forma/08_forma_app_icon.svg';
 import favicon from '../../assets/forma/09_forma_favicon_24px.svg';
-import './forma_design_tokens.css';
 import './forma.css';
 
 export const FORMA_ART = { emblem, horizontalDark, horizontalLight, appIcon, favicon };

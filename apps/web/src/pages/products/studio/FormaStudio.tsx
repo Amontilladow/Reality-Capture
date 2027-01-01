@@ -1,5 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Tabs } from '../../../components/ui/Tabs';
 import { saveBlob } from '../../../lib/api/blob';
 import { design as solve, type Design } from '../../../lib/forma/design';
 import { writeDxf } from '../../../lib/forma/dxf';
@@ -7,18 +7,17 @@ import { newProject } from '../../../lib/forma/presets';
 import { quantities } from '../../../lib/forma/quantities';
 import type { Project } from '../../../lib/forma/types';
 import { writeXlsx } from '../../../lib/forma/xlsx';
-import { FORMA_ART, useFormaFavicon } from '../brand';
-import { ChecksTable, Summary } from './ChecksTable';
+import { Workbench } from './Workbench';
 import { slabStandards } from '../../../lib/forma/standards';
-import { DocPanel, Missing, type Block } from './Doc';
-import { useDocTables } from './docHooks';
-import { DesignInputs, Legend, SlabInputs } from './Inputs';
+import { DocPanel, Missing, StandardsTable, type Block } from './Doc';
+import { openBlocks, useDocTables, useReportGaps } from './docHooks';
+import { ComponentInputs, LoadInputs, SlabInputs } from './Inputs';
 import { PlanView, SectionView, type Layers } from './PlanView';
 import { Report } from './Report';
 
 const View3D = lazy(() => import('./View3D'));
 const STORE = 'forma.project.v1';
-const TABS = ['Plan', '3D', 'Section', 'Checks', 'Quantities', 'Options'] as const;
+const VIEWS = ['Plan', '3D', 'Section', 'Quantities', 'Options'].map((v) => ({ key: v, label: v }));
 
 /** A saved project is accepted only if it has the shape the engine reads. */
 function parseProject(text: string): Project {
@@ -40,11 +39,9 @@ function stored(): Project {
 const slug = (s: string) => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'forma';
 
 export default function FormaStudio() {
-  useFormaFavicon();
   const [project, setProject] = useState<Project>(stored);
   const [choice, setChoice] = useState(0);
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Plan');
-  const [side, setSide] = useState<'Slab' | 'Design'>('Slab');
+  const [tab, setTab] = useState('Plan');
   const [layers, setLayers] = useState<Layers>({ joists: false, bearers: true, ledgers: true, loads: false });
   const [report, setReport] = useState(false);
   const [message, setMessage] = useState('');
@@ -83,82 +80,77 @@ export default function FormaStudio() {
 
   const docTables = useDocTables();
   const q = d && tab === 'Quantities' ? quantities(input, d) : null;
-
-  return (
-    <div className="fm fm-page fm-studio">
-      <div className="fm-toolbar">
-        <Link to="/projects/products/forma" aria-label="FORMA overview"><img src={FORMA_ART.horizontalDark} alt="FORMA by M4OS" /></Link>
-        <Link to="/projects/products/forma/walls" className="fm-btn">Walls and columns</Link>
-        <Link to="/projects/products/forma/scaffold" className="fm-btn">Access scaffold</Link>
-        <input className="fm-name" aria-label="Project name" value={project.name} onChange={(e) => change({ name: e.target.value })} />
-        <button type="button" className="fm-btn" onClick={() => replace({ ...newProject(), doc: project.doc })}>New</button>
-        <label className="fm-btn relative overflow-hidden">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
-        <button type="button" className="fm-btn" onClick={() => file('.forma.json', JSON.stringify(project, null, 2), 'application/json')}>Save file</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && file('_plan.dxf', writeDxf(input, d), 'application/dxf')}>DXF</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && writeXlsx(input, d, docTables(input.doc, slabStandards(input), input.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
-        <button type="button" className="fm-btn fm-btn-primary" disabled={!d} onClick={() => setReport(true)}>Drawing and report</button>
-      </div>
-      {message && <p className="fm-notice text-sm mb-4" role="alert">{message}</p>}
-
-      <div className="fm-work">
-        <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
-          <Legend />
-          <Missing onDoc={(doc) => change({ doc })} doc={project.doc} blocks={[
+  const blocks: Block[] = [
             ['Design basis', project.basis, (v) => change({ basis: v })],
             ['Plywood data', project.plywood, (v) => change({ plywood: { ...project.plywood, ...v } })],
             ...(['joists', 'bearers'] as const).flatMap((key) => project[key].map((m, i): Block => [`${key === 'joists' ? 'Joist' : 'Bearer'} data: ${m.name}`, m, (v) => change({ [key]: project[key].map((x, j) => (j === i ? { ...x, ...v } : x)) })])),
             ['Prop load table', project.props, (v) => change({ props: { ...project.props, ...v } })],
             ...(project.backProp ? [['Back-propping data', project.backProp, (v) => change({ backProp: { ...project.backProp!, ...v } })] as Block] : []),
-          ]} />
-          <DocPanel doc={project.doc} onChange={(doc) => change({ doc })} />
-          <div className="fm-tabs">{(['Slab', 'Design'] as const).map((s) => <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>{s}</button>)}</div>
-          {side === 'Slab' ? <SlabInputs project={project} change={change} /> : <DesignInputs project={project} change={change} />}
-        </aside>
+          ];
+  const gaps = useReportGaps(project.doc);
 
-        <main className="fm-card fm-results">
-          {!d ? (
-            <div role="alert">
-              <h2 className="text-base font-bold mb-2">Cannot design yet</h2>
-              {'errors' in result && result.errors.map((e) => <p key={e} className="text-sm">{e}</p>)}
+  return (
+    <>
+      <Workbench
+        tool="design" name={project.name} version={version} message={message}
+        outcome={d} errors={'errors' in result ? result.errors : []}
+        metrics={d ? [['Design load', `${d.loads.total.toFixed(2)} kN/m²`], ['Props', `${d.props.length}`], ['Max prop load', `${d.maxPropLoad.toFixed(1)} kN`], ['Prop capacity', `${d.capacity.toFixed(1)} kN`]] : []}
+        missingCount={openBlocks(blocks).length + gaps.count}
+        onReport={() => setReport(true)}
+        actions={<>
+          <button type="button" className="btn-ghost" onClick={() => replace({ ...newProject(), doc: project.doc })}>New</button>
+          <label className="btn-secondary cursor-pointer">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
+          <button type="button" className="btn-secondary" onClick={() => file('.forma.json', JSON.stringify(project, null, 2), 'application/json')}>Save file</button>
+        </>}
+        stages={[
+          { label: 'Project', body: <>
+            <label className="fm-field panel p-4"><span>Design name</span><input value={project.name} onChange={(e) => change({ name: e.target.value })} /></label>
+            <DocPanel open doc={project.doc} onChange={(doc) => change({ doc })} />
+          </> },
+          { label: 'Geometry', body: <SlabInputs project={project} change={change} /> },
+          { label: 'Loads', body: <LoadInputs project={project} change={change} /> },
+          { label: 'Components', body: <ComponentInputs project={project} change={change} /> },
+        ]}
+        missing={<Missing onDoc={(doc) => change({ doc })} doc={project.doc} blocks={blocks} />}
+        assumptions={<>
+          <p className="text-sm text-ink-300">Permissible stress method. Prop loads are taken from tributary areas on a plan grid. Beams run the full width of the slab. The printed report states the method in full.</p>
+          <div className="fm-scroll"><StandardsTable rows={slabStandards(project)} edits={project.edits} /></div>
+        </>}
+        results={d && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary" onClick={() => file('_plan.dxf', writeDxf(input, d), 'application/dxf')}>Export DXF</button>
+              <button type="button" className="btn-secondary" onClick={() => writeXlsx(input, d, docTables(input.doc, slabStandards(input), input.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Export Excel</button>
             </div>
-          ) : (
-            <>
-              <div className="fm-summary" role="status">
-                <Summary overall={d.overall} checks={d.checks} />
-                <span className="fm-mono text-sm">{d.props.length} props · joists {d.option.joistSpacing} m · max {d.maxPropLoad.toFixed(1)} of {d.capacity.toFixed(1)} kN · {(d.props.length / d.area).toFixed(2)} props/m²</span>
+            <Tabs items={VIEWS} active={tab} onChange={setTab} />
+            {tab === 'Plan' && (
+              <div className="panel p-4">
+                <div className="fm-layers">{(Object.keys(layers) as (keyof Layers)[]).map((k) => <label key={k} className="fm-tick"><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /><span>{k === 'loads' ? 'prop loads (kN)' : k}</span></label>)}</div>
+                <PlanView project={input} design={d} layers={layers} />
               </div>
-              <div className="fm-tabs">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
-              {tab === 'Plan' && (
-                <>
-                  <div className="fm-layers">{(Object.keys(layers) as (keyof Layers)[]).map((k) => <label key={k} className="fm-tick"><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /><span>{k === 'loads' ? 'prop loads (kN)' : k}</span></label>)}</div>
-                  <PlanView project={input} design={d} layers={layers} />
-                </>
-              )}
-              {tab === '3D' && <Suspense fallback={<p className="fm-muted text-sm">Loading 3D...</p>}><View3D project={input} design={d} /></Suspense>}
-              {tab === 'Section' && <SectionView project={input} design={d} />}
-              {tab === 'Checks' && <ChecksTable checks={d.checks} />}
-              {q && (
-                <div className="fm-scroll"><table className="fm-table"><thead><tr><th>Item</th><th>Size</th><th>Quantity</th></tr></thead><tbody>
-                  {q.boq.map((l, i) => <tr key={i}><td>{l.item}</td><td>{l.size}</td><td className="fm-mono">{l.quantity} {l.unit}</td></tr>)}
+            )}
+            {tab === '3D' && <div className="panel p-4"><Suspense fallback={<p className="text-ink-500 text-sm">Loading 3D...</p>}><View3D project={input} design={d} /></Suspense></div>}
+            {tab === 'Section' && <div className="panel p-4"><SectionView project={input} design={d} /></div>}
+            {q && (
+                <div className="panel p-4 fm-scroll"><table className="fm-table"><thead><tr><th>Item</th><th>Size</th><th>Quantity</th></tr></thead><tbody>
+                  {q.boq.map((l, i) => <tr key={i}><td>{l.item}</td><td>{l.size}</td><td className="tabular-nums">{l.quantity} {l.unit}</td></tr>)}
                 </tbody></table>
                   <h3 className="text-sm font-bold mt-4 mb-2">Cutting list</h3>
                   <table className="fm-table"><thead><tr><th>Member</th><th>Stock (m)</th><th>Cuts (m)</th><th>No.</th></tr></thead><tbody>
-                    {q.cutting.map((c, i) => <tr key={i}><td>{c.member}</td><td className="fm-mono">{c.stock}</td><td className="fm-mono">{c.cuts.map((v) => v.toFixed(2)).join(' + ')}</td><td className="fm-mono">{c.count}</td></tr>)}
+                    {q.cutting.map((c, i) => <tr key={i}><td>{c.member}</td><td className="tabular-nums">{c.stock}</td><td className="tabular-nums">{c.cuts.map((v) => v.toFixed(2)).join(' + ')}</td><td className="tabular-nums">{c.count}</td></tr>)}
                   </tbody></table></div>
-              )}
-              {tab === 'Options' && (
-                <div className="fm-scroll"><p className="text-sm fm-muted mb-2">Arrangements that pass the member and prop checks: fewest props first, then least timber.</p>
+            )}
+            {tab === 'Options' && (
+              <div className="panel p-4 fm-scroll"><p className="text-sm text-ink-500 mb-2">Arrangements that pass the member and prop checks: fewest props first, then least timber.</p>
                   <table className="fm-table"><thead><tr><th>Joists</th><th>Bearers</th><th>Bearers run along</th><th>Max grid x × y (m)</th><th /></tr></thead><tbody>
-                    {d.alternatives.map((o, i) => <tr key={i}><td>{o.joist.name} at {o.joistSpacing} m</td><td>{o.bearer.name}</td><td>{o.bearerDir}</td><td className="fm-mono">{o.maxX} × {o.maxY}</td>
-                      <td><button type="button" className="fm-btn" aria-pressed={i === choice} onClick={() => setChoice(i)}>{i === choice ? 'In use' : 'Use'}</button></td></tr>)}
+                    {d.alternatives.map((o, i) => <tr key={i}><td>{o.joist.name} at {o.joistSpacing} m</td><td>{o.bearer.name}</td><td>{o.bearerDir}</td><td className="tabular-nums">{o.maxX} × {o.maxY}</td>
+                      <td><button type="button" className="btn-secondary h-8" aria-pressed={i === choice} onClick={() => setChoice(i)}>{i === choice ? 'In use' : 'Use'}</button></td></tr>)}
                   </tbody></table></div>
-              )}
-              <p className="fm-notice text-sm mt-4">Draft only. FORMA does not approve or release formwork: a qualified engineer must check and sign every output.</p>
-            </>
-          )}
-        </main>
-      </div>
+            )}
+          </>
+        )}
+      />
       {report && d && <Report project={input} design={d} onClose={() => setReport(false)} />}
-    </div>
+    </>
   );
 }

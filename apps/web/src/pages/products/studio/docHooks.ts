@@ -91,6 +91,20 @@ export async function openSupport(file: NonNullable<Confirmable['file']>): Promi
   window.location.assign(await supportUrl(file));
 }
 
+const NEEDED: [TextField, string][] = [['projectName', 'project name'], ['projectNumber', 'project number'], ['client', 'client'], ['consultant', 'consultant'], ['checkedBy', 'checker']];
+
+/** What the report still lacks, apart from the calculation data. */
+export function useReportGaps(doc?: DocInfo) {
+  const company = useCompany();
+  const fields = NEEDED.filter(([k]) => !doc?.[k]?.trim()).map(([, label]) => label);
+  const noLogo = !!company && !company.logoUrl;
+  const parties = PARTIES.filter(([party]) => !doc?.logos?.[party]);
+  return { fields, noLogo, parties, count: parties.length + (fields.length ? 1 : 0) + (noLogo ? 1 : 0) };
+}
+
+/** Blocks of values not yet confirmed or without their document. */
+export const openBlocks = <T extends [string, Confirmable, ...unknown[]]>(blocks: T[]) => blocks.filter(([, v]) => !v.confirmed || !v.file);
+
 export const PARTIES: [Party, string][] = [['client', 'Client'], ['consultant', 'Consultant'], ['mainContractor', 'Main contractor']];
 
 export function useSupportImage(file: Confirmable['file']): string | undefined {
