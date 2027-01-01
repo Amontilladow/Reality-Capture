@@ -16,9 +16,8 @@ m4os.com (`apps/web/public/downloads/m4os.apk`). There is no Google Play listing
 
 ## Photos shared into the app
 
-Version 2 did not accept shared files. With the share target in `app/build.gradle`, M4OS appears in Android's share list
-for JPEG, PNG and WebP images, and opens `/share-capture`. This needs a new signed release (see below) after the web
-change is live.
+Version 2 (1.0.1) did not accept shared files. Since version 3 (1.0.2), M4OS appears in Android's share list
+for JPEG, PNG and WebP images, and opens `/share-capture`.
 
 ## Why it needs no update for M4OS changes
 
@@ -41,6 +40,11 @@ fingerprint of the key that signed the APK (`apps/web/public/.well-known/assetli
 4. Replace `apps/web/public/downloads/m4os.apk` and open a PR. Phones that have the app take the new file as an
    update when installed over it.
 
-The same key must sign every version: Android refuses an update signed by another key, and staff would have to
-uninstall the old app first. The keystore and its password are held by M4 Contracting and are never committed (see `.gitignore`).
-The key's certificate fingerprint (SHA-256) is the one in `assetlinks.json`.
+The same key must sign every version: Android refuses an update signed by another key. The keystore and its password are
+held by M4 Contracting and are never committed (see `.gitignore`).
+
+### The key was replaced at 1.0.2
+
+The key that signed 1.0.0 and 1.0.1 could not be found, so 1.0.2 has a new one. A phone with 1.0.0 or 1.0.1 must
+uninstall M4OS before installing 1.0.2 or later. `assetlinks.json` lists the new fingerprint first and keeps the old one,
+so that copies not yet replaced still open without a browser bar. Remove the old one once none are left.

@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.opengl.GLSurfaceView
 import android.widget.Toast
@@ -388,17 +389,36 @@ fun ViewerScreen(settings: Settings, uri: Uri, ownFile: Boolean, onClose: () -> 
 /** The M4OS Android app (apps/android-twa). */
 private const val M4OS_PACKAGE = "com.m4contracting.m4os"
 
+/** A web app Chrome installed from m4os.com. The name alone is not enough: any website can call its app "M4OS". */
+private fun isM4osWebApp(pm: PackageManager, packageName: String): Boolean {
+    if (!packageName.startsWith("org.chromium.webapk.")) return false
+    val meta = runCatching { pm.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData }.getOrNull()
+    val start = Uri.parse(meta?.getString("org.chromium.webapk.shell_apk.startUrl") ?: return false)
+    return start.scheme == "https" && (start.host == "www.m4os.com" || start.host == "m4os.com")
+}
+
 /** Hands the panorama to M4OS, which uploads it under the user's own sign-in. VYRA itself has no network access. */
 internal fun sendToM4os(context: Context, uri: Uri) {
     val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(null, uri)
-    try {
-        context.startActivity(Intent(send).setPackage(M4OS_PACKAGE))
-    } catch (_: ActivityNotFoundException) {
-        // No M4OS app that accepts photos: offer the share list, which also has M4OS installed from the browser.
-        context.startActivity(Intent.createChooser(send, context.getString(R.string.send_to_m4os)))
+    val pm = context.packageManager
+    val targets = pm.queryIntentActivities(send, 0)
+    // The M4OS app itself, otherwise M4OS installed from Chrome, which Android packages under a generated name.
+    val m4os = targets.firstOrNull { it.activityInfo.packageName == M4OS_PACKAGE }
+        ?: targets.firstOrNull {
+            isM4osWebApp(pm, it.activityInfo.packageName)
+        }
+    if (m4os != null) {
+        try {
+            context.startActivity(Intent(send).setClassName(m4os.activityInfo.packageName, m4os.activityInfo.name))
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Removed since the lookup: fall through to the share list.
+        }
     }
+    Toast.makeText(context, R.string.m4os_not_found, Toast.LENGTH_LONG).show()
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.send_to_m4os)))
 }
 
 @Composable
