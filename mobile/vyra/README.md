@@ -7,9 +7,11 @@ Languages: English, Arabic, Hindi, Malayalam, Bosnian.
 ## Use with M4OS Reality Capture
 
 1. Capture and save in VYRA. Photos go to `Pictures/VYRA`.
-2. In M4OS, open Reality Capture, upload, keep the type "360° photo", and choose the photo
-   from the gallery (or pick VYRA in the file chooser to capture on the spot).
-3. Place the capture in the BIM model or on a floor plan as usual.
+2. Open the panorama and press **Send to M4OS**. In M4OS choose the project and camera location, then Upload.
+3. In BIM + Reality, turn both panels to the same feature and press **Align view**.
+
+Sending needs the M4OS app that accepts shared photos (`apps/android-twa`) or M4OS installed from the browser.
+VYRA hands the file over and never signs in or uses the network. Uploading by hand in M4OS works as before.
 
 Keep "Save as full 360° sphere" on: M4OS wraps 360° photos on a full sphere.
 

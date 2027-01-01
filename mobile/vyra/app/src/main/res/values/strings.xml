@@ -110,6 +110,7 @@
     <string name="back">Back</string>
     <string name="info">Information</string>
     <string name="share">Share</string>
+    <string name="send_to_m4os">Send to M4OS</string>
     <string name="share_panorama">Share panorama</string>
     <string name="look_around">Look around with the phone</string>
     <string name="auto_rotate">Auto-rotate</string>

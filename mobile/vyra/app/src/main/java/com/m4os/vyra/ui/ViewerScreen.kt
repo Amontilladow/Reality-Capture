@@ -2,6 +2,9 @@ package com.m4os.vyra.ui
 
 import androidx.compose.ui.res.stringResource
 import com.m4os.vyra.R
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.opengl.GLSurfaceView
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Explore
@@ -286,6 +290,11 @@ fun ViewerScreen(settings: Settings, uri: Uri, ownFile: Boolean, onClose: () -> 
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                // Only for VYRA's own files: a photo opened from elsewhere cannot always be passed on.
+                if (ownFile && !failed) {
+                    PrimaryButton(stringResource(R.string.send_to_m4os), Icons.AutoMirrored.Outlined.Send) { sendToM4os(context, uri) }
+                    Spacer(Modifier.height(12.dp))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     RoundButton(Icons.Outlined.Explore, stringResource(R.string.look_around), active = gyro, enabled = mode == ViewMode.PERSPECTIVE) { gyro = !gyro }
                     RoundButton(Icons.Outlined.Sync, stringResource(R.string.auto_rotate), active = spin) {
@@ -372,6 +381,22 @@ fun ViewerScreen(settings: Settings, uri: Uri, ownFile: Boolean, onClose: () -> 
             text = { Text(stringResource(R.string.delete_body)) },
             containerColor = Palette.PanelHigh,
         )
+    }
+}
+
+/** The M4OS Android app (apps/android-twa). */
+private const val M4OS_PACKAGE = "com.m4contracting.m4os"
+
+/** Hands the panorama to M4OS, which uploads it under the user's own sign-in. VYRA itself has no network access. */
+internal fun sendToM4os(context: Context, uri: Uri) {
+    val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri(null, uri)
+    try {
+        context.startActivity(Intent(send).setPackage(M4OS_PACKAGE))
+    } catch (_: ActivityNotFoundException) {
+        // No M4OS app that accepts photos: offer the share list, which also has M4OS installed from the browser.
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.send_to_m4os)))
     }
 }
 

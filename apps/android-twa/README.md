@@ -14,6 +14,12 @@ m4os.com (`apps/web/public/downloads/m4os.apk`). There is no Google Play listing
 | Android | 7.0 (API 24) and newer |
 | Without Chrome | opens in the phone's browser as a custom tab |
 
+## Photos shared into the app
+
+Version 2 did not accept shared files. With the share target in `app/build.gradle`, M4OS appears in Android's share list
+for JPEG, PNG and WebP images, and opens `/share-capture`. This needs a new signed release (see below) after the web
+change is live.
+
 ## Why it needs no update for M4OS changes
 
 The app has no copy of M4OS inside it: every page comes from m4os.com, so every merge reaches the app the next time

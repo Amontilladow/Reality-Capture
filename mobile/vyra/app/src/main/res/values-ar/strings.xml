@@ -109,6 +109,7 @@
     <string name="back">رجوع</string>
     <string name="info">معلومات</string>
     <string name="share">مشاركة</string>
+    <string name="send_to_m4os">إرسال إلى M4OS</string>
     <string name="share_panorama">مشاركة البانوراما</string>
     <string name="look_around">التجوّل بتحريك الهاتف</string>
     <string name="auto_rotate">دوران تلقائي</string>

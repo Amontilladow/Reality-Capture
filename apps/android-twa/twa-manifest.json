@@ -13,6 +13,14 @@
   "backgroundColor": "#0A0A0B",
   "enableNotifications": true,
   "startUrl": "/projects",
+  "shareTarget": {
+    "action": "https://www.m4os.com/share-capture",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [{ "name": "photos", "accept": ["image/jpeg", "image/png", "image/webp"] }]
+    }
+  },
   "iconUrl": "https://www.m4os.com/logo-mark.png",
   "maskableIconUrl": "https://www.m4os.com/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,

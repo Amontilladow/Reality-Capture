@@ -109,6 +109,7 @@
     <string name="back">Nazad</string>
     <string name="info">Informacije</string>
     <string name="share">Podijeli</string>
+    <string name="send_to_m4os">Pošalji u M4OS</string>
     <string name="share_panorama">Podijeli panoramu</string>
     <string name="look_around">Razgledanje telefonom</string>
     <string name="auto_rotate">Automatska rotacija</string>

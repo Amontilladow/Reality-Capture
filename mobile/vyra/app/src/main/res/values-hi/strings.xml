@@ -109,6 +109,7 @@
     <string name="back">वापस</string>
     <string name="info">जानकारी</string>
     <string name="share">साझा करें</string>
+    <string name="send_to_m4os">M4OS पर भेजें</string>
     <string name="share_panorama">पैनोरामा साझा करें</string>
     <string name="look_around">फ़ोन घुमाकर देखें</string>
     <string name="auto_rotate">स्वतः घुमाएँ</string>
