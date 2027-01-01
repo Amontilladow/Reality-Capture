@@ -249,8 +249,8 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/projects" element={<ProjectList />} />
-            <Route path="/projects/products" element={<ProductsPage />} />
-            <Route path="/projects/products/forma" element={<FormaPage />} />
+            <Route path="/projects/products" element={<RequirePlatformOwner><ProductsPage /></RequirePlatformOwner>} />
+            <Route path="/projects/products/forma" element={<RequirePlatformOwner><FormaPage /></RequirePlatformOwner>} />
             {/* Photos shared into M4OS from another app (VYRA's "Send to M4OS"). */}
             <Route path="/share-capture" element={<SharedCapturePage />} />
             <Route path="/projects/messages" element={<MessagesPage />} />

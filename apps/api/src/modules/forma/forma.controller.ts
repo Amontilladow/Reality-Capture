@@ -1,14 +1,17 @@
-import { Controller, Get, Res, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ok } from '../../common/http/ok-response';
+import { PlatformOwnerGuard, PlatformOwnerOnly } from '../../common/platform-owner/platform-owner.guard';
 import { FormaService } from './forma.service';
 
-// Any signed-in, approved user (the global guard chain); nothing here belongs to a project or a company.
+// The platform owner's alone while FORMA is being tested (owner, 1 Jan 2027); hidden (404) from everyone else.
 @ApiTags('products')
 @ApiBearerAuth()
 @Controller('products/forma')
+@UseGuards(PlatformOwnerGuard)
+@PlatformOwnerOnly('hidden')
 export class FormaController {
   constructor(private readonly forma: FormaService) {}
 

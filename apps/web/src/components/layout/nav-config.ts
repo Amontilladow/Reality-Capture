@@ -26,8 +26,6 @@ const CONVERTER_NAV_ITEM: NavItem = { to: 'converter', href: '/projects/converte
 const RECLAIM_NAV_ITEM: NavItem = { to: 'reclaim', href: '/projects/reclaim', label: 'Recover files (needs an install)', icon: IconRemote };
 const PEDITOR_NAV_ITEM: NavItem = { to: 'peditor', href: '/projects/peditor', label: 'Peditor', icon: IconPeditor };
 
-// Every M4OS product, FORMA's download among them.
-const PRODUCTS_GROUP: NavGroup = { id: 'products', items: [{ to: 'products', href: '/projects/products', label: 'Products', icon: IconGrid }] };
 
 // One sidebar, grouped by job, the same inside a project and outside one
 // (user test 19 Dec 2026: items listed twice, and Mail, Messages and
@@ -70,7 +68,6 @@ export const NAV_GROUPS: NavGroup[] = [
   // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   MY_WORKSPACE_GROUP,
-  PRODUCTS_GROUP,
   { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [PEDITOR_NAV_ITEM, CONVERTER_NAV_ITEM, RECLAIM_NAV_ITEM, SHARE_NAV_ITEM] },
 ];
 
@@ -128,7 +125,6 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   { ...TEAM_GROUP, items: [...TEAM_GROUP.items, { to: 'meetings', label: 'Huddle', icon: IconMeetings }] },
   MY_WORKSPACE_GROUP,
-  PRODUCTS_GROUP,
   {
     id: 'engineering-tools',
     heading: 'Toolbox',
@@ -149,7 +145,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
 ];
 
 // Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
-export const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'companies', href: '/projects/companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }, { to: 'future-updates?tab=about', href: '/projects/future-updates?tab=about', label: 'About the Developer', icon: IconFlag }, { to: 'website', href: '/projects/website', label: 'Website', icon: IconFlag }] };
+export const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'products', href: '/projects/products', label: 'Products', icon: IconGrid }, { to: 'companies', href: '/projects/companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }, { to: 'future-updates?tab=about', href: '/projects/future-updates?tab=about', label: 'About the Developer', icon: IconFlag }, { to: 'website', href: '/projects/website', label: 'Website', icon: IconFlag }] };
 
 // A 'subcontractor' project member (SubcontractorRfiAccessGuard) has
 // backend access to this project's RFI module only; every other link

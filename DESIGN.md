@@ -61,7 +61,10 @@ The Products page (`/projects/products`) and FORMA's page use the FORMA palette,
 
 1. Tokens and styles: `apps/web/src/pages/products/forma_design_tokens.css` and `forma.css`.
 2. Approved vector logos: `apps/web/src/assets/forma/` (dark lockup on dark surfaces, light lockup only on `#F4F7FA` panels). The favicon switches on FORMA's page.
-3. Flat surfaces, 4 to 6px corners, hairline borders, no shadows or glow. Amber only for the version badge and cautions.
+3. The Products cards use one lockup (`ProductLockup.tsx`): 96px tile, 64px emblem box, 24px wordmark, the same "by M4OS".
+   Wordmarks are cut from each product's approved artwork, never typed.
+4. The Products pages and the FORMA download are the platform owner's alone while FORMA is tested.
+5. Flat surfaces, 4 to 6px corners, hairline borders, no shadows or glow. Amber only for the version badge and cautions.
 
 The download is served by `GET /products/forma/download` from object storage. Publish a release with
 `node apps/api/scripts/publish-forma-release.mjs <package.zip> <version>`; until then the page says it is not released.

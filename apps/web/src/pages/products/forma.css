@@ -13,6 +13,12 @@
 .fm-grid-pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 384px), 1fr)); }
 .fm-card { display: flex; flex-direction: column; gap: 16px; padding: 24px; background: var(--fm-navy-surface); border: 1px solid var(--fm-border-subtle); border-radius: 6px; }
 .fm-card:hover { background: var(--fm-navy-elevated); border-color: var(--fm-border-strong); }
+.fm-lockup { display: flex; flex-direction: column; align-items: flex-start; }
+.fm-tile { display: grid; place-items: center; width: 96px; height: 96px; margin-bottom: 24px; background: #011020; border: 1px solid var(--fm-border-subtle); border-radius: 6px; }
+.fm-tile img { width: 64px; height: 64px; object-fit: contain; }
+.fm-lockup h2 { line-height: 0; }
+.fm-wordmark { height: 24px; width: auto; }
+.fm-by { height: 12px; width: auto; margin-top: 8px; }
 .fm-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 
 .fm-hero { padding: 32px 24px; background: var(--fm-navy-surface); border: 1px solid var(--fm-border-subtle); border-radius: 6px; }

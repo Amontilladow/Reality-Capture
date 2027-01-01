@@ -5,6 +5,7 @@ import { createHash } from 'crypto';
 import { FormaController } from './forma.controller';
 import { FormaService } from './forma.service';
 import { StorageService } from '../storage/storage.service';
+import { PlatformOwnerService } from '../../common/platform-owner/platform-owner.service';
 
 const bytes = Buffer.from('PK\u0003\u0004 not a real zip, only bytes to carry');
 const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -16,6 +17,7 @@ const manifest = {
 describe('GET /products/forma', () => {
   let app: INestApplication;
   let url: string;
+  let isOwner = true;
 
   beforeAll(async () => {
     const storage = {
@@ -25,13 +27,24 @@ describe('GET /products/forma', () => {
     };
     const module = await Test.createTestingModule({
       controllers: [FormaController],
-      providers: [FormaService, { provide: StorageService, useValue: storage }],
+      providers: [
+        FormaService,
+        { provide: StorageService, useValue: storage },
+        { provide: PlatformOwnerService, useValue: { isPlatformOwner: async () => isOwner } },
+      ],
     }).compile();
     app = module.createNestApplication();
     await app.listen(0, '127.0.0.1');
     url = `${await app.getUrl()}/products/forma`;
   });
   afterAll(() => app.close());
+
+  it('is hidden from everyone but the platform owner', async () => {
+    isOwner = false;
+    expect((await fetch(`${url}/release`)).status).toBe(404);
+    expect((await fetch(`${url}/download`)).status).toBe(404);
+    isOwner = true;
+  });
 
   it('serves the release facts', async () => {
     const res = await fetch(`${url}/release`);
