@@ -73,13 +73,18 @@ function utf16Hex(value: string): string {
 
 const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
+// Latin letters and Western, Arabic and Persian/Urdu figures.
+const LTR = '[0-9A-Za-z\\u0660-\\u0669\\u06F0-\\u06F9]';
+const LTR_RUN = new RegExp(`${LTR}\\p{M}*(?:(?:${LTR}|[\\p{M}.,:/-])*${LTR}\\p{M}*)?`, 'gu');
+
 // A PDF stores what is seen from left to right, and readers turn Arabic back into reading order when they extract it.
 // So an Arabic word is written mirrored (vowel marks staying on their letter), with any figures or Latin letters
 // inside it left as they are. Checked with the text extraction of Chrome (PDFium), Poppler and pdf.js.
 export function visualOrder(word: string): string {
   if (!RIGHT_TO_LEFT.test(word)) return word;
   const reversed = (word.match(/\P{M}\p{M}*|\p{M}+/gu) ?? []).reverse().join('');
-  return reversed.replace(/[0-9A-Za-z\u0660-\u0669](?:[0-9A-Za-z\u0660-\u0669.,:/-]*[0-9A-Za-z\u0660-\u0669])?/g, (run) => [...run].reverse().join(''));
+  // A run starts and ends on a figure or Latin letter; it is turned back letter by letter, marks staying put.
+  return reversed.replace(LTR_RUN, (run) => (run.match(/\P{M}\p{M}*/gu) ?? []).reverse().join(''));
 }
 
 // The invisible words of one page, in reading order. Each word is stretched to its own box, so selecting and

@@ -56,6 +56,8 @@ describe('buildScanPdf', () => {
     expect(visualOrder('جسر')).toBe('رسج');
     expect(visualOrder('مُحمد')).toBe('دمحمُ');
     expect(visualOrder('2024م')).toBe('م2024');
+    expect(visualOrder('۱۲۳م')).toBe('م۱۲۳'); // Persian and Urdu figures
+    expect(visualOrder('عab\u0301')).toBe('ab\u0301ع'); // a Latin letter keeps its mark and its place
   });
 
   it('stores a black and white page as compressed 1-bit image', async () => {

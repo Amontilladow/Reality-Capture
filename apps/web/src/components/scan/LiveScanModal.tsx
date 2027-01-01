@@ -40,11 +40,13 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
   const panelRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<MediaStreamTrack | null>(null);
   const [torch, setTorch] = useState<boolean | null>(null); // null = this camera has no torch
+  const torchBusyRef = useRef(false);
+  const [ready, setReady] = useState(false); // the camera is showing a picture that can be taken
   useDialog(open, onClose, panelRef);
 
   useEffect(() => {
     shownRef.current = null; freshRef.current = false; // never carry an outline from an earlier session
-    if (!open) { setQuad(null); setError(''); setLocked(false); setTorch(null); return; }
+    if (!open) { setQuad(null); setError(''); setLocked(false); setTorch(null); setReady(false); return; }
     let stopped = false;
     let stream: MediaStream | null = null;
     let timer = 0;
@@ -145,10 +147,14 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
   }, [open]);
 
   const toggleTorch = () => {
+    const track = trackRef.current;
+    if (!track || torchBusyRef.current) return; // a second tap before the camera answers would repeat the first
+    torchBusyRef.current = true;
     const next = !torch;
-    trackRef.current?.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] })
+    track.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] })
       .then(() => setTorch(next))
-      .catch(() => setTorch(null));
+      .catch(() => setTorch(null))
+      .finally(() => { torchBusyRef.current = false; });
   };
 
   const points = quad
@@ -172,7 +178,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
       <div className="relative flex-1 min-h-0">
         {error ? <p className="p-6 text-sm" role="alert">{error}</p> : (
           <>
-            <video ref={videoRef} playsInline muted className="absolute inset-0 w-full h-full object-contain" aria-label="Camera view" />
+            <video ref={videoRef} onLoadedMetadata={() => setReady(true)} playsInline muted className="absolute inset-0 w-full h-full object-contain" aria-label="Camera view" />
             <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
               {quad && <polygon points={points} fill="rgba(244,180,0,0.18)" stroke="#F4B400" strokeWidth={Math.max(3, size.w / 200)} strokeLinejoin="round" />}
             </svg>
@@ -181,13 +187,13 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
         )}
       </div>
       <p className="px-4 py-2 text-xs text-white/70 text-center" role="status">
-        {locked ? 'Outline locked. Tap "Take page"; the page is cut out along this outline.' : quad ? (auto ? 'Page found. Hold steady and it will be taken for you.' : 'Page found. Tap "Take page"; use "Lock outline" to hold it still.') : 'Lay the page flat on a darker surface and point the camera at it.'}
+        {!ready && !error ? 'Starting the camera…' : locked ? 'Outline locked. Tap "Take page"; the page is cut out along this outline.' : quad ? (auto ? 'Page found. Hold steady and it will be taken for you.' : 'Page found. Tap "Take page"; use "Lock outline" to hold it still.') : 'Lay the page flat on a darker surface and point the camera at it.'}
       </p>
       <div className="grid grid-cols-3 items-center gap-2 px-4 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         <button type="button" className={`${toggle(locked)} justify-self-start`} disabled={Boolean(error) || (!locked && !quad)} aria-pressed={locked} onClick={() => setLocked((v) => !v)}>
           {locked ? 'Unlock outline' : 'Lock outline'}
         </button>
-        <button type="button" aria-label="Take page" className="justify-self-center w-20 h-20 rounded-full border-4 border-white grid place-items-center disabled:opacity-40" disabled={Boolean(error)} onClick={() => captureRef.current()}>
+        <button type="button" aria-label="Take page" className="justify-self-center w-20 h-20 rounded-full border-4 border-white grid place-items-center disabled:opacity-40" disabled={Boolean(error) || !ready} onClick={() => captureRef.current()}>
           <span className="w-14 h-14 rounded-full bg-white active:bg-sun" />
         </button>
         <button type="button" className={`${control} border-white/40 text-white justify-self-end`} onClick={onClose}>

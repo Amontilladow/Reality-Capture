@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Page } from '@playwright/test';
@@ -7,7 +8,7 @@ const require = createRequire(import.meta.url);
 const scan = `/projects/${PROJECT_A}/scan`;
 
 // A synthetic photo of an English and Arabic form lying a little askew on a dark desk.
-async function photoOfForm(page: Page): Promise<Buffer> {
+async function photoOfForm(page: Page, title = 'SITE INSPECTION REPORT'): Promise<Buffer> {
   const font = readFileSync(require.resolve('@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff2')).toString('base64');
   const sheet = await page.context().newPage();
   await sheet.setViewportSize({ width: 1200, height: 1600 });
@@ -16,7 +17,7 @@ async function photoOfForm(page: Page): Promise<Buffer> {
     body { margin: 0; height: 1600px; background: #2b2622; display: grid; place-items: center; font-family: sans-serif; color: #111; }
     div { width: 900px; height: 1270px; background: #fbfaf6; padding: 60px; box-sizing: border-box; transform: rotate(2.5deg); font-size: 44px; line-height: 2; }
     p { margin: 0; } .ar { direction: rtl; font-family: A; }
-  </style><div><p><b>SITE INSPECTION REPORT</b></p><p>Concrete pour completed</p><p>Reinforcement checked today</p>
+  </style><div><p><b>${title}</b></p><p>Concrete pour completed</p><p>Reinforcement checked today</p>
   <p class="ar">تقرير فحص الموقع</p><p class="ar">تم صب الخرسانة بنجاح</p></div>`);
   await sheet.evaluate(() => document.fonts.ready);
   const shot = await sheet.screenshot({ type: 'jpeg', quality: 92 });
@@ -47,7 +48,7 @@ test('a scanned form becomes a searchable English and Arabic PDF and is filed in
   await input.setInputFiles({ name: 'form.jpg', mimeType: 'image/jpeg', buffer: photo });
   await expect(page.getByRole('button', { name: 'Page 1' })).toBeVisible();
   await expect(page.getByText('Page edges were not found')).toBeHidden();
-  await input.setInputFiles({ name: 'form-2.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await input.setInputFiles({ name: 'form-2.jpg', mimeType: 'image/jpeg', buffer: await photoOfForm(page, 'SECOND SHEET ANNEX') });
   await page.getByRole('button', { name: 'B&W' }).click();
   await page.getByRole('button', { name: 'Move earlier' }).click();
 
@@ -58,6 +59,10 @@ test('a scanned form becomes a searchable English and Arabic PDF and is filed in
   if (process.env.SCAN_KEEP) await download.saveAs(`${process.env.SCAN_KEEP}/${test.info().project.name}.pdf`);
   const { pages, text } = await textOf(await download.path());
   expect(pages).toBe(2);
+  // The second photo was made black and white and moved first.
+  expect(text.indexOf('ANNEX')).toBeGreaterThan(-1);
+  expect(text.indexOf('ANNEX')).toBeLessThan(text.indexOf('INSPECTION'));
+  expect(readFileSync(await download.path()).toString('latin1').match(/\/BitsPerComponent 1 /g)).toHaveLength(1);
   expect(text).toMatch(/INSPECTION REPORT/);
   expect(text).toMatch(/Reinforcement checked/);
   // In reading order, not reversed: that is what lets someone search for the words.
@@ -66,7 +71,10 @@ test('a scanned form becomes a searchable English and Arabic PDF and is filed in
 
   const images = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download images (ZIP)' }).click();
-  expect((await images).suggestedFilename()).toBe('Inspection scan.zip');
+  const zip = await images;
+  expect(zip.suggestedFilename()).toBe('Inspection scan.zip');
+  // A real unzip tool must accept it (names, sizes and checksums).
+  expect(execFileSync('unzip', ['-t', await zip.path()]).toString()).toContain('No errors detected');
 
   await page.getByRole('button', { name: 'Save to Documents Hub' }).click();
   const form = page.getByRole('dialog');
@@ -112,7 +120,7 @@ test('says so when the text reader cannot be downloaded, and still makes a PDF w
   await openAs(page, 'control@a.test', scan);
   await page.getByLabel('Upload photos to scan').setInputFiles({ name: 'form.jpg', mimeType: 'image/jpeg', buffer: await photoOfForm(page) });
   await page.getByRole('button', { name: 'Download PDF (1)' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText(/fetching .*traineddata/);
   await page.getByRole('checkbox', { name: 'Make text searchable (OCR)' }).uncheck();
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF (1)' }).click();

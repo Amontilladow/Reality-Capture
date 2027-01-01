@@ -9,7 +9,7 @@ function Thumb({ page, index, selected, disabled, onSelect }: { page: StripPage;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: page.id, disabled });
   return (
     <button
-      ref={setNodeRef} type="button" {...attributes} {...listeners} onClick={onSelect}
+      ref={setNodeRef} type="button" {...attributes} {...listeners} onClick={() => { if (!disabled) onSelect(); }}
       aria-label={`Page ${index + 1}`} aria-current={selected}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`shrink-0 rounded border-2 bg-base-900 p-2 select-none ${selected ? 'border-blueprint' : 'border-base-600'} ${isDragging ? 'relative z-10 shadow-xl' : ''}`}

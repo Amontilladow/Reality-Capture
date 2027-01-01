@@ -93,11 +93,11 @@ export function buildZip(files: { name: string; data: Uint8Array }[]): Uint8Arra
     // Fields shared by the local and central headers: flags (UTF-8), method (stored), date (1 Jan 1980), crc, sizes, name length.
     const common = (v: DataView, at: number) => {
       v.setUint16(at, 0x0800, true);
-      v.setUint16(at + 8, 0x21, true);
-      v.setUint32(at + 10, crc, true);
-      v.setUint32(at + 14, f.data.length, true);
-      v.setUint32(at + 18, f.data.length, true);
-      v.setUint16(at + 22, name.length, true);
+      v.setUint16(at + 6, 0x21, true);
+      v.setUint32(at + 8, crc, true);
+      v.setUint32(at + 12, f.data.length, true);
+      v.setUint32(at + 16, f.data.length, true);
+      v.setUint16(at + 20, name.length, true);
     };
     const head = record(30, (v) => { v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); common(v, 6); });
     local.push(head, name, f.data);

@@ -23,6 +23,15 @@ describe('export helpers', () => {
     expect(view.getUint16(end + 10, true)).toBe(2);
     expect(view.getUint32(view.getUint32(end + 16, true), true)).toBe(0x02014b50);
     expect(Buffer.from(zip).includes(Buffer.from('صفحة 1.jpg'))).toBe(true);
+    // The fields an unzip tool reads, at the positions the ZIP format gives them: local header, then central.
+    const first = view.getUint32(end + 16, true);
+    for (const [at, date] of [[0, 12], [first, 14]]) {
+      expect(view.getUint16(at + date, true)).toBe(0x21);
+      expect(view.getUint32(at + date + 2, true)).toBe(crc32(new Uint8Array([1, 2, 3])));
+      expect(view.getUint32(at + date + 6, true)).toBe(3);
+      expect(view.getUint32(at + date + 10, true)).toBe(3);
+      expect(view.getUint16(at + date + 14, true)).toBe(new TextEncoder().encode('صفحة 1.jpg').length);
+    }
   });
 
   it('gives each word the baseline and height of its line', () => {
