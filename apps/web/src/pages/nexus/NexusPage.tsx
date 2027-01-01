@@ -24,9 +24,9 @@ export default function NexusPage() {
   return (
     <>
       <PageHeader
-        tabs={<PageTabs label="NEXUS" tabs={Object.entries(TABS).map(([key, [name]]) => ({ to: `/projects/${projectId}/nexus${key === 'overview' ? '' : `/${key}`}`, label: name }))} />}
-        breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: project.data?.name ?? 'Loading…', to: `/projects/${projectId}` }, { label: `M4OS NEXUS · ${label}` }]}
-        title="M4OS NEXUS"
+        tabs={<PageTabs label="Nexus" tabs={Object.entries(TABS).map(([key, [name]]) => ({ to: `/projects/${projectId}/nexus${key === 'overview' ? '' : `/${key}`}`, label: name }))} />}
+        breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: project.data?.name ?? 'Loading…', to: `/projects/${projectId}` }, { label: `Nexus · ${label}` }]}
+        title="Nexus"
         subtitle="Planning | BIM | Quantities | Cost"
       />
       <DashCanvas>
