@@ -6,7 +6,7 @@ import type { BackProp, Beam, Confirmable, Member, ProfileId, Project, Pt } from
 
 type Change = (next: Partial<Project>) => void;
 
-function Num({ label, value, onChange, step = 0.01 }: { label: string; value: number; onChange: (v: number) => void; step?: number }) {
+export function Num({ label, value, onChange, step = 0.01 }: { label: string; value: number; onChange: (v: number) => void; step?: number }) {
   // Text is kept while typing so "0." or an empty box does not snap back.
   const [text, setText] = useState<string | null>(null);
   return (
@@ -30,7 +30,7 @@ function List({ label, value, onChange }: { label: string; value: number[]; onCh
   );
 }
 
-function Confirm({ value, onChange }: { value: Confirmable; onChange: (v: Confirmable) => void }) {
+export function Confirm({ value, onChange }: { value: Confirmable; onChange: (v: Confirmable) => void }) {
   return (
     <div className="fm-confirm">
       <label className="fm-field fm-wide"><span>Source (document, certificate, approval)</span>
@@ -43,7 +43,7 @@ function Confirm({ value, onChange }: { value: Confirmable; onChange: (v: Confir
   );
 }
 
-const Group = ({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) => (
+export const Group = ({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) => (
   <details className="fm-group" open={open}><summary>{title}</summary><div className="fm-fields">{children}</div></details>
 );
 

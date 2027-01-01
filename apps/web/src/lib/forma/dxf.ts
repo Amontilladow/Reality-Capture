@@ -70,16 +70,25 @@ export function toSlab(outlines: Outline[], outlineIndex: number, openingLayer: 
   return { outline: move(main.points), openings };
 }
 
-export function writeDxf(p: Project, d: Design): string {
+/** A minimal R12 drawing: layers, lines, circles and text, all in metres. */
+export function drawing(layers: [string, number][]) {
   const out: (string | number)[] = [];
   const g = (...v: (string | number)[]) => out.push(...v);
-  const layers: [string, number][] = [['SLAB', 7], ['OPENING', 1], ['BEAM', 8], ['LEDGER', 9], ['JOIST', 3], ['BEARER', 5], ['PROP', 6], ['TEXT', 7]];
   g(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, layers.length);
   for (const [name, colour] of layers) g(0, 'LAYER', 2, name, 70, 0, 62, colour, 6, 'CONTINUOUS');
   g(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
   const line = (layer: string, x1: number, y1: number, x2: number, y2: number) => g(0, 'LINE', 8, layer, 10, x1.toFixed(3), 20, y1.toFixed(3), 11, x2.toFixed(3), 21, y2.toFixed(3));
-  const poly = (layer: string, pts: Pt[]) => pts.forEach(([x, y], i) => line(layer, x, y, ...pts[(i + 1) % pts.length]));
-  const text = (x: number, y: number, h: number, value: string) => g(0, 'TEXT', 8, 'TEXT', 10, x.toFixed(3), 20, y.toFixed(3), 40, h, 1, value.replace(/[\r\n]+/g, ' '));
+  return {
+    line,
+    poly: (layer: string, pts: Pt[]) => pts.forEach(([x, y], i) => line(layer, x, y, ...pts[(i + 1) % pts.length])),
+    circle: (layer: string, x: number, y: number, r: number) => g(0, 'CIRCLE', 8, layer, 10, x.toFixed(3), 20, y.toFixed(3), 40, r),
+    text: (x: number, y: number, h: number, value: string) => g(0, 'TEXT', 8, 'TEXT', 10, x.toFixed(3), 20, y.toFixed(3), 40, h, 1, value.replace(/[\r\n]+/g, ' ')),
+    end: () => [...out, 0, 'ENDSEC', 0, 'EOF'].join('\n') + '\n',
+  };
+}
+
+export function writeDxf(p: Project, d: Design): string {
+  const { line, poly, circle, text, end } = drawing([['SLAB', 7], ['OPENING', 1], ['BEAM', 8], ['LEDGER', 9], ['JOIST', 3], ['BEARER', 5], ['PROP', 6], ['TEXT', 7]]);
   poly('SLAB', p.slab.outline);
   p.slab.openings.forEach((o) => poly('OPENING', o));
   for (const b of d.beams) {
@@ -96,7 +105,7 @@ export function writeDxf(p: Project, d: Design): string {
       else line(layer, r.at, r.from, r.at, r.to);
     }
   }
-  for (const n of d.props) g(0, 'CIRCLE', 8, 'PROP', 10, n.x.toFixed(3), 20, n.y.toFixed(3), 40, 0.06);
+  for (const n of d.props) circle('PROP', n.x, n.y, 0.06);
   const y = Math.min(...p.slab.outline.map((v) => v[1]));
   const x = Math.min(...p.slab.outline.map((v) => v[0]));
   [
@@ -104,6 +113,5 @@ export function writeDxf(p: Project, d: Design): string {
     'NOT FOR CONSTRUCTION. Draft for engineering review and approval.',
     `Joists ${d.option.joist.name} at ${d.option.joistSpacing} m; bearers ${d.option.bearer.name}; ${d.props.length} props; check result: ${d.overall}`,
   ].forEach((t, i) => text(x, y - 0.5 - i * 0.35, 0.2, t));
-  g(0, 'ENDSEC', 0, 'EOF');
-  return out.join('\n') + '\n';
+  return end();
 }

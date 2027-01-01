@@ -8,6 +8,7 @@ import { quantities } from '../../../lib/forma/quantities';
 import type { Project } from '../../../lib/forma/types';
 import { writeXlsx } from '../../../lib/forma/xlsx';
 import { FORMA_ART, useFormaFavicon } from '../brand';
+import { ChecksTable, Summary } from './ChecksTable';
 import { DesignInputs, SlabInputs } from './Inputs';
 import { PlanView, SectionView, type Layers } from './PlanView';
 import { Report } from './Report';
@@ -77,13 +78,13 @@ export default function FormaStudio() {
     }
   }
 
-  const counts = d ? (['FAIL', 'REVIEW', 'PASS', 'NOT CHECKED'] as const).map((s) => [s, d.checks.filter((c) => c.status === s).length] as const) : [];
   const q = d && tab === 'Quantities' ? quantities(input, d) : null;
 
   return (
     <div className="fm fm-page fm-studio">
       <div className="fm-toolbar">
         <Link to="/projects/products/forma" aria-label="FORMA overview"><img src={FORMA_ART.horizontalDark} alt="FORMA by M4OS" /></Link>
+        <Link to="/projects/products/forma/scaffold" className="fm-btn">Access scaffold</Link>
         <input className="fm-name" aria-label="Project name" value={project.name} onChange={(e) => change({ name: e.target.value })} />
         <button type="button" className="fm-btn" onClick={() => replace(newProject())}>New</button>
         <label className="fm-btn relative overflow-hidden">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
@@ -109,8 +110,7 @@ export default function FormaStudio() {
           ) : (
             <>
               <div className="fm-summary" role="status">
-                <span className={`fm-status fm-status-${d.overall === 'FAIL' ? 'FAIL' : 'REVIEW'}`}>{d.overall}</span>
-                {counts.map(([s, n]) => <span key={s} className="fm-muted text-sm">{s} {n}</span>)}
+                <Summary overall={d.overall} checks={d.checks} />
                 <span className="fm-mono text-sm">{d.props.length} props · joists {d.option.joistSpacing} m · max {d.maxPropLoad.toFixed(1)} of {d.capacity.toFixed(1)} kN · {(d.props.length / d.area).toFixed(2)} props/m²</span>
               </div>
               <div className="fm-tabs">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
@@ -122,11 +122,7 @@ export default function FormaStudio() {
               )}
               {tab === '3D' && <Suspense fallback={<p className="fm-muted text-sm">Loading 3D...</p>}><View3D project={input} design={d} /></Suspense>}
               {tab === 'Section' && <SectionView project={input} design={d} />}
-              {tab === 'Checks' && (
-                <div className="fm-scroll"><table className="fm-table"><thead><tr><th>Check</th><th>Result</th><th>Ratio</th><th>Detail</th></tr></thead><tbody>
-                  {d.checks.map((c, i) => <tr key={i}><td>{c.name}</td><td><span className={`fm-status fm-status-${c.status.split(' ')[0]}`}>{c.status}</span></td><td className="fm-mono">{c.ratio?.toFixed(2)}</td><td className="fm-muted">{c.detail}</td></tr>)}
-                </tbody></table></div>
-              )}
+              {tab === 'Checks' && <ChecksTable checks={d.checks} />}
               {q && (
                 <div className="fm-scroll"><table className="fm-table"><thead><tr><th>Item</th><th>Size</th><th>Quantity</th></tr></thead><tbody>
                   {q.boq.map((l, i) => <tr key={i}><td>{l.item}</td><td>{l.size}</td><td className="fm-mono">{l.quantity} {l.unit}</td></tr>)}

@@ -83,3 +83,14 @@ The download is served by `GET /products/forma/download` from object storage. Pu
 - Back-propping is checked only when switched on: each floor below takes its available share of the
   pour and props carry the remainder down, using floor loads supplied by the permanent works engineer.
 - PDF is produced by the browser's print dialog from the report sheets. DWG can be read, not written.
+
+### FORMA access scaffold
+
+`/projects/products/forma/scaffold` (platform owner only), engine in `lib/forma/scaffold.ts`. One facade
+run of independent tied cuplock: boards, transom, ledger, standard, braces, ties, anchors, erection
+stability and sole board. The same PASS and REVIEW rules apply per block of values.
+
+- Loaded platforms are entered by the engineer; loading fewer than are boarded raises a site control.
+- Anchor capacity is the maker's allowable load, never calculated from the bolt steel alone.
+- Ledger and transom bending is checked against the plain tube, not against a published UDL table.
+

@@ -20,7 +20,8 @@ export default function FormaPage() {
         <h1><img src={FORMA_ART.horizontalDark} alt="FORMA by M4OS" /></h1>
         <p className="text-lg mt-4">{FORMA_TAGLINE}</p>
         <div className="flex flex-wrap gap-2 mt-6">
-          <Link to="design" className="fm-btn fm-btn-primary">Open design workspace</Link>
+          <Link to="design" className="fm-btn fm-btn-primary">Slab formwork design</Link>
+          <Link to="scaffold" className="fm-btn fm-btn-primary">Access scaffold design</Link>
           <button type="button" className="fm-btn" onClick={() => setDownloading(true)}>Download FORMA</button>
         </div>
       </header>
