@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
 import Redis from 'ioredis';
 
-export const MAX_SIGN_IN_ATTEMPTS = 10;
+export const MAX_SIGN_IN_ATTEMPTS = 3;
 export const SIGN_IN_LOCK_SECONDS = 15 * 60;
 
 // Limits password guessing against one address, whichever IP addresses it comes from (the route throttle only

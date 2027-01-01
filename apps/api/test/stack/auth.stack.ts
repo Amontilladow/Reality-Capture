@@ -36,7 +36,8 @@ describe('sign-in', () => {
   it('limits repeated attempts from one address', async () => {
     const call = client();
     const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) statuses.push((await call('POST', '/auth/login', { body: { email: 'flood@a.test', password: 'Wrong-Pass-1' } })).status);
+    // A new address each time, so that the limit on one address does not answer first.
+    for (let i = 0; i < 11; i++) statuses.push((await call('POST', '/auth/login', { body: { email: `flood${i}@a.test`, password: 'Wrong-Pass-1' } })).status);
     expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
     expect(statuses[10]).toBe(429);
   });
@@ -50,21 +51,21 @@ describe('repeated guesses at one address from many machines', () => {
     return seen;
   };
 
-  it('locks the address after ten, even for the right password, and does the same for an unknown one', async () => {
+  it('locks the address after three, even for the right password, and does the same for an unknown one', async () => {
     // An account no other suite signs in to: it stays locked for the rest of the run.
-    expect(await statuses('guessed@a.test', 10)).toEqual(Array(10).fill(401));
+    expect(await statuses('guessed@a.test', 3)).toEqual(Array(3).fill(401));
     const locked = await guess('GUESSED@a.test', PASSWORD);
     expect(locked.status).toBe(429);
-    await statuses('nobody-locked@a.test', 10);
+    await statuses('nobody-locked@a.test', 3);
     const unknown = await guess('nobody-locked@a.test');
     expect(unknown.status).toBe(429);
     expect(unknown.body!.error!.message).toBe(locked.body!.error!.message);
   });
 
   it('starts counting again after a successful sign-in', async () => {
-    await statuses('office@a.test', 9);
+    await statuses('office@a.test', 2);
     expect((await guess('office@a.test', PASSWORD)).status).toBe(200);
-    expect(await statuses('office@a.test', 9)).toEqual(Array(9).fill(401));
+    expect(await statuses('office@a.test', 2)).toEqual(Array(2).fill(401));
     expect((await guess('office@a.test', PASSWORD)).status).toBe(200);
   });
 });
