@@ -15,6 +15,8 @@ import { pipeline } from 'stream/promises';
 // "file.", ".env"). Same rule as fileExtensionOf() in @engineeringos/types, except that '?' and '#' are kept as part
 // of the name: they are ordinary characters in a file name ("Drawing #3.pdf"), not a URL query or fragment.
 export function keyExtensionOf(filename: string): string {
+  // A request can send a list where text is expected; a list has lastIndexOf and slice too, so check first.
+  if (typeof filename !== 'string') return 'bin';
   const base = filename.slice(Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1);
   const dot = base.lastIndexOf('.');
   return (dot > 0 ? base.slice(dot + 1).toLowerCase() : '') || 'bin';

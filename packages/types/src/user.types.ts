@@ -1212,3 +1212,6 @@ export function canDelegateTasks(role: string | null | undefined): boolean {
   if (!role) return false;
   return !/(draftsman|modeler)$/.test(role);
 }
+
+/** Who may change a value FORMA takes from a standard (owner, Jan 2027): these positions and no others. */
+export const STANDARD_EDIT_ROLES: readonly CompanyRole[] = ['super_admin', 'technical_manager', 'structural_engineer', 'senior_structural_engineer'];

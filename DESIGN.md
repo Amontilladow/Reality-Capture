@@ -65,6 +65,63 @@ The Products page (`/projects/products`) and FORMA's page use the FORMA palette,
    Wordmarks are cut from each product's approved artwork, never typed.
 4. The Products pages and the FORMA download are the platform owner's alone while FORMA is tested.
 5. Flat surfaces, 4 to 6px corners, hairline borders, no shadows or glow. Amber only for the version badge and cautions.
+6. Type inside `.fm` is Calibri, with Carlito (same widths, open licence, in `assets/fonts/`) where Calibri is absent.
+   The rest of M4OS keeps the faces in section 3.
 
 The download is served by `GET /products/forma/download` from object storage. Publish a release with
 `node apps/api/scripts/publish-forma-release.mjs <package.zip> <version>`; until then the page says it is not released.
+
+### FORMA design workspace
+
+`/projects/products/forma/design` (platform owner only). The engine is pure TypeScript in
+`apps/web/src/lib/forma/` and runs in the browser; nothing is stored on the server.
+
+- A check is PASS only when the ratio is within 1.0 and the values behind it, and the design basis,
+  are confirmed with a stated source. Otherwise it is REVIEW. The overall result is FAIL or
+  REVIEW REQUIRED, never approved.
+- The supplied member, plywood and Cuplock values are indicative and start unconfirmed.
+- Not designed: walls, columns, side-form ties, sloped or stepped soffits, wind and overturning,
+  punching, early-age slab strength and ground bearing. These show as NOT CHECKED.
+- Back-propping is checked only when switched on: each floor below takes its available share of the
+  pour and props carry the remainder down, using floor loads supplied by the permanent works engineer.
+- PDF is produced by the browser's print dialog from the report sheets. DWG can be read, not written.
+
+### FORMA access scaffold
+
+`/projects/products/forma/scaffold` (platform owner only), engine in `lib/forma/scaffold.ts`. One facade
+run of independent tied cuplock: boards, transom, ledger, standard, braces, ties, anchors, erection
+stability and sole board. The same PASS and REVIEW rules apply per block of values.
+
+- Loaded platforms are entered by the engineer; loading fewer than are boarded raises a site control.
+- Anchor capacity is the maker's allowable load, never calculated from the bolt steel alone.
+- Ledger and transom bending is checked against the plain tube, not against a published UDL table.
+
+### FORMA walls and columns
+
+`/projects/products/forma/walls` (platform owner only), engine in `lib/forma/wall.ts` with the beam solver in
+`lib/forma/beam.ts`. Double-sided walls, single-sided walls and columns, as plywood, girders and walers or as a
+supplier panel rated for a pressure. Pressure is CIRIA 108, DIN 18218:2010, ACI 347, full liquid head or a value the engineer gives: liquid
+from the top of the pour down to the maximum, constant below. Single-sided work reports anchor tension, rear-foot
+reaction and uplift; anchor embedment, frame members and the slab under the rear foot stay with the engineer.
+Supplier ratings are entered and confirmed, never shipped as approved values.
+A given pressure is shown beside the CIRIA 108 and DIN 18218 figures for the same pour. The DIN warm-concrete
+reduction is off unless chosen, and the pressure is held constant to the base. For single-sided work the pull can be shared
+between several anchors per frame, and a supplier's stated anchor and rear-foot forces can be entered and compared with
+statics. Panel systems are tied at listed levels; walers and panel spans for that grid are left NOT CHECKED.
+
+### FORMA documents and standard values
+
+- Every report sheet carries a title block and a sign-off table (`studio/Sheets.tsx`). Company and preparer come from
+  the signed-in account; an M4OS project fills its number and parties. Signatures and dates are left blank.
+- Values from a standard (`lib/forma/standards.ts`) are locked until Edit is pressed. A change records the user's name
+  and the date, resets the affected confirmation, and is listed in the report and the workbook. Violet marks a
+  standard value, orange an edited one, teal the user's input, dashed amber an example figure still to replace.
+- The record is kept in the design file on the user's device. It is a record for the reviewer, not a tamper-proof audit log.
+- Only `STANDARD_EDIT_ROLES` (super admin, technical manager, structural and senior structural engineer) see Edit.
+  The check is in the browser, where the calculation runs.
+- The company logo on report sheets is uploaded by the super admin (`PUT /company/logo`, JPG or PNG up to 2 MB).
+- "Missing items" in each tool lists the logo, report details and every block without a document or confirmation.
+  Documents (PDF, JPG, PNG, XLSX, DOCX up to 10 MB) go to company storage through `/products/forma/files`, platform
+  owner only. FORMA does not read values out of them: the engineer enters and confirms the figures.
+- Each sheet keeps a box for the client, consultant and main contractor logos, uploaded per design (JPG or PNG,
+  2 MB). Choosing a different project clears them.
