@@ -1,4 +1,4 @@
-import { StorageService, keyExtensionOf } from './storage.service';
+import { StorageService, keyExtensionOf, readContentTypeOf } from './storage.service';
 
 // generateKey() uses no instance state, so it is called without building an S3 client.
 const generateKey = (filename: string) => StorageService.prototype.generateKey.call({} as StorageService, 'company-1', 'project-1', 'documents', filename);
@@ -29,5 +29,20 @@ describe('keyExtensionOf', () => {
     ['archive.tar.gz', 'gz'],
   ])('%s -> %s', (name, ext) => {
     expect(keyExtensionOf(name)).toBe(ext);
+  });
+});
+
+describe('readContentTypeOf', () => {
+  it('serves a read link by the extension of the key, never as active content', () => {
+    expect(readContentTypeOf('c/documents/p/a.pdf')).toBe('application/pdf');
+    expect(readContentTypeOf('c/captures/p/a.mp4')).toBe('video/mp4');
+    for (const name of ['a.html', 'a.svg', 'a.js', 'a.bin']) {
+      expect(readContentTypeOf(`c/documents/p/${name}`)).toBe('application/octet-stream');
+    }
+  });
+
+  it('keeps the stored type only for server-written GIS job outputs', () => {
+    expect(readContentTypeOf('c/gis-prep/p/job/report.html')).toBeUndefined();
+    expect(readContentTypeOf('c/gis-prep/p/upload.html')).toBe('application/octet-stream');
   });
 });
