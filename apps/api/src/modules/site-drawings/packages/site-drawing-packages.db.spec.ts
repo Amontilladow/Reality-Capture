@@ -171,7 +171,7 @@ d('site drawing packages (real database)', () => {
 
   describe('after migration 128', () => {
     beforeAll(async () => {
-      await sql.unsafe(readFileSync(join(__dirname, '../../../database/pending-migrations/128_site_drawing_packages.sql'), 'utf8'));
+      await sql.unsafe(readFileSync(join(__dirname, '../../../database/migrations/128_site_drawing_packages.sql'), 'utf8'));
     });
 
     it('seeds the default categories once, per company, and they are editable', async () => {

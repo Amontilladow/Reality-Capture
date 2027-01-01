@@ -18,7 +18,7 @@ describe('selectMigrations (release control for the pre-deploy runner)', () => {
   it('a held file stays held even when it is the only pending one, and an applied file above the ceiling is only skipped', () => {
     expect(selectMigrations(['109_y.sql'], none, 107)).toEqual({ run: [], skipped: [], held: ['109_y.sql'] });
     expect(selectMigrations(['109_y.sql'], new Set(['109_y.sql']), 107)).toEqual({ run: [], skipped: ['109_y.sql'], held: [] });
-    expect([...HELD_MIGRATION_NUMBERS].sort()).toEqual([127, 128, 139]);
+    expect([...HELD_MIGRATION_NUMBERS].sort()).toEqual([127, 139]);
   });
   it('an unnumbered or malformed name is never approved implicitly; non-sql files are ignored', () => {
     expect(migrationNumber('notes.sql')).toBe(Number.POSITIVE_INFINITY);
@@ -66,12 +66,12 @@ describe('held migrations: tenant policies', () => {
 
 describe('migration 129 (CAD Agent) release control', () => {
   const dir = join(__dirname, 'migrations');
-  it('is released alone: 129 runs, 127 and 128 stay held even though they sit below the ceiling', () => {
+  it('is released alone: 129 runs, 127 stays held even though they sit below the ceiling', () => {
     expect(existsSync(join(dir, '129_cad_agents.sql'))).toBe(true);
     expect(existsSync(join(__dirname, 'pending-migrations', '129_cad_agents.sql'))).toBe(false);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', '129_cad_agents.sql'], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', '129_cad_agents.sql'], new Set<string>());
     expect(p.run).toEqual(['129_cad_agents.sql']);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('is additive: nothing existing is dropped, truncated, deleted or rewritten', () => {
     const sql = readFileSync(join(dir, '129_cad_agents.sql'), 'utf8').replace(/^\s*--.*$/gm, '');
@@ -85,11 +85,11 @@ describe('migration 129 (CAD Agent) release control', () => {
 describe('migration 130 (Workforce Agent enrollment) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '130_workforce_agent_enrollment.sql';
-  it('runs once the ceiling is 130, with 127 and 128 still held', () => {
+  it('runs once the ceiling is 130, with 127 still held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('is additive: only new columns, a new table and its policies', () => {
     const sql = readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
@@ -106,11 +106,11 @@ describe('migration 131 (Projects Documents Hub) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '131_projects_documents_hub.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
-  it('runs once the ceiling is 131, with 127 and 128 still held', () => {
+  it('runs once the ceiling is 131, with 127 still held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('is additive: no table or column dropped, nothing truncated or deleted, no existing register row rewritten', () => {
     const s = sql();
@@ -140,11 +140,11 @@ describe('migration 132 (Documents Hub import scope) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '132_documents_hub_import_scope.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
-  it('runs once the ceiling is at least 132, with 127 and 128 still held', () => {
+  it('runs once the ceiling is at least 132, with 127 still held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('is additive and touches only the import batch table', () => {
     const s = sql();
@@ -165,12 +165,12 @@ describe('migration 133 (Site Drawing submitted by) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '133_site_drawing_submitted_by.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
-  it('is released: runs, and 127 and 128 stay held', () => {
+  it('is released: runs, and 127 stays held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
     expect(existsSync(join(__dirname, 'pending-migrations', file))).toBe(false);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('only re-creates the one check constraint and rewrites no rows', () => {
     const s = sql();
@@ -184,12 +184,12 @@ describe('migration 134 (project join link) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '134_project_join_link.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
-  it('is released: runs, and 127 and 128 stay held', () => {
+  it('is released: runs, and 127 stays held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
     expect(existsSync(join(__dirname, 'pending-migrations', file))).toBe(false);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('is additive only and rewrites no rows', () => {
     const s = sql();
@@ -201,11 +201,11 @@ describe('migration 135 (task updates) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '135_task_updates.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
-  it('is released by this ceiling: runs, and 127 and 128 stay held', () => {
+  it('is released by this ceiling: runs, and 127 stays held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('is additive only: rewrites no rows, drops no table or column, keeps every old status', () => {
     const s = sql();
@@ -219,11 +219,11 @@ describe('migration 136 (BIM model versions) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '136_bim_model_versions.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
-  it('is released by this change: runs, and 127 and 128 stay held', () => {
+  it('is released by this change: runs, and 127 stays held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('only adds nullable columns and an index to bim_models', () => {
     const s = sql();
@@ -236,11 +236,11 @@ describe('migration 137 (Engineering Drawing Assurance & Release) release contro
   const dir = join(__dirname, 'migrations');
   const file = '137_engineering_drawing_release.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
-  it('is released by this change: runs, and 127 and 128 stay held', () => {
+  it('is released by this change: runs, and 127 stays held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql']);
   });
   it('is additive: no table or column dropped, no row deleted, the only existing table altered is site_drawing_revisions', () => {
     const s = sql();
@@ -277,10 +277,22 @@ describe('migration 139 (OpenInbox mail intake) release control', () => {
 describe('migration 140 (website status page and demo requests) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '140_website_status_and_demo_requests.sql';
-  it('is released by this change: runs, while 127, 128 and 139 stay held', () => {
+  it('is released by this change: runs, while 127 and 139 stay held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
-    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', '139_openinbox_mail_intake.sql', file], new Set<string>());
+    const p = selectMigrations(['127_mobile_push_devices.sql', '139_openinbox_mail_intake.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
-    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', '139_openinbox_mail_intake.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '139_openinbox_mail_intake.sql']);
+  });
+});
+
+describe('migration 128 (Site Drawing Hub package names and categories) release control', () => {
+  const file = '128_site_drawing_packages.sql';
+  it('is released: lives in migrations, nothing staged, off the held list, and runs while 127 and 139 stay held', () => {
+    expect(existsSync(join(__dirname, 'migrations', file))).toBe(true);
+    expect(existsSync(join(__dirname, 'pending-migrations', file))).toBe(false);
+    expect(HELD_MIGRATION_NUMBERS.has(128)).toBe(false);
+    const p = selectMigrations(['127_mobile_push_devices.sql', file, '139_openinbox_mail_intake.sql'], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '139_openinbox_mail_intake.sql']);
   });
 });
