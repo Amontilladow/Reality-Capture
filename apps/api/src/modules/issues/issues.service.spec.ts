@@ -958,7 +958,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
       })).rejects.toThrow(BadRequestException);
     });
 
-    it('getAttachmentUploadUrl rejects a file over the 5MB cap', async () => {
+    it('getAttachmentUploadUrl rejects a file over the 25MB cap', async () => {
       const svc = new IssuesService(
         makeProjectOkDb(),
         {} as unknown as AiClientService,
@@ -970,7 +970,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
         projectAccessFromMembers(makeProjectOkDb()),
       );
       await expect(svc.getAttachmentUploadUrl('company-1', 'project-1', {
-        filename: 'report.pdf', sizeBytes: 6 * 1024 * 1024,
+        filename: 'report.pdf', sizeBytes: 26 * 1024 * 1024,
       })).rejects.toThrow(BadRequestException);
     });
 
@@ -1063,9 +1063,9 @@ describe('IssuesService view-state / screenshot behavior', () => {
       expect(insertCall!.values).not.toContain(1024);
     });
 
-    it('addAttachment rejects and cleans up an attachment whose real size exceeds the 5MB cap', async () => {
+    it('addAttachment rejects and cleans up an attachment whose real size exceeds the 25MB cap', async () => {
       const deleteIfExists = jest.fn().mockResolvedValue(undefined);
-      const getObjectSize = jest.fn().mockResolvedValue(6 * 1024 * 1024);
+      const getObjectSize = jest.fn().mockResolvedValue(26 * 1024 * 1024);
       const db = { withTenant: jest.fn().mockResolvedValue([{ id: 'issue-1' }]) };
       const svc = new IssuesService(
         db as unknown as DatabaseService,

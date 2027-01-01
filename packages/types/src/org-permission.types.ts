@@ -22,6 +22,9 @@ export const ORG_MODULES = [
   // both apps/api/src/modules/issues and apps/api/src/modules/snagging
   // are checked against this one module key.
   'issues_snags',
+  // Raising and editing issues: every team member except management (owner, 1 Jan 2027). Snags, captures and
+  // closing issues stay on 'issues_snags'.
+  'issues',
   'bim',
   // "QAQC Checklists / Inspections"; covers
   // both apps/api/src/modules/qa-inspections (qa_inspections, literally "inspections")
@@ -87,6 +90,17 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     document_control: ['create', 'view', 'edit'],
     view_only: ['view'],
     consultant_reviewer: ['view'],
+    subcontractor: ['create', 'view'],
+  },
+  issues: {
+    management: ['view'],
+    engineering_manager: ['create', 'view', 'edit', 'approve', 'close'],
+    construction_team: ['create', 'view', 'edit'],
+    engineering_team: ['create', 'view', 'edit'],
+    qaqc_team: ['create', 'view', 'edit', 'approve', 'close'],
+    document_control: ['create', 'view', 'edit'],
+    view_only: ['create', 'view', 'edit'],
+    consultant_reviewer: ['create', 'view', 'edit'],
     subcontractor: ['create', 'view'],
   },
   bim: {

@@ -27,8 +27,8 @@ const records: ProjectPermission[] = ['manage_project_records'];
 
 /** One row per capability, copied from the decorators on the route it stands for. roles.stack.ts holds them together. */
 export const CAPABILITY_RULES: Record<ProjectCapability, Rule> = {
-  issuesCreate: { method: 'POST', path: 'issues', category: ['issues_snags', 'create'] },
-  issuesEdit: { method: 'PATCH', path: 'issues/x', category: ['issues_snags', 'edit'], permissions: ['manage_issues'] },
+  issuesCreate: { method: 'POST', path: 'issues', category: ['issues', 'create'] },
+  issuesEdit: { method: 'PATCH', path: 'issues/x', category: ['issues', 'edit'], permissions: ['manage_issues'] },
   snagsCreate: { method: 'POST', path: 'snag-items', category: ['issues_snags', 'create'] },
   snagsEdit: { method: 'PATCH', path: 'snag-items/x', category: ['issues_snags', 'edit'], permissions: records },
   snagsVerify: { method: 'POST', path: 'snag-items/x/verify', category: ['issues_snags', 'approve'], permissions: ['manage_project_records', 'verify_snag_items'] },

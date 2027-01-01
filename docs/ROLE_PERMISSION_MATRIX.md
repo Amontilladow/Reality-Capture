@@ -206,5 +206,6 @@ These replace any older statement above that disagrees with them.
 | Engineering Manager | Downloads drawing PDFs; raises NCRs (not SORs) |
 | Chairman, GM, Operations Managers | Export the risk report; still change nothing in the risk register |
 | Document Control | Holds everything the Engineering Team holds |
+| Every team member except management (1 January 2027) | Raises and edits issues, including Client and Consultant titles. Issues take photos, videos and scanned documents; submitting a corrective action needs proof of the work, and closing needs evidence |
 
 The project sidebar is ordered by department (`apps/web/src/components/layout/nav-departments.ts`). Screens ask `GET /projects/:projectId/my-access` which actions to offer (`ProjectCapabilitiesService`); every request is still checked when it is made.

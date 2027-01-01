@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
+import { isTouchDevice } from '../../lib/is-touch-device';
 
 // "Take photo" beside every attach/upload control, so a person can shoot a
 // photo there and then instead of only picking an existing file.
@@ -12,14 +13,6 @@ import { Modal } from './Modal';
 // a small webcam window (getUserMedia) takes the photo instead.
 // Either way the result reaches the caller as an ordinary image File, so it
 // goes through the exact same upload path as a picked file.
-
-function isTouchDevice(): boolean {
-  try {
-    return window.matchMedia('(pointer: coarse)').matches;
-  } catch {
-    return false;
-  }
-}
 
 function photoName(): string {
   const d = new Date();

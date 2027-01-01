@@ -48,3 +48,13 @@ export async function upload({ call, token }: Session, path: string, request: ob
   if (put.status !== 200) throw new Error(`Storage refused the file: ${put.status}`);
   return link.body!.data.storageKey;
 }
+
+/** Uploads a small file onto an issue the way the app does; returns the last status. */
+export async function attachToIssue(s: Session, projectId: string, issueId: string, filename: string, type: string): Promise<number> {
+  const base = `/projects/${projectId}/issues/${issueId}/attachments`;
+  const asked = await s.call('POST', `${base}/upload-url`, { token: s.token, body: { filename, sizeBytes: 10 } });
+  if (asked.status !== 201) return asked.status;
+  const { uploadUrl, storageKey } = asked.body!.data as { uploadUrl: string; storageKey: string };
+  await fetch(uploadUrl, { method: 'PUT', body: Buffer.alloc(10, 1), headers: { 'Content-Type': type } });
+  return (await s.call('POST', base, { token: s.token, body: { storageKey, filename, sizeBytes: 10 } })).status;
+}
