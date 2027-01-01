@@ -9,4 +9,6 @@
 | R-03 | Read links take their content type from the file extension | unit tests | deployed |
 | R-04 | Sign-in and password reset handling tightened | unit tests and authentication stack suite | deployed |
 
+| R-05 | Cloudflare m4os.com: minimum TLS 1.0 to 1.2; Always Use HTTPS on. Rollback: restore the previous values | TLS 1.1 refused, HTTP redirects, web and API answer | applied and verified |
+
 Deployed 2027-01-01 as commit 5f74d31. Production health and error logs were checked after the deploy. The changed behaviour itself has not been exercised with a real account in production, so none is closed.
