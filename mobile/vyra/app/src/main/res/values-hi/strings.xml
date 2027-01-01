@@ -110,6 +110,7 @@
     <string name="info">जानकारी</string>
     <string name="share">साझा करें</string>
     <string name="send_to_m4os">M4OS पर भेजें</string>
+    <string name="m4os_not_found">M4OS फ़ोटो पाने के लिए सेट नहीं है। Chrome में m4os.com खोलें और Install app चुनें।</string>
     <string name="share_panorama">पैनोरामा साझा करें</string>
     <string name="look_around">फ़ोन घुमाकर देखें</string>
     <string name="auto_rotate">स्वतः घुमाएँ</string>

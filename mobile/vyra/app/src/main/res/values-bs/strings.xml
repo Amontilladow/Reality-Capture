@@ -110,6 +110,7 @@
     <string name="info">Informacije</string>
     <string name="share">Podijeli</string>
     <string name="send_to_m4os">Pošalji u M4OS</string>
+    <string name="m4os_not_found">M4OS nije podešen za primanje fotografija. Otvorite m4os.com u Chromeu i odaberite Instaliraj aplikaciju.</string>
     <string name="share_panorama">Podijeli panoramu</string>
     <string name="look_around">Razgledanje telefonom</string>
     <string name="auto_rotate">Automatska rotacija</string>

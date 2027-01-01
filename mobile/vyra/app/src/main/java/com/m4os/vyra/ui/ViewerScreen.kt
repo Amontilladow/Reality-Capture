@@ -393,12 +393,23 @@ internal fun sendToM4os(context: Context, uri: Uri) {
     val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(null, uri)
-    try {
-        context.startActivity(Intent(send).setPackage(M4OS_PACKAGE))
-    } catch (_: ActivityNotFoundException) {
-        // No M4OS app that accepts photos: offer the share list, which also has M4OS installed from the browser.
-        context.startActivity(Intent.createChooser(send, context.getString(R.string.send_to_m4os)))
+    val pm = context.packageManager
+    val targets = pm.queryIntentActivities(send, 0)
+    // The M4OS app itself, otherwise M4OS installed from Chrome, which Android packages under a generated name.
+    val m4os = targets.firstOrNull { it.activityInfo.packageName == M4OS_PACKAGE }
+        ?: targets.firstOrNull {
+            it.activityInfo.packageName.startsWith("org.chromium.webapk.") && it.loadLabel(pm).startsWith("M4OS")
+        }
+    if (m4os != null) {
+        try {
+            context.startActivity(Intent(send).setClassName(m4os.activityInfo.packageName, m4os.activityInfo.name))
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Removed since the lookup: fall through to the share list.
+        }
     }
+    Toast.makeText(context, R.string.m4os_not_found, Toast.LENGTH_LONG).show()
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.send_to_m4os)))
 }
 
 @Composable
