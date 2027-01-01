@@ -26,6 +26,9 @@ const CONVERTER_NAV_ITEM: NavItem = { to: 'converter', href: '/projects/converte
 const RECLAIM_NAV_ITEM: NavItem = { to: 'reclaim', href: '/projects/reclaim', label: 'Recover files (needs an install)', icon: IconRemote };
 const PEDITOR_NAV_ITEM: NavItem = { to: 'peditor', href: '/projects/peditor', label: 'Peditor', icon: IconPeditor };
 
+// Every M4OS product, FORMA's download among them.
+const PRODUCTS_GROUP: NavGroup = { id: 'products', items: [{ to: 'products', href: '/projects/products', label: 'Products', icon: IconGrid }] };
+
 // One sidebar, grouped by job, the same inside a project and outside one
 // (user test 19 Dec 2026: items listed twice, and Mail, Messages and
 // Workforce disappeared inside a project). Company-level pages use absolute
@@ -67,6 +70,7 @@ export const NAV_GROUPS: NavGroup[] = [
   // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   MY_WORKSPACE_GROUP,
+  PRODUCTS_GROUP,
   { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [PEDITOR_NAV_ITEM, CONVERTER_NAV_ITEM, RECLAIM_NAV_ITEM, SHARE_NAV_ITEM] },
 ];
 
@@ -124,6 +128,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   { ...TEAM_GROUP, items: [...TEAM_GROUP.items, { to: 'meetings', label: 'Huddle', icon: IconMeetings }] },
   MY_WORKSPACE_GROUP,
+  PRODUCTS_GROUP,
   {
     id: 'engineering-tools',
     heading: 'Toolbox',

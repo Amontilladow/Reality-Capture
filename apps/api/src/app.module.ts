@@ -59,6 +59,7 @@ import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { WorkforceModule } from './modules/workforce/workforce.module';
 import { RiskModule } from './modules/risk/risk.module';
 import { NexusModule } from './modules/nexus/nexus.module';
+import { FormaModule } from './modules/forma/forma.module';
 import { HealthModule } from './modules/health/health.module';
 import { TelemetryModule } from './modules/telemetry/telemetry.module';
 import { ContactModule } from './modules/contact/contact.module';
@@ -183,6 +184,7 @@ import gmailConfig from './config/google-gmail.config';
     EmailComposerModule,
     RiskModule,
     NexusModule,
+    FormaModule,
     ApiKeysModule,
     WebhooksModule,
     PublicApiModule,

@@ -32,7 +32,7 @@ const WORK: Record<Department, Row[]> = {
 };
 
 // Below the work rows, the same for everyone.
-const TAIL = ['library', 'team', 'my-workspace', 'engineering-tools', 'intelligence'];
+const TAIL = ['library', 'team', 'my-workspace', 'products', 'engineering-tools', 'intelligence'];
 
 export function forDepartment(groups: NavGroup[], department: Department | undefined): NavGroup[] {
   if (!department) return groups;

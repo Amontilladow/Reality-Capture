@@ -502,6 +502,20 @@
       ]
     },
     {
+      "id": "products",
+      "name": "Products",
+      "path": "/projects/products",
+      "group": "Company",
+      "purpose": "The M4OS engineering products in one place, including the FORMA slab formwork design download for Windows. FORMA results are drafts that a qualified engineer must check.",
+      "keywords": [
+        "products",
+        "forma",
+        "formwork",
+        "download forma",
+        "shuttering"
+      ]
+    },
+    {
       "id": "converter",
       "name": "Magical converter",
       "path": "/projects/converter",

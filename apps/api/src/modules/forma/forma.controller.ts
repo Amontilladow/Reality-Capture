@@ -1,0 +1,37 @@
+import { Controller, Get, Res, StreamableFile } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
+import { ok } from '../../common/http/ok-response';
+import { FormaService } from './forma.service';
+
+// Any signed-in, approved user (the global guard chain); nothing here belongs to a project or a company.
+@ApiTags('products')
+@ApiBearerAuth()
+@Controller('products/forma')
+export class FormaController {
+  constructor(private readonly forma: FormaService) {}
+
+  @Get('release')
+  @ApiOperation({ summary: 'Current FORMA release, or null when none is published' })
+  async release() {
+    return ok(await this.forma.release());
+  }
+
+  @Get('download')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Download the current FORMA release (zip)' })
+  async download(@Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const { release, stream } = await this.forma.open();
+    res.set({
+      'Cache-Control': 'private, no-store',
+      'X-Checksum-SHA256': release.sha256,
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return new StreamableFile(stream, {
+      type: 'application/zip',
+      disposition: `attachment; filename="${release.fileName}"`,
+      length: release.sizeBytes,
+    });
+  }
+}

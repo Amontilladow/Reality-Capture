@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 130" width="560" height="130" fill="none">
+  <!-- Custom Geometric FORMA Paths -->
+  <g fill="#F4F7FA">
+    <!-- F -->
+    <path d="M12 18H84V31H27V51H74V64H27V92H12V18Z"/>
+    <!-- O -->
+    <path d="M138 17C164 17 182 33 182 55C182 77 164 93 138 93C112 93 94 77 94 55C94 33 112 17 138 17ZM138 30C120 30 109 40 109 55C109 70 120 80 138 80C156 80 167 70 167 55C167 40 156 30 138 30Z"/>
+    <!-- R -->
+    <path d="M198 18H248C266 18 277 27 277 42C277 54 269 62 256 65L279 92H261L240 66H213V92H198V18ZM213 31V54H246C256 54 262 49 262 42C262 35 256 31 246 31H213Z"/>
+    <!-- M -->
+    <path d="M294 18H311L341 64L371 18H388V92H373V41L345 83H337L309 41V92H294V18Z"/>
+    <!-- A (clean solid apex without inner triangle cutout, matching approved 1000435428.jpg) -->
+    <path d="M436 18H453L490 92H473L444.5 34L416 92H399L436 18Z"/>
+  </g>
+  <!-- by M4OS endorsement -->
+  <text x="278" y="122" fill="#F4F7FA" font-family="'Space Grotesk', 'Inter', 'Segoe UI', Arial, sans-serif" font-size="24" font-weight="500" letter-spacing="2">by <tspan font-weight="700" letter-spacing="3">M4<tspan fill="#E9A51A">O</tspan>S</tspan></text>
+</svg>

@@ -53,6 +53,8 @@ const ConverterPage = lazy(() => import('./pages/ConverterPage'));
 const PdfForgePage = lazy(() => import('./pages/PdfForgePage'));
 
 const ProjectList = lazy(() => import('./pages/projects/ProjectList'));
+const ProductsPage = lazy(() => import('./pages/products/ProductsPage'));
+const FormaPage = lazy(() => import('./pages/products/FormaPage'));
 const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail'));
 const IssuesPage = lazy(() => import('./pages/issues/IssuesPage'));
 const RfisLandingPage = lazy(() => import('./pages/rfis/RfisLandingPage'));
@@ -247,6 +249,8 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/projects" element={<ProjectList />} />
+            <Route path="/projects/products" element={<ProductsPage />} />
+            <Route path="/projects/products/forma" element={<FormaPage />} />
             {/* Photos shared into M4OS from another app (VYRA's "Send to M4OS"). */}
             <Route path="/share-capture" element={<SharedCapturePage />} />
             <Route path="/projects/messages" element={<MessagesPage />} />
