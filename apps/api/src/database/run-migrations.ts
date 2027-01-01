@@ -6,6 +6,7 @@
  * Safe to run multiple times; skips already-applied migrations.
  */
 import { readdir, readFile } from 'fs/promises';
+import { sendOwnerAlert } from '../common/alerts/owner-alert';
 import { join } from 'path';
 import postgres from 'postgres';
 import * as dotenv from 'dotenv';
@@ -141,10 +142,27 @@ async function runMigrations() {
     }
   } catch (error) {
     console.error('\nMigration failed:', error);
+    await alertMigrationFailed(error);
     process.exit(1);
   } finally {
     await sql.end();
   }
+}
+
+/**
+ * Phone alert to the owner (OWNER_ALERT_NTFY_URL, see common/alerts/owner-alert.ts): Render keeps the previous version
+ * running after a failed pre-deploy, so without this a blocked release goes unnoticed. Sends only the error code or
+ * class, never the message (it can carry SQL or connection details).
+ */
+async function alertMigrationFailed(error: unknown): Promise<void> {
+  const code = (error as { code?: unknown })?.code;
+  const kind = typeof code === 'string' && /^[A-Z0-9_]{2,60}$/.test(code) ? code : error instanceof Error ? error.name : 'unknown error';
+  await sendOwnerAlert({
+    title: 'M4OS deploy blocked: database update failed',
+    message: `The pre-deploy migration failed (${kind}). The previous version keeps running. Check the engineeringos-api deploy log in Render.`,
+    priority: 'high',
+    tags: ['warning'],
+  });
 }
 
 runMigrations().catch(err => {

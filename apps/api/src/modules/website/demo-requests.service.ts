@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { OwnerAlertsService } from '../../common/alerts/owner-alerts.service';
 import { DatabaseService } from '../../database/database.service';
 import { PlatformOwnerService } from '../../common/platform-owner/platform-owner.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -38,6 +39,7 @@ export class DemoRequestsService {
     private readonly db: DatabaseService,
     private readonly owner: PlatformOwnerService,
     private readonly notifications: NotificationsService,
+    private readonly alerts?: OwnerAlertsService,
   ) {}
 
   async create(dto: DemoRequestDto): Promise<{ id: string }> {
@@ -48,6 +50,12 @@ export class DemoRequestsService {
               ${dto.message ?? null})
       RETURNING id`);
     await this.notifyOwners(row.id, dto);
+    // No visitor details: the ntfy topic is not a private channel (see owner-alert.ts). They are in M4OS.
+    this.alerts?.notify(`demo:${row.id}`, {
+      title: 'New demo request',
+      message: 'Someone asked for a demo on www.m4os.com. Details are under Platform owner > Website.',
+      tags: ['wave'],
+    });
     return { id: row.id };
   }
 

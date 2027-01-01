@@ -178,6 +178,36 @@ describe('StatusProbeService', () => {
     await expect(svc.record([{ component: 'api', ok: true, latencyMs: null }, { component: 'storage', ok: false, latencyMs: 8000 }])).resolves.toBe(true);
     expect(inserts).toEqual([['api', true, null], ['storage', false, 8000]]);
   });
+  it('alerts the owner when a component goes down and when it recovers, never on every round', () => {
+    const alerts = { notify: jest.fn() };
+    const svc = new StatusProbeService({} as never, {} as never, { get: jest.fn() } as never, {} as never, alerts as never);
+    const round = (database: boolean, api = true) => svc.alertOnChange([
+      { component: 'api', ok: api, latencyMs: null }, { component: 'database', ok: database, latencyMs: 3 },
+    ]);
+    round(true);                        // first round, all up: nothing
+    expect(alerts.notify).not.toHaveBeenCalled();
+    round(false);                       // database goes down
+    round(false);                       // still down: no repeat
+    expect(alerts.notify).toHaveBeenCalledTimes(1);
+    expect(alerts.notify.mock.calls[0][0]).toBe('status:database');
+    expect(alerts.notify.mock.calls[0][1]).toMatchObject({ title: 'M4OS down: Project data', priority: 'urgent' });
+    round(true);                        // recovers
+    expect(alerts.notify).toHaveBeenCalledTimes(2);
+    expect(alerts.notify.mock.calls[1][1]).toMatchObject({ title: 'M4OS recovered: Project data' });
+  });
+  it('alerts at once for a component that is already down on the first round after start-up', () => {
+    const alerts = { notify: jest.fn() };
+    const svc = new StatusProbeService({} as never, {} as never, { get: jest.fn() } as never, {} as never, alerts as never);
+    svc.alertOnChange([{ component: 'storage', ok: false, latencyMs: 8000 }]);
+    expect(alerts.notify).toHaveBeenCalledWith('status:storage', expect.objectContaining({ title: 'M4OS down: File storage' }));
+  });
+  it('sends no host name or error text in an alert', () => {
+    const alerts = { notify: jest.fn() };
+    const svc = new StatusProbeService({} as never, {} as never, { get: jest.fn() } as never, {} as never, alerts as never);
+    svc.alertOnChange([{ component: 'database', ok: false, latencyMs: 1 }]);
+    const { title, message } = alerts.notify.mock.calls[0][1];
+    expect(`${title} ${message}`).not.toMatch(/dpg-|\d+\.\d+\.\d+\.\d+|error/i);
+  });
 });
 
 describe('migration 140', () => {
