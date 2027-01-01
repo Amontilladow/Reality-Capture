@@ -9,7 +9,7 @@
 | R-03 | Read links take their content type from the file extension | unit tests | deployed |
 | R-04 | Sign-in and password reset handling tightened | unit tests and authentication stack suite | deployed |
 
-| R-06 | Invitation links stored as digests; tokens removed from error logs; a deactivated invitee can no longer accept; sign-in locks an address for 15 minutes after 10 failures | unit, database and stack suites | pull request open |
+| R-06 | Invitation links stored as digests; tokens removed from error logs; a deactivated invitee can no longer accept; sign-in locks an address for 15 minutes after 10 failures | unit, database and stack suites | deployed as 4c5888b; lockout verified in production, invitation changes not yet used there |
 | R-05 | Cloudflare m4os.com: minimum TLS 1.0 to 1.2; Always Use HTTPS on. Rollback: restore the previous values | TLS 1.1 refused, HTTP redirects, web and API answer | applied and verified |
 
 Deployed 2027-01-01 as commit 5f74d31. Production health and error logs were checked after the deploy. The changed behaviour itself has not been exercised with a real account in production, so none is closed.
