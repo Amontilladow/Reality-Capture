@@ -2,6 +2,7 @@ import { chunkRows } from './bulk-insert.util';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import type { TransactionSql } from 'postgres';
+import { IFC_JOB_ID_STOP_FOR_DELETE } from '@engineeringos/types';
 import type {
   IfcProcessingStage,
   IfcSpatialNodeInput,
@@ -346,6 +347,15 @@ export class IfcRepositoryService {
       WHERE id = ${modelId} AND company_id = ${companyId} AND job_id = ${jobId}
         AND status IN ('pending', 'processing')
     `);
+  }
+
+  // True once the model is deleted, or its deletion is waiting for this import to let go of the row.
+  // A plain read on purpose: an UPDATE would queue behind the waiting delete, and each would wait for the other.
+  async shouldStop(companyId: string, modelId: string): Promise<boolean> {
+    const [row] = await this.db.withTenant(companyId, (sql) => sql<{ jobId: string | null }[]>`
+      SELECT job_id FROM bim_models WHERE id = ${modelId} AND company_id = ${companyId}
+    `);
+    return !row || row.jobId === IFC_JOB_ID_STOP_FOR_DELETE;
   }
 
   async saveReport(companyId: string, modelId: string, reportText: string, reportJson: Record<string, unknown>, status: string): Promise<void> {
