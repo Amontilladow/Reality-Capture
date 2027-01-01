@@ -84,6 +84,11 @@ export function toErrorResponse(rawException: unknown, requestId?: string): { st
   };
 }
 
+// Invitation and sign-up links carry their secret in the query string; it must not reach the logs.
+export function loggableUrl(url: string): string {
+  return url.replace(/([?&](?:token|code)=)[^&]*/gi, '$1[redacted]');
+}
+
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
@@ -99,10 +104,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     // Don't log 4xx as errors: they're expected client mistakes. A database
     // refusal turned into a 4xx above is still logged, so it can be traced.
     if (status < 500 && !(exception instanceof HttpException)) {
-      this.logger.warn(`[${req.method}] ${req.url} -> ${status} ${exception instanceof Error ? exception.message : String(exception)}`);
+      this.logger.warn(`[${req.method}] ${loggableUrl(req.url)} -> ${status} ${exception instanceof Error ? exception.message : String(exception)}`);
     }
     if (status >= 500) {
-      this.logger.error(`[${req.method}] ${req.url} -> ${status}`, exception instanceof Error ? exception.stack : String(exception));
+      this.logger.error(`[${req.method}] ${loggableUrl(req.url)} -> ${status}`, exception instanceof Error ? exception.stack : String(exception));
     }
 
     res.status(status).json(body);

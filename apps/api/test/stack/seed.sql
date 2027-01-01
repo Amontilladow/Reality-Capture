@@ -13,6 +13,7 @@ INSERT INTO users (id, company_id, email, email_verified, first_name, last_name,
   ('a0000000-0000-4000-8000-000000000007', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'control@a.test',  true, 'Synthetic', 'Control',  'project_document_controller', true),
   ('a0000000-0000-4000-8000-000000000008', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'leaver@a.test',   true, 'Synthetic', 'Leaver',   'civil_engineer', true),
   ('a0000000-0000-4000-8000-000000000009', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'office@a.test',   true, 'Synthetic', 'Office',   'company_admin', true),
+  ('a0000000-0000-4000-8000-000000000010', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'guessed@a.test',  true, 'Synthetic', 'Guessed',  'civil_engineer', true),
   ('b0000000-0000-4000-8000-000000000001', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'admin@b.test',    true, 'Synthetic', 'OtherCo',  'super_admin', true);
 INSERT INTO projects (id, company_id, name, created_by) VALUES
   ('c0000000-0000-4000-8000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Synthetic Tower A', 'a0000000-0000-4000-8000-000000000001'),

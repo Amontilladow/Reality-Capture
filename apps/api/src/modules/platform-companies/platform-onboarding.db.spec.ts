@@ -35,7 +35,8 @@ d('Owner-led onboarding (real database)', () => {
   jest.spyOn(auth as never, 'issueTokens' as never).mockResolvedValue({ accessToken: 'a', refreshToken: 'r' } as never);
   jest.spyOn(auth, 'buildInvitationLink').mockImplementation((t: string) => `https://m4os.test/accept-invitation?token=${t}`);
   const sentTo: string[] = [];
-  const email = { sendInvitationEmail: async (to: string) => { sentTo.push(to); return { accepted: [to], rejected: [], messageId: 'm' }; } } as never;
+  const sentLinks: string[] = [];
+  const email = { sendInvitationEmail: async (to: string, link: string) => { sentTo.push(to); sentLinks.push(link); return { accepted: [to], rejected: [], messageId: 'm' }; } } as never;
   const owner = new PlatformCompaniesService(db, auth, email);
   const projects = new ProjectsService(db, subscription, { resolveUrls: async () => new Map() } as never, {} as never, sessionInvalidationOff());
 
@@ -106,8 +107,12 @@ d('Owner-led onboarding (real database)', () => {
   });
 
   it('the first super admin accepts the invitation and is a super admin at once, with no approval', async () => {
+    const token = sentLinks[sentTo.indexOf('boss@acme.test')].split('token=')[1];
     const [inv] = await sql`SELECT invitation_token FROM users WHERE email = 'boss@acme.test'`;
-    const accepted = await auth.acceptInvitation({ token: inv.invitationToken, firstName: 'Big', lastName: 'Boss', password: 'password-123' } as never);
+    // Only the digest is stored, and the digest is not itself a working link.
+    expect(inv.invitationToken).toMatch(/^h1:[0-9a-f]{64}$/);
+    await expect(auth.getInvitation(inv.invitationToken)).rejects.toThrow(/invalid/i);
+    const accepted = await auth.acceptInvitation({ token, firstName: 'Big', lastName: 'Boss', password: 'password-123' } as never);
     expect(accepted.user.companyRole).toBe('super_admin');
     expect(accepted.user.pendingApproval).toBe(false);
   });

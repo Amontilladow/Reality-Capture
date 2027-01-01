@@ -1,5 +1,5 @@
 import {
-  Injectable, UnauthorizedException, BadRequestException, ConflictException, Logger,
+  Injectable, Optional, UnauthorizedException, BadRequestException, ConflictException, Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -12,6 +12,8 @@ import type { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import type { SelfSignupDto } from './dto/self-signup.dto';
 import type { ResetPasswordDto } from './dto/reset-password.dto';
 import type { AuthTokens, JwtPayload, AuthenticatedUser, CompanyRole } from '@engineeringos/types';
+import { invitationTokenMatches } from './invitation-token';
+import { LoginAttemptsService } from './login-attempts.service';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 /** The users columns the sign-in paths read back (`SELECT u.*` / `RETURNING *`); the rest pass through. */
@@ -43,10 +45,15 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly email: EmailService,
+    // Always provided by Nest; optional so tests of other things need not supply it.
+    @Optional() private readonly attempts?: LoginAttemptsService,
   ) {}
 
   // ── Login ─────────────────────────────────────────────────────────────────
   async login(dto: LoginDto, ipAddress?: string, userAgent?: string): Promise<{ tokens: AuthTokens; user: AuthenticatedUser }> {
+    // Counted per address, whether or not it has an account, before any password work.
+    await this.attempts?.recordAttempt(dto.email);
+
     // Find user: email is globally unique across the platform (unique per company, but
     // we search globally so users with the same email at different companies get a clear error).
     // withSystemBypass required; there's no companyId to withTenant() by here, that's the
@@ -93,6 +100,8 @@ export class AuthService {
     // An account's state is only told to someone who knows its password.
     if (!user.isActive) throw new UnauthorizedException('Your account has been deactivated. Contact your administrator.');
     if (!user.companyActive) throw new UnauthorizedException('Your company account is inactive. Contact support.');
+
+    await this.attempts?.clear(dto.email);
 
     // Update last login timestamp (fire-and-forget; don't block the response).
     this.db.withTenant(user.companyId, sql => sql`UPDATE users SET last_login_at = NOW() WHERE id = ${user.id} AND company_id = ${user.companyId}`).catch(e =>
@@ -179,7 +188,7 @@ export class AuthService {
   async getInvitation(token: string): Promise<{ email: string; position: CompanyRole | null }> {
     const [inv] = await this.db.withSystemBypass(sql => sql`
       SELECT email, requested_company_role, company_role FROM users
-      WHERE invitation_token = ${token} AND email_verified = false AND invitation_expires_at > NOW() AND is_active = true
+      WHERE invitation_token = ANY(${invitationTokenMatches(token)}) AND email_verified = false AND invitation_expires_at > NOW() AND is_active = true
     `);
     if (!inv) throw new BadRequestException('This invitation is invalid, expired or already used. Ask your administrator to invite you again.');
     return { email: inv.email as string, position: (inv.requestedCompanyRole as CompanyRole | null) ?? null };
@@ -228,9 +237,10 @@ export class AuthService {
           ELSE COALESCE(requested_company_role, ${dto.requestedRole ?? null}::company_role_enum)
         END,
         updated_at = NOW()
-      WHERE invitation_token = ${dto.token}
+      WHERE invitation_token = ANY(${invitationTokenMatches(dto.token)})
         AND invitation_expires_at > NOW()
         AND email_verified = false
+        AND is_active = true
         AND (requested_company_role IS NOT NULL OR ${dto.requestedRole ?? null}::company_role_enum IS NOT NULL)
       RETURNING *
     `);
@@ -257,7 +267,7 @@ export class AuthService {
     // The UPDATE above matched nothing: work out why, for a clearer
     // message than one generic catch-all.
     const [existing] = await this.db.withSystemBypass(sql => sql`
-      SELECT email_verified, invitation_expires_at FROM users WHERE invitation_token = ${dto.token}
+      SELECT email_verified, invitation_expires_at, is_active FROM users WHERE invitation_token = ANY(${invitationTokenMatches(dto.token)})
     `);
     if (existing?.emailVerified) {
       throw new BadRequestException('This invitation has already been used.');
@@ -265,6 +275,7 @@ export class AuthService {
     if (existing && new Date(existing.invitationExpiresAt as string) <= new Date()) {
       throw new BadRequestException('This invitation has expired.');
     }
+    if (existing?.isActive === false) throw new BadRequestException('Invitation token is invalid.');
     if (existing) throw new BadRequestException('Choose your position to accept this invitation.');
     throw new BadRequestException('Invitation token is invalid.');
   }
@@ -413,7 +424,7 @@ export class AuthService {
     // caller doesn't know (and shouldn't need to know) which company they're in yet.
     // withSystemBypass required; see DatabaseService.withSystemBypass() and migration 052.
     const [user] = await this.db.withSystemBypass(sql => sql`
-      SELECT id, company_id FROM users
+      SELECT id, company_id, email FROM users
       WHERE password_reset_token = ${this.hashToken(dto.token)}
         AND password_reset_expires_at > NOW()
         AND is_active = true
@@ -436,6 +447,8 @@ export class AuthService {
       // Revoke all existing refresh tokens: force re-login everywhere
       await sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${user.id} AND company_id = ${user.companyId}`;
     });
+    // A new password lifts a sign-in lock.
+    await this.attempts?.clear(user.email as string);
   }
 
   // ── Get current user ──────────────────────────────────────────────────────
