@@ -144,7 +144,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
 ];
 
 // Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
-export const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }, { to: 'future-updates?tab=about', href: '/projects/future-updates?tab=about', label: 'About the Developer', icon: IconFlag }, { to: 'website', href: '/projects/website', label: 'Website', icon: IconFlag }] };
+export const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'companies', href: '/projects/companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }, { to: 'future-updates?tab=about', href: '/projects/future-updates?tab=about', label: 'About the Developer', icon: IconFlag }, { to: 'website', href: '/projects/website', label: 'Website', icon: IconFlag }] };
 
 // A 'subcontractor' project member (SubcontractorRfiAccessGuard) has
 // backend access to this project's RFI module only; every other link
@@ -194,9 +194,19 @@ export function projectNav(viewer: NavViewer, subcontractor: boolean): NavGroup[
   return forDepartment(forViewer(withReality, viewer), departmentOf(viewer.companyRole));
 }
 
+// Back to the project list, at the top of the menu wherever it shows a project's pages.
+const PROJECTS_ROW: NavGroup = { id: 'workspace', items: [{ to: '', href: '/projects', label: 'Projects', icon: IconGrid, end: true, anim: aGrid }] };
+
+/** The one menu, on every page: the project list, then the pages of the project in view (or the last one opened). */
+export function sidebarNav(viewer: NavViewer, subcontractor: boolean): NavGroup[] {
+  return [PROJECTS_ROW, ...projectNav(viewer, subcontractor)];
+}
+
 /** The Settings section pinned under the menu. Email intake is listed only while the API reports it on. */
-export function settingsNavGroup(isSuperAdmin: boolean, emailIntakeOn: boolean): NavGroup {
-  const adminItems = emailIntakeOn ? [...ADMIN_SETTINGS_ITEMS, EMAIL_INTAKE_ITEM] : ADMIN_SETTINGS_ITEMS;
+export function settingsNavGroup(isSuperAdmin: boolean, emailIntakeOn: boolean, isOwner: boolean): NavGroup {
+  // Company settings is the platform owner's alone (owner, 1 Jan 2027).
+  const own = ADMIN_SETTINGS_ITEMS.filter((i) => isOwner || i.to !== 'developer');
+  const adminItems = emailIntakeOn ? [...own, EMAIL_INTAKE_ITEM] : own;
   return {
     id: 'settings',
     heading: 'Settings',

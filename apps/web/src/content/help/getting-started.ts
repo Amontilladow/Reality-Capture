@@ -130,7 +130,7 @@ export const gettingStartedArticles: HelpArticle[] = [
       'To create something, open its own page: Issues, RFIs, QA/QC, Projects Documents Hub, My tasks or Calendar.',
       'On desktop, the sidebar is always visible on the left.',
       'On mobile or a narrow tablet, select the menu icon in the top-left header to open the sidebar as a drawer; it closes automatically once you pick a destination.',
-      'Use "All projects" at the top of a project\'s sidebar to return to your project list.',
+      'Use "Projects" at the top of the menu, to return to your project list.',
     ],
     relatedSlugs: ['selecting-a-project', 'understanding-the-projects-page'],
     keywords: ['navigation', 'sidebar', 'menu', 'mobile'],
