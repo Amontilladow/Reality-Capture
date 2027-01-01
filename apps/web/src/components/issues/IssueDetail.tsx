@@ -283,8 +283,8 @@ export function IssueDetail({
             <h1 className="font-display text-2xl font-bold tracking-tight text-ink-100 break-words">{issue.title}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-ink-300">
               {where && <span className="flex items-center gap-2"><PinIcon />{where}</span>}
-              {issue.discipline && ISSUE_DISCIPLINE_LABELS[issue.discipline] && <><span className="text-ink-500" aria-hidden="true">·</span><span>{ISSUE_DISCIPLINE_LABELS[issue.discipline]}</span></>}
-              {issue.category && <><span className="text-ink-500" aria-hidden="true">·</span><span>{ISSUE_CATEGORY_LABELS[issue.category]}</span></>}
+              {issue.discipline && ISSUE_DISCIPLINE_LABELS[issue.discipline] && <>{where && <span className="text-ink-500" aria-hidden="true">·</span>}<span>{ISSUE_DISCIPLINE_LABELS[issue.discipline]}</span></>}
+              {issue.category && <>{(where || ISSUE_DISCIPLINE_LABELS[issue.discipline]) && <span className="text-ink-500" aria-hidden="true">·</span>}<span>{ISSUE_CATEGORY_LABELS[issue.category]}</span></>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -322,10 +322,16 @@ export function IssueDetail({
             {ISSUE_STATUS_FLOW.map((s, i) => (
               <li key={s} className="flex-1 min-w-0" aria-current={i === currentStepIdx ? 'step' : undefined}>
                 <span className={`block h-1.5 rounded-full ${i < currentStepIdx ? 'bg-ok' : i === currentStepIdx ? 'bg-signal' : 'bg-ink-100/10'}`} />
-                <span className={`mt-2 block text-eyebrow truncate ${i === currentStepIdx ? 'text-ink-100 font-semibold' : 'text-ink-500'}`}>{STATUS_LABELS[s]}</span>
+                <span className={`mt-2 block text-eyebrow truncate max-sm:sr-only ${i === currentStepIdx ? 'text-ink-100 font-semibold' : 'text-ink-500'}`}>{STATUS_LABELS[s]}</span>
               </li>
             ))}
           </ol>
+        )}
+        {/* Five names do not fit across a phone, so it names the current one only. */}
+        {ISSUE_STATUS_FLOW.includes(issue.status) && (
+          <p aria-hidden="true" className="sm:hidden text-eyebrow font-semibold text-ink-100">
+            Step {currentStepIdx + 1} of {ISSUE_STATUS_FLOW.length}: {STATUS_LABELS[issue.status]}
+          </p>
         )}
 
         {closeMutation.isError && <p className="field-error">{apiErrorMessage(closeMutation.error)}</p>}

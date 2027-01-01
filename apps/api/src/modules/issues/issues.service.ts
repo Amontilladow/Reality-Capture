@@ -671,8 +671,9 @@ export class IssuesService {
     return row ? { captureId: (row.captureId as string | null) ?? undefined } : null;
   }
 
-  // Proof of the fix: something this person attached after the issue was raised, or after it was last sent back. The
-  // photos of the defect that someone else raised it with do not show the work was done.
+  // Proof of the fix, attached after the issue was raised or last sent back: a photo, video or scan by the person
+  // submitting, or a remedy PDF (a revised sequence, a new construction joint detail) from a colleague other than the
+  // person who raised it. The raiser's own attachments describe the problem, not the work done.
   private async hasCompletionProof(companyId: string, issueId: string, userId: string): Promise<boolean> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       WITH since AS (
@@ -684,9 +685,11 @@ export class IssuesService {
       SELECT 1 AS ok FROM issue_captures, since
         WHERE issue_id = ${issueId} AND company_id = ${companyId} AND added_by = ${userId} AND created_at > since.at
       UNION ALL
-      SELECT 1 FROM issue_activities, since
-        WHERE issue_id = ${issueId} AND company_id = ${companyId} AND performed_by = ${userId} AND created_at > since.at
-          AND lower(substring(attachment_name from '[^.]*$')) = ANY(${[...ISSUE_EVIDENCE_EXTENSIONS]})
+      SELECT 1 FROM issue_activities a, since
+        WHERE a.issue_id = ${issueId} AND a.company_id = ${companyId} AND a.created_at > since.at
+          AND lower(substring(a.attachment_name from '[^.]*$')) = ANY(${[...ISSUE_EVIDENCE_EXTENSIONS]})
+          AND (a.performed_by = ${userId} OR (lower(a.attachment_name) LIKE '%.pdf'
+            AND a.performed_by <> (SELECT created_by FROM issues WHERE id = ${issueId} AND company_id = ${companyId})))
       LIMIT 1
     `);
     return Boolean(row);
@@ -919,7 +922,7 @@ export class IssuesService {
       throw new BadRequestException({ code: 'CORRECTIVE_ACTION_REQUIRED', message: 'Describe the corrective action that was taken.' });
     }
     if (!(await this.hasCompletionProof(companyId, issueId, userId))) {
-      throw new BadRequestException({ code: 'EVIDENCE_REQUIRED', message: 'Attach a photo, video or scanned document of the completed work, then submit.' });
+      throw new BadRequestException({ code: 'EVIDENCE_REQUIRED', message: 'Attach a photo or video of the completed work, or the remedy document as a PDF, then submit.' });
     }
     const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET status = 'pending_verification', updated_at = NOW()

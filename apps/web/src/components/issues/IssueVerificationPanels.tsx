@@ -56,7 +56,7 @@ export function IssueCorrectiveActionCard({
           <p className="mt-2 text-sm font-medium text-ink-100 whitespace-pre-line">{latestRejection.content}</p>
         </div>
       )}
-      <p className="text-sm text-ink-300">Describe what was done to fix this. Add a photo, video or scanned document of the completed work, then submit. {issue.createdByName ?? 'The creator'} will verify it.</p>
+      <p className="text-sm text-ink-300">Describe what was done to fix this. Add a photo or video of the completed work, or the remedy as a PDF, then submit. {issue.createdByName ?? 'The creator'} will verify it.</p>
       <EvidenceUpload projectId={projectId} issueId={issueId} onUploaded={() => submitMutation.reset()} />
       <textarea className="field-input min-h-[96px]" aria-label="Corrective action taken" placeholder="What was done to fix this issue?" value={actionText} onChange={(e) => setActionText(e.target.value)} />
       <input className="field-input" aria-label="Additional comment" placeholder="Optional comment…" value={actionNote} onChange={(e) => setActionNote(e.target.value)} />

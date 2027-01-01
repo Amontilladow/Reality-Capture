@@ -124,9 +124,9 @@ export const issuesSnaggingArticles: HelpArticle[] = [
     summary: 'An issue closes when the person who raised it accepts the corrective action. Engineering roles can also close one administratively with evidence.',
     whatItDoes: 'Closes an issue in two steps: the assignee submits the corrective action, then the person who raised it accepts it (Resolved) or reopens it with a reason. Closing is final.',
     requiredPermissions: 'Accepting the work: only the person who raised the issue. Operational closure: engineering and coordination roles, managers, and anyone with the "manage_issues" project permission, which includes the Project Lead.',
-    prerequisites: ['A photo, video or scanned document of the completed work.'],
+    prerequisites: ['A photo or video of the completed work, or the remedy document as a PDF. A picture is not needed to raise an issue.'],
     steps: [
-      'The person the issue is assigned to opens it, describes what was done under "Corrective action", uploads a photo, video or scanned document of it and selects "Submit for verification".',
+      'The person the issue is assigned to opens it, describes what was done under "Corrective action", uploads a photo or video of it (or the remedy PDF, if a colleague has not already attached it) and selects "Submit for verification".',
       'The person who raised the issue opens it, checks the work and marks it Resolved. If the work is not right, they select "Reopen", write the reason and send it back.',
       'If site conditions need it closed administratively, an engineering role or a "manage_issues" holder can open "Secondary action: operational closure" and select "Close issue". This needs at least one photo, video or scanned document on the issue.',
     ],

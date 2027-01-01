@@ -29,6 +29,20 @@ describe('issue evidence', () => {
     expect((await call(client, 'POST', `/issues/${issue}/verify`, { decision: 'resolve' })).status).toBe(201);
   });
 
+  it('takes a colleague\'s remedy PDF for a problem nobody can photograph', async () => {
+    const [lead, builder, member] = [await signIn('lead@a.test'), await signIn('builder@a.test'), await signIn('member@a.test')];
+    const raised = await call(lead, 'POST', '/issues', {
+      title: 'Synthetic hot weather: change pour sequence', issueType: 'general', discipline: 'STR', deadline: '2030-01-31', assignedTo: userId(6),
+    });
+    const issue = id(raised);
+    const submit = () => call(builder, 'POST', `/issues/${issue}/submit-corrective-action`, { action: 'New construction joint' });
+    // The raiser's own PDF describes the problem.
+    expect(await attach(lead, issue, 'forecast.pdf', 'application/pdf')).toBe(201);
+    expect((await submit()).status).toBe(400);
+    expect(await attach(member, issue, 'construction-joint.pdf', 'application/pdf')).toBe(201);
+    expect((await submit()).status).toBe(201);
+  });
+
   it('is required for an operational closure too', async () => {
     const admin = await signIn('admin@a.test');
     const issue = id(await call(admin, 'POST', '/issues', { title: 'Synthetic', issueType: 'general', discipline: 'OTHER', deadline: '2030-01-31' }));
