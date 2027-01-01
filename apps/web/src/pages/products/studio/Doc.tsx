@@ -1,13 +1,16 @@
 // Project and document details, the title block every sheet carries, and the record of standard values.
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { listProjects } from '../../../lib/api/projects.api';
 import type { Std } from '../../../lib/forma/standards';
 import type { DocInfo, Edits } from '../../../lib/forma/types';
-import { FIELDS, editedBy, filled, useCompanyName, useUserName } from './docHooks';
+import { FIELDS, editedBy, filled, useCompany, useLogoUpload, useUserName } from './docHooks';
 
 /** Choosing a project fills its number and parties; every field stays editable. */
 export function DocPanel({ doc, onChange }: { doc?: DocInfo; onChange: (doc: DocInfo) => void }) {
-  const company = useCompanyName();
+  const company = useCompany();
+  const upload = useLogoUpload();
+  const [logoError, setLogoError] = useState('');
   const user = useUserName();
   const projects = useQuery({ queryKey: ['projects', 'forma'], queryFn: () => listProjects({ perPage: 200 }) }).data?.data ?? [];
   const shown = filled(doc);
@@ -27,8 +30,24 @@ export function DocPanel({ doc, onChange }: { doc?: DocInfo; onChange: (doc: Doc
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
-      <label className="fm-field fm-auto"><span>Company (from your account)</span><input readOnly value={company} /></label>
+      <label className="fm-field fm-auto"><span>Company (from your account)</span><input readOnly value={company?.name ?? ''} /></label>
       <label className="fm-field fm-auto"><span>Prepared by (you)</span><input readOnly value={user} /></label>
+      <div className="fm-field fm-wide fm-logo">
+        <span>Company logo</span>
+        {company?.logoUrl ? <img src={company.logoUrl} alt="Company logo" /> : <span className="fm-muted">None yet. Your super admin uploads it once for all reports.</span>}
+        {upload && (
+          <label className="fm-btn relative overflow-hidden">{company?.logoUrl ? 'Replace logo' : 'Upload logo'} (JPG or PNG, 2 MB)
+            <input type="file" accept=".png,.jpg,.jpeg" className="sr-only" aria-label="Company logo file" onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              setLogoError('');
+              upload(f).catch(() => setLogoError('The logo was not saved. Use a JPG or PNG of 2 MB or less.'));
+            }} />
+          </label>
+        )}
+        {logoError && <span role="alert">{logoError}</span>}
+      </div>
       {FIELDS.map(([key, label]) => (
         <label key={key} className="fm-field"><span>{label}</span>
           <input type={key === 'date' ? 'date' : 'text'} value={shown[key] ?? ''} onChange={(e) => onChange({ ...shown, [key]: e.target.value })} />
@@ -39,10 +58,10 @@ export function DocPanel({ doc, onChange }: { doc?: DocInfo; onChange: (doc: Doc
 }
 
 export function TitleBlock({ doc, element }: { doc?: DocInfo; element: string }) {
-  const company = useCompanyName();
+  const company = useCompany();
   const d = filled(doc);
   const rows: [string, string | undefined, string, string | undefined][] = [
-    ['Company', company, 'Element', element],
+    ['Company', company?.name, 'Element', element],
     ['Project', d.projectName, 'Project no.', d.projectNumber],
     ['Document no.', d.documentNumber, 'Revision', d.revision],
     ['Client', d.client, 'Consultant', d.consultant],

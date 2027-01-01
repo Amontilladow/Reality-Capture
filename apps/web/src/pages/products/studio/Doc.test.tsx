@@ -8,12 +8,12 @@ import { useAuthStore } from '../../../store/auth.store';
 import { DocPanel, SignBlock, StandardsTable, TitleBlock } from './Doc';
 import { StdNum } from './Inputs';
 
-vi.mock('../../../lib/api/client', () => ({ apiGet: () => Promise.resolve({ name: 'Example Contracting' }) }));
+vi.mock('../../../lib/api/client', () => ({ apiGet: () => Promise.resolve({ name: 'Example Contracting', logoUrl: 'https://files.test/logo.png' }), apiPost: vi.fn(), apiPut: vi.fn() }));
 vi.mock('../../../lib/api/projects.api', () => ({
   listProjects: () => Promise.resolve({ data: [{ id: 'p1', name: 'Tower A', code: 'TA-01', clientName: 'A Client', consultantName: 'A Consultant', pmcName: 'A PMC' }] }),
 }));
 
-useAuthStore.setState({ user: { firstName: 'Sam', lastName: 'Engineer' } as never });
+useAuthStore.setState({ user: { firstName: 'Sam', lastName: 'Engineer', companyRole: 'structural_engineer' } as never });
 
 const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 
@@ -34,10 +34,24 @@ describe('document details', () => {
     expect(screen.getByRole('cell', { name: '00' })).toBeTruthy();
   });
 
+  it('offers Edit to the named positions only, and logo upload to the super admin only', () => {
+    const std: Std = { key: 'a.b', label: 'Density', source: 'Code X', value: 24, standard: 25 };
+    const before = useAuthStore.getState().user;
+    for (const [companyRole, edit, logo] of [['super_admin', true, true], ['technical_manager', true, false], ['senior_structural_engineer', true, false], ['civil_engineer', false, false], ['engineering_manager', false, false]] as const) {
+      useAuthStore.setState({ user: { ...before!, companyRole } });
+      const view = wrap(<><StdNum std={std} onChange={vi.fn()} /><DocPanel onChange={vi.fn()} /></>);
+      expect(!!screen.queryByRole('button', { name: 'Edit Density' }), companyRole).toBe(edit);
+      expect(!!screen.queryByRole('button', { name: 'Use the standard Density' }), companyRole).toBe(edit);
+      expect(!!screen.queryByLabelText('Company logo file'), companyRole).toBe(logo);
+      view.unmount();
+    }
+    useAuthStore.setState({ user: before });
+  });
+
   it('keeps a standard value locked until Edit, then names who changed it', () => {
     const std: Std = { key: 'a.b', label: 'Density', source: 'Code X', value: 25, standard: 25 };
     const onChange = vi.fn();
-    render(<StdNum std={std} onChange={onChange} />);
+    wrap(<StdNum std={std} onChange={onChange} />);
     const input = screen.getByLabelText('Density') as HTMLInputElement;
     expect(input.readOnly).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Density' }));

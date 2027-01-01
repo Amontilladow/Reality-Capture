@@ -1,6 +1,8 @@
 // Names, document fields and workbook tables shared by the FORMA screens.
-import { useQuery } from '@tanstack/react-query';
-import { apiGet } from '../../../lib/api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { STANDARD_EDIT_ROLES } from '@engineeringos/types';
+import { apiGet, apiPost, apiPut } from '../../../lib/api/client';
+import { presignedUpload } from '../../../lib/api/storage-upload';
 import type { Std } from '../../../lib/forma/standards';
 import type { DocInfo, Edits } from '../../../lib/forma/types';
 import type { Table } from '../../../lib/forma/workbook';
@@ -14,8 +16,31 @@ export function useUserName(): string {
   return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Unknown user';
 }
 
+export function useCompany() {
+  return useQuery({ queryKey: ['company'], queryFn: () => apiGet<{ name: string; logoUrl?: string }>('/company') }).data;
+}
+
 export function useCompanyName(): string {
-  return useQuery({ queryKey: ['company'], queryFn: () => apiGet<{ name: string }>('/company') }).data?.name ?? '';
+  return useCompany()?.name ?? '';
+}
+
+export function useCanEditStandards(): boolean {
+  const role = useAuthStore((s) => s.user?.companyRole);
+  return !!role && STANDARD_EDIT_ROLES.includes(role);
+}
+
+/** Super admin only (the server enforces it): store the company logo and show it at once. */
+export function useLogoUpload(): ((file: File) => Promise<void>) | null {
+  const isSuperAdmin = useAuthStore((s) => s.user?.companyRole === 'super_admin');
+  const queries = useQueryClient();
+  if (!isSuperAdmin) return null;
+  return async (file) => {
+    await presignedUpload(file, {
+      requestUrl: () => apiPost<{ uploadUrl: string; storageKey: string }>('/company/logo/upload-url', { filename: file.name, sizeBytes: file.size }),
+      register: (storageKey) => apiPut('/company/logo', { storageKey }),
+    });
+    await queries.invalidateQueries({ queryKey: ['company'] });
+  };
 }
 
 export const FIELDS: [keyof DocInfo, string][] = [

@@ -128,6 +128,8 @@
 .fm-sheet-head img { width: 160px; }
 .fm-sheet table { width: 100%; border-collapse: collapse; }
 .fm-sheet :is(th, td) { border: 1px solid #b9c4cf; padding: 4px 8px; text-align: left; vertical-align: top; }
+.fm-sheet .fm-company-logo { margin-left: auto; width: auto; max-width: 160px; max-height: 48px; object-fit: contain; }
+.fm-logo img { max-width: 160px; max-height: 48px; object-fit: contain; background: #fff; padding: 4px; align-self: flex-start; }
 .fm-sheet .fm-title { margin-bottom: 8px; }
 .fm-sheet .fm-elevation { max-height: 130mm; width: 100%; margin: 8px 0; }
 .fm-sheet p { max-width: none; }

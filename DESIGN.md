@@ -117,3 +117,6 @@ statics. Panel systems are tied at listed levels; walers and panel spans for tha
   and the date, resets the affected confirmation, and is listed in the report and the workbook. Violet marks a
   standard value, orange an edited one, teal the user's input, dashed amber an example figure still to replace.
 - The record is kept in the design file on the user's device. It is a record for the reviewer, not a tamper-proof audit log.
+- Only `STANDARD_EDIT_ROLES` (super admin, technical manager, structural and senior structural engineer) see Edit.
+  The check is in the browser, where the calculation runs.
+- The company logo on report sheets is uploaded by the super admin (`PUT /company/logo`, JPG or PNG up to 2 MB).

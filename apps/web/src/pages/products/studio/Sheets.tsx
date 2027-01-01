@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import type { DocInfo } from '../../../lib/forma/types';
 import { FORMA_ART } from '../brand';
 import { SignBlock, TitleBlock } from './Doc';
+import { useCompany } from './docHooks';
 
 export interface Sheet {
   title: string;
@@ -10,6 +11,7 @@ export interface Sheet {
 
 /** White A4 sheets over the page. "Print" gives a vector PDF from the browser. */
 export function Sheets({ name, doc, result, sheets, onClose }: { name: string; doc?: DocInfo; result: string; sheets: Sheet[]; onClose: () => void }) {
+  const logo = useCompany()?.logoUrl;
   return createPortal(
     <div className="fm fm-report" role="dialog" aria-modal="true" aria-label="Drawing and calculation report">
       <div className="fm-report-bar">
@@ -21,6 +23,7 @@ export function Sheets({ name, doc, result, sheets, onClose }: { name: string; d
           <header className="fm-sheet-head">
             <img src={FORMA_ART.horizontalLight} alt="FORMA by M4OS" />
             <h2>{s.title}</h2>
+            {logo && <img className="fm-company-logo" src={logo} alt="Company logo" />}
           </header>
           <TitleBlock doc={doc} element={name} />
           <SignBlock doc={doc} />

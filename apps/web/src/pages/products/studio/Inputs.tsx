@@ -4,7 +4,7 @@ import { readDxfOutlines, toSlab, type Outline } from '../../../lib/forma/dxf';
 import { PROFILES } from '../../../lib/forma/profiles';
 import { newProject } from '../../../lib/forma/presets';
 import { applyStandard, slabStandards, type Std } from '../../../lib/forma/standards';
-import { useUserName } from './docHooks';
+import { useCanEditStandards, useUserName } from './docHooks';
 import type { BackProp, Beam, Confirmable, Edits, Member, ProfileId, Project, Pt } from '../../../lib/forma/types';
 
 type Change = (next: Partial<Project>) => void;
@@ -29,6 +29,7 @@ export function StdNum({ std, edits, onChange, step = 0.01 }: { std: Std; edits?
   const [text, setText] = useState<string | null>(null);
   const edited = std.value !== std.standard;
   const by = edits?.[std.key]?.by;
+  const allowed = useCanEditStandards();
   return (
     <div className={`fm-field fm-wide ${edited ? 'fm-edited' : 'fm-std'}`}>
       <span>{std.label}<em className="fm-tag">{edited ? (by ? `Edited by ${by}` : 'Edited') : std.source}</em></span>
@@ -36,16 +37,22 @@ export function StdNum({ std, edits, onChange, step = 0.01 }: { std: Std; edits?
         <input type="number" inputMode="decimal" aria-label={std.label} step={step} readOnly={!open} value={text ?? String(Math.round(std.value * 1e4) / 1e4)}
           onChange={(e) => { setText(e.target.value); const v = e.target.valueAsNumber; if (Number.isFinite(v)) onChange(std, v); }}
           onBlur={() => setText(null)} />
-        <button type="button" className="fm-btn" aria-label={`${open ? 'Lock' : 'Edit'} ${std.label}`} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</button>
-        {edited && <button type="button" className="fm-btn" aria-label={`Use the standard ${std.label}`} onClick={() => { setText(null); setOpen(false); onChange(std, std.standard); }}>Use {std.standard}</button>}
+        {allowed && <button type="button" className="fm-btn" aria-label={`${open ? 'Lock' : 'Edit'} ${std.label}`} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</button>}
+        {allowed && edited && <button type="button" className="fm-btn" aria-label={`Use the standard ${std.label}`} onClick={() => { setText(null); setOpen(false); onChange(std, std.standard); }}>Use {std.standard}</button>}
       </div>
     </div>
   );
 }
 
-export const Legend = () => (
-  <p className="fm-legend"><span className="fm-key">Your input</span><span className="fm-key fm-key-std">From a standard (locked)</span><span className="fm-key fm-key-edited">Edited</span><span className="fm-key fm-key-example">Example, replace</span></p>
-);
+export function Legend() {
+  const allowed = useCanEditStandards();
+  return (
+    <>
+      <p className="fm-legend"><span className="fm-key">Your input</span><span className="fm-key fm-key-std">From a standard (locked)</span><span className="fm-key fm-key-edited">Edited</span><span className="fm-key fm-key-example">Example, replace</span></p>
+      {!allowed && <p className="fm-legend fm-muted">Only technical managers, structural engineers and the super admin can edit standard values.</p>}
+    </>
+  );
+}
 
 export function List({ label, value, onChange }: { label: string; value: number[]; onChange: (v: number[]) => void }) {
   const [text, setText] = useState<string | null>(null);
@@ -220,6 +227,7 @@ export function DesignInputs({ project, change }: { project: Project; change: Ch
   const member = (key: 'joists' | 'bearers', i: number, next: Partial<Member>) => change({ [key]: project[key].map((m, j) => (j === i ? { ...m, ...next } : m)) });
   const { plywood, props } = project;
   const me = useUserName();
+  const mayEdit = useCanEditStandards();
   const base = newProject();
   const pre = (confirmed: boolean, v: number | undefined) => (confirmed ? undefined : v);
   const std = (s: Std, step?: number) => <StdNum key={s.key} std={s} edits={project.edits} step={step} onChange={(x, v) => change(applyStandard(project, x, v, me))} />;
@@ -228,7 +236,7 @@ export function DesignInputs({ project, change }: { project: Project; change: Ch
     <>
       <Group title="Design basis">
         <label className="fm-field fm-wide"><span>Standard</span>
-          <select value={project.profile} onChange={(e) => change({ profile: e.target.value as ProfileId, basis: { confirmed: false, source: '' }, profileEdits: undefined, edits: project.edits?.gammaConcrete ? { gammaConcrete: project.edits.gammaConcrete } : {} })}>
+          <select value={project.profile} disabled={!mayEdit && !!Object.keys(project.profileEdits ?? {}).length} onChange={(e) => change({ profile: e.target.value as ProfileId, basis: { confirmed: false, source: '' }, profileEdits: undefined, edits: project.edits?.gammaConcrete ? { gammaConcrete: project.edits.gammaConcrete } : {} })}>
             {Object.entries(PROFILES).map(([id, p]) => <option key={id} value={id}>{p.title}</option>)}
           </select>
         </label>

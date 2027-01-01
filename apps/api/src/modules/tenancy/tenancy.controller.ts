@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Patch, Put, Body } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { TenancyService } from './tenancy.service';
@@ -6,7 +6,11 @@ import { RegisterCompanyDto } from './dto/register-company.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import type { AuthenticatedUser } from '@engineeringos/types';
+import { fileExtensionOf, type AuthenticatedUser } from '@engineeringos/types';
+import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy, isStorageKeyOwnedBy } from '../storage/storage-ownership';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { CompanyLogoDto, CompanyLogoUploadUrlDto } from './dto/company-logo.dto';
 import { ok } from '../../common/http/ok-response';
 import { PlatformOwnerService } from '../../common/platform-owner/platform-owner.service';
 
@@ -16,10 +20,19 @@ export const OWNER_ONLY_COMPANY_FIELDS = [
   'plan', 'planTier', 'planName', 'subscriptionStatus', 'storageUsedBytes', 'storageLimitBytes',
 ] as const;
 
+// The company logo is printed on reports. Its key lives in companies.settings; the "project" segment of the key is
+// the fixed word below. Because PATCH settings accepts any field, the key is checked again before it is ever signed.
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+const LOGO_SLOT = 'company';
+
 @ApiTags('company')
 @Controller('company')
 export class TenancyController {
-  constructor(private readonly tenancy: TenancyService, private readonly owner: PlatformOwnerService) {}
+  constructor(
+    private readonly tenancy: TenancyService,
+    private readonly owner: PlatformOwnerService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Public()
   // Unauthenticated tenant + admin-account creation: same 10/min bucket as
@@ -49,10 +62,35 @@ export class TenancyController {
   @ApiOperation({ summary: 'Get current company details (plan and usage fields for the Platform Owner only)' })
   async getCompany(@CurrentUser() u: AuthenticatedUser) {
     const company = (await this.tenancy.findById(u.companyId)) as Record<string, unknown>;
+    const key = (company.settings as { logoStorageKey?: unknown } | null | undefined)?.logoStorageKey;
+    if (isStorageKeyOwnedBy(key, u.companyId, LOGO_SLOT, ['branding'])) company.logoUrl = await this.storage.getReadUrl(key as string);
     if (await this.owner.isPlatformOwner(u)) return ok(company);
     const visible = { ...company };
     for (const f of OWNER_ONLY_COMPANY_FIELDS) delete visible[f];
     return ok(visible);
+  }
+
+  @Post('logo/upload-url')
+  @ApiBearerAuth()
+  @Roles('super_admin')
+  @ApiOperation({ summary: 'Get an upload link for the company logo (JPG or PNG, 2 MB)' })
+  async logoUploadUrl(@CurrentUser() u: AuthenticatedUser, @Body() dto: CompanyLogoUploadUrlDto) {
+    const ext = fileExtensionOf(dto.filename);
+    if (!['jpg', 'jpeg', 'png'].includes(ext)) throw new BadRequestException('The logo must be a JPG or PNG image.');
+    if (dto.sizeBytes > LOGO_MAX_BYTES) throw new BadRequestException('The logo must be 2 MB or smaller.');
+    const key = this.storage.generateKey(u.companyId, LOGO_SLOT, 'branding', dto.filename);
+    return ok(await this.storage.getUploadUrl(key, ext === 'png' ? 'image/png' : 'image/jpeg', dto.sizeBytes));
+  }
+
+  @Put('logo')
+  @ApiBearerAuth()
+  @Roles('super_admin')
+  @ApiOperation({ summary: 'Save the uploaded company logo' })
+  async saveLogo(@CurrentUser() u: AuthenticatedUser, @Body() dto: CompanyLogoDto) {
+    assertStorageKeyOwnedBy(dto.storageKey, u.companyId, LOGO_SLOT, ['branding']);
+    await verifyUploadedSize(this.storage, dto.storageKey, LOGO_MAX_BYTES, { noun: 'image', before: 'saving', limitFor: 'a logo' });
+    await this.tenancy.updateSettings(u.companyId, { logoStorageKey: dto.storageKey });
+    return ok({ logoUrl: await this.storage.getReadUrl(dto.storageKey) });
   }
 
   @Patch('settings')
