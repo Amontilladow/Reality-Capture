@@ -43,7 +43,9 @@ export default function BimTab({ projectId }: { projectId: string }) {
     void client.invalidateQueries({ queryKey: ['nexus-groups', projectId] });
     return 'Discipline saved.';
   });
-  const assign = useNexusAction(projectId, (buildingId: string | null) => nexus.setBuilding(projectId, modelId, buildingId), () => 'Building saved.');
+  const assign = useNexusAction(projectId, (buildingId: string | null) => nexus.setBuilding(projectId, modelId, buildingId),
+    // Only once saved: drop the filter so the model just moved stays on screen.
+    () => { setBuilding(''); return 'Building saved.'; });
   // Stage lists switched off in the view, for example paint, to reach the surface behind it.
   const [hiddenGroups, setHiddenGroups] = useState<string[]>([]);
   const hidden = useMemo(() => (elementGroups.data?.elements ?? []).filter(([, g]) => hiddenGroups.includes(g)).map(([guid]) => guid), [elementGroups.data, hiddenGroups]);
@@ -160,8 +162,8 @@ export default function BimTab({ projectId }: { projectId: string }) {
       )}>
         <div className="flex flex-wrap gap-2">
           {named.length > 0 && (
-            <select aria-label="Building of this model" className="field-input w-64" value={model.buildingId ?? ''}
-              onChange={(e) => { if (building) setBuilding(e.target.value || 'none'); setChosen(modelId); assign.mutate(e.target.value || null); }}>
+            <select aria-label="Building of this model" className="field-input w-64" value={model.buildingId ?? ''} disabled={!canManage || assign.isPending}
+              onChange={(e) => { setChosen(modelId); assign.mutate(e.target.value || null); }}>
               <option value="">No building</option>
               {named.map((b) => <option key={b.buildingId} value={b.buildingId!}>{b.name}</option>)}
             </select>
