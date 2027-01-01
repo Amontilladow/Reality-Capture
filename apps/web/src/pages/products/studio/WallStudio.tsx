@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { saveBlob } from '../../../lib/api/blob';
-import { designWall, newWall, wallDxf, wallQuantities, wallXlsx, type Section, type Wall, type WallDesign } from '../../../lib/forma/wall';
+import { designWall, newWall, unitWeightCoefficient, wallDxf, wallQuantities, wallXlsx, type Section, type Wall, type WallDesign } from '../../../lib/forma/wall';
 import { FORMA_ART, useFormaFavicon } from '../brand';
 import { ChecksTable, Summary } from './ChecksTable';
 import { Confirm, Group, List, Num } from './Inputs';
@@ -15,7 +15,7 @@ const KINDS = { double: 'Double-sided wall', single: 'Single-sided wall', column
 /** A saved file is accepted only if every block the engine reads is there. */
 function parse(text: string): Wall {
   const w = JSON.parse(text) as Wall;
-  if (!(w && typeof w.name === 'string' && w.kind in KINDS && w.pressure && w.materials?.plywood && w.materials.girder && w.materials.waler && Array.isArray(w.layout?.walerHeights) && w.hardware && w.wind)) {
+  if (!(w && typeof w.name === 'string' && w.kind in KINDS && w.pressure && w.materials?.plywood && w.materials.girder && w.materials.waler && w.materials.bearing && typeof w.pressure.cc === 'number' && typeof w.wind?.minTopLoad === 'number' && Array.isArray(w.layout?.walerHeights) && w.hardware && w.wind)) {
     throw new Error('This file is not a FORMA wall or column.');
   }
   return w;
@@ -142,17 +142,21 @@ export default function WallStudio() {
             <label className="fm-field fm-wide"><span>Method</span>
               <select value={p.method} onChange={(e) => block('pressure', { method: e.target.value as Wall['pressure']['method'] })}>
                 <option value="ciria">CIRIA Report 108</option>
+                <option value="aci">ACI 347</option>
                 <option value="liquid">Full liquid head</option>
                 <option value="given">Value given by the engineer</option>
               </select>
             </label>
-            {p.method === 'ciria' && <>
+            {(p.method === 'ciria' || p.method === 'aci') && <>
               <Num label="Rate of rise (m/h)" value={p.rate} step={0.1} onChange={(v) => block('pressure', { rate: v })} />
               <Num label="Concrete temperature (°C)" value={p.temperature} step={1} onChange={(v) => block('pressure', { temperature: v })} />
-              <Num label="Mix coefficient C2" value={p.c2} step={0.15} onChange={(v) => block('pressure', { c2: v })} />
+              {p.method === 'ciria'
+                ? <Num label="Mix coefficient C2" value={p.c2} step={0.15} onChange={(v) => block('pressure', { c2: v })} />
+                : <Num label="Chemistry coefficient Cc" value={p.cc} step={0.2} onChange={(v) => block('pressure', { cc: v })} />}
             </>}
             {p.method === 'given' && <Num label="Design pressure (kN/m²)" value={p.given} step={5} onChange={(v) => block('pressure', { given: v })} />}
             <Num label="Concrete density (kN/m³)" value={p.density} step={0.5} onChange={(v) => block('pressure', { density: v })} />
+            {p.method === 'aci' && <p className="text-sm fm-muted fm-wide">Unit weight coefficient Cw {unitWeightCoefficient(p.density).toFixed(2)}.</p>}
             {d && <p className="text-sm fm-muted fm-wide">Design pressure {d.max.toFixed(1)} kN/m², reached {d.depth.toFixed(2)} m below the top of the pour.</p>}
             <Confirm value={p} onChange={confirm('pressure')} />
           </Group>
@@ -167,6 +171,9 @@ export default function WallStudio() {
             {section('plywood', 'Plywood (per metre width)', '/m')}
             {section('girder', 'Girder')}
             {section('waler', 'Waler')}
+            <Num label="Girder flange width (mm)" value={m.bearing.girderWidth} step={5} onChange={(v) => block('materials', { bearing: { ...m.bearing, girderWidth: v } })} />
+            <Num label="Waler contact width (mm)" value={m.bearing.walerContact} step={5} onChange={(v) => block('materials', { bearing: { ...m.bearing, walerContact: v } })} />
+            <Num label="Allowable crushing (N/mm²)" value={m.bearing.allowable} step={0.1} onChange={(v) => block('materials', { bearing: { ...m.bearing, allowable: v } })} />
             <Num label="Deflection limit, span /" value={m.deflRatio} step={10} onChange={(v) => block('materials', { deflRatio: v })} />
             <Confirm value={m} onChange={confirm('materials')} />
           </Group>}
@@ -188,6 +195,7 @@ export default function WallStudio() {
           {!single && <Group title="Wind and props">
             <Num label="Wind speed (m/s)" value={wind.speed} step={1} onChange={(v) => block('wind', { speed: v })} />
             <Num label="Force coefficient" value={wind.forceCoeff} step={0.1} onChange={(v) => block('wind', { forceCoeff: v })} />
+            <Num label="Minimum load at top (kN/m)" value={wind.minTopLoad} step={0.1} onChange={(v) => block('wind', { minTopLoad: v })} />
             <Num label="Prop head height (m)" value={wind.propHeight} step={0.1} onChange={(v) => block('wind', { propHeight: v })} />
             <Num label="Prop angle to base (°)" value={wind.propAngle} step={5} onChange={(v) => block('wind', { propAngle: v })} />
             {!column && <Num label="Prop spacing (m)" value={wind.propSpacing} step={0.1} onChange={(v) => block('wind', { propSpacing: v })} />}
@@ -223,12 +231,12 @@ export default function WallStudio() {
             <h3>Design basis</h3>
             <table><tbody>
               <tr><th>Element</th><td>{KINDS[w.kind]}, {column ? `${w.length} × ${w.side} m` : `${w.length} m long`}, pour {w.pourHeight} m in a {w.formHeight} m form</td></tr>
-              <tr><th>Pressure</th><td>{d.max.toFixed(1)} kN/m² from {d.depth.toFixed(2)} m below the top ({p.method === 'ciria' ? `CIRIA 108: ${p.rate} m/h, ${p.temperature} °C, C2 ${p.c2}` : p.method === 'liquid' ? 'full liquid head' : 'value given by the engineer'}); {d.thrust.toFixed(1)} kN per metre of face</td></tr>
+              <tr><th>Pressure</th><td>{d.max.toFixed(1)} kN/m² from {d.depth.toFixed(2)} m below the top ({p.method === 'ciria' ? `CIRIA 108: ${p.rate} m/h, ${p.temperature} °C, C2 ${p.c2}` : p.method === 'aci' ? `ACI 347: ${p.rate} m/h, ${p.temperature} °C, Cc ${p.cc}, Cw ${unitWeightCoefficient(p.density).toFixed(2)}` : p.method === 'liquid' ? 'full liquid head' : 'value given by the engineer'}); {d.thrust.toFixed(1)} kN per metre of face</td></tr>
               {girder && <tr><th>Layout</th><td>Girders at {l.girderSpacing} m; walers at {l.walerHeights.join(', ')} m carrying {d.walerLoads.map((v) => v.toFixed(1)).join(', ')} kN/m</td></tr>}
               {([['Pressure data', p], ...(girder ? [['Materials', m]] as const : []), ['Ratings', h], ...(single ? [] : [['Wind', wind]] as const)] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{v.confirmed && v.source.trim() ? `Confirmed: ${v.source}` : `UNCONFIRMED. ${v.source}`}</td></tr>)}
             </tbody></table>
             <h3>Method</h3>
-            <p>Permissible (working) values. Pressure is liquid from the top of the pour down to the maximum, then constant. Plywood as an interior span. The girder is solved as a continuous beam on the waler levels under that pressure, and its reactions load the walers. {single ? 'One-sided frames: the anchor line passes through the front foot, so the rear foot holds the overturning moment and the anchor takes the horizontal force.' : 'Ties take the pressure; push-pull props take the wind on the whole face, moments about the base.'}</p>
+            <p>Permissible (working) values. Pressure is liquid from the top of the pour down to the maximum, then constant. Plywood as an interior span. The girder is solved as a continuous beam on the waler levels under that pressure, and its reactions load the walers. {single ? 'One-sided frames: the anchor line passes through the front foot, so the rear foot holds the overturning moment and the anchor takes the horizontal force.' : 'Ties take the pressure; push-pull props take the larger of wind on the whole face (at least 0.72 kPa) and the minimum line load at the top, moments about the base.'}</p>
             <h3>Checks</h3>
             {checks}
           </> },

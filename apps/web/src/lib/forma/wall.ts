@@ -28,11 +28,11 @@ export interface Wall {
   length: number;
   /** Shorter column side (m). */
   side: number;
-  pressure: Confirmable & { method: 'ciria' | 'given' | 'liquid'; rate: number; temperature: number; c2: number; density: number; given: number };
-  materials: Confirmable & { plywood: Section; girder: Section; waler: Section; deflRatio: number };
+  pressure: Confirmable & { method: 'ciria' | 'aci' | 'given' | 'liquid'; rate: number; temperature: number; c2: number; cc: number; density: number; given: number };
+  materials: Confirmable & { plywood: Section; girder: Section; waler: Section; deflRatio: number; bearing: { girderWidth: number; walerContact: number; allowable: number } };
   layout: { girderSpacing: number; walerHeights: number[]; tieSpacing: number };
   hardware: Confirmable & { tie: number; panelPressure: number; anchor: number; anchorAngle: number; frameBase: number; frameSpacing: number; slabReaction: number; prop: number };
-  wind: Confirmable & { speed: number; forceCoeff: number; propHeight: number; propAngle: number; propSpacing: number };
+  wind: Confirmable & { speed: number; forceCoeff: number; minTopLoad: number; propHeight: number; propAngle: number; propSpacing: number };
 }
 
 const unconfirmed = (source: string) => ({ confirmed: false, source });
@@ -41,17 +41,24 @@ export function newWall(kind: Wall['kind'] = 'double'): Wall {
   const column = kind === 'column';
   return {
     name: column ? 'New column' : 'New wall', kind, facing: 'girder', pourHeight: 3.6, formHeight: 3.75, length: column ? 0.9 : 7.2, side: 0.5,
-    pressure: { method: 'ciria', rate: column ? 3 : 1.5, temperature: 30, c2: 0.45, density: 25, given: 40, ...unconfirmed('') },
+    pressure: { method: 'ciria', rate: column ? 3 : 1.5, temperature: 30, c2: 0.45, cc: 1.2, density: 25, given: 40, ...unconfirmed('') },
     materials: {
       plywood: { name: 'Plywood 18 mm', M: 0.78, Q: 16.5, EI: 3.28 },
       girder: { name: 'Timber girder 240', M: 7, Q: 14, EI: 800 },
       waler: { name: 'Steel waler, twin U100', M: 11.5, Q: 116, EI: 865 },
-      deflRatio: 270, ...unconfirmed('Indicative values; replace with the supplier data'),
+      deflRatio: 270, bearing: { girderWidth: 80, walerContact: 100, allowable: 2.5 }, ...unconfirmed('Indicative values; replace with the supplier data'),
     },
     layout: { girderSpacing: column ? 0.25 : 0.3, walerHeights: column ? [0.35, 1.15, 2.05, 3] : [0.45, 1.65, 2.9], tieSpacing: 1.2 },
     hardware: { tie: 90, panelPressure: 60, anchor: 150, anchorAngle: 45, frameBase: 2.5, frameSpacing: 0.9, slabReaction: 0, prop: 15, ...unconfirmed('Indicative ratings; replace with the supplier data') },
-    wind: { speed: 25, forceCoeff: 1.3, propHeight: 2.7, propAngle: 60, propSpacing: 2.4, ...unconfirmed('') },
+    wind: { speed: 25, forceCoeff: 1.3, minTopLoad: 1.5, propHeight: 2.7, propAngle: 60, propSpacing: 2.4, ...unconfirmed('') },
   };
+}
+
+/** ACI 347 unit weight coefficient, from the density in kg/m3. */
+export function unitWeightCoefficient(density: number): number {
+  const kg = (density * 1000) / 9.81;
+  if (kg < 2240) return Math.max(0.5 * (1 + kg / 2320), 0.8);
+  return kg <= 2400 ? 1 : kg / 2320;
 }
 
 /** Maximum fresh concrete pressure (kN/m2) and the depth at which it is reached. */
@@ -65,6 +72,17 @@ export function concretePressure(w: Wall): { max: number; depth: number } {
     const c1r = (w.kind === 'column' ? 1.5 : 1) * Math.sqrt(rate);
     const K = (36 / (temperature + 16)) ** 2;
     if (c1r < w.formHeight) max = Math.min(density * (c1r + c2 * K * Math.sqrt(w.formHeight - c1r)), liquid);
+  }
+  if (method === 'aci') {
+    // ACI 347 SI equations. A column has no plan side over 2 m; faster wall pours are taken as liquid.
+    const column = w.kind === 'column' && w.length <= 2;
+    const T = temperature + 17.8;
+    if (column || rate <= 4.5) {
+      const Cw = unitWeightCoefficient(density);
+      const slow = column || (rate < 2.1 && w.pourHeight <= 4.2);
+      const base = slow ? 7.2 + (785 * rate) / T : 7.2 + 1156 / T + (244 * rate) / T;
+      max = Math.min(Math.max(Cw * w.pressure.cc * base, 30 * Cw), liquid);
+    }
   }
   return { max, depth: max / density };
 }
@@ -97,9 +115,9 @@ export function validateWall(w: Wall): string[] {
   if (!within(w.pourHeight, 0.5, 12) || !within(w.formHeight, w.pourHeight, 12)) e.push('Pour height 0.5 to 12 m, and the form at least as high as the pour.');
   if (!within(w.length, 0.2, 100) || (w.kind === 'column' && !within(w.side, 0.15, w.length))) e.push('Check the wall length or column sides; the second side is the shorter one.');
   const p = w.pressure;
-  if (!within(p.density, 15, 40) || !within(p.rate, 0.1, 30) || !within(p.temperature, 5, 45) || !within(p.c2, 0.3, 0.6) || !within(p.given, 1, 200)) e.push('Check the concrete: density, rate of rise 0.1 to 30 m/h, temperature 5 to 45 °C, C2 0.3 to 0.6.');
+  if (!within(p.density, 15, 40) || !within(p.rate, 0.1, 30) || !within(p.temperature, 5, 45) || !within(p.c2, 0.3, 0.6) || !within(p.cc, 1, 1.4) || !within(p.given, 1, 200)) e.push('Check the concrete: density, rate of rise 0.1 to 30 m/h, temperature 5 to 45 °C, C2 0.3 to 0.6, Cc 1.0 to 1.4.');
   const m = w.materials;
-  if ([m.plywood, m.girder, m.waler].some((s) => !(s.M > 0 && s.Q > 0 && s.EI > 0)) || !within(m.deflRatio, 100, 1000)) e.push('Every section needs positive capacities and stiffness.');
+  if ([m.plywood, m.girder, m.waler].some((s) => !(s.M > 0 && s.Q > 0 && s.EI > 0)) || !within(m.deflRatio, 100, 1000) || !(m.bearing.girderWidth > 0 && m.bearing.walerContact > 0 && m.bearing.allowable > 0)) e.push('Every section needs positive capacities and stiffness.');
   if (w.facing === 'girder') {
     const h = w.layout.walerHeights;
     if (!within(w.layout.girderSpacing, 0.1, 1) || h.length < 2 || h.length > 12 || h.some((z, i) => !within(z, 0, w.formHeight) || (i > 0 && z - h[i - 1] < 0.1))) e.push('Give 2 to 12 waler heights, rising, within the form, and girders 0.1 to 1 m apart.');
@@ -109,7 +127,7 @@ export function validateWall(w: Wall): string[] {
   const k = w.hardware;
   if (![k.tie, k.panelPressure, k.anchor, k.prop].every((v) => v > 0) || !within(k.anchorAngle, 20, 70) || !within(k.frameBase, 0.5, 8) || !within(k.frameSpacing, 0.3, 3) || !(k.slabReaction >= 0)) e.push('Check the tie, anchor, frame and prop ratings.');
   const v = w.wind;
-  if (!within(v.speed, 0, 80) || !within(v.forceCoeff, 0.5, 2.5) || !within(v.propHeight, 0.5, w.formHeight) || !within(v.propAngle, 20, 75) || !within(v.propSpacing, 0.5, 6)) e.push('Check the wind and push-pull prop inputs.');
+  if (!within(v.speed, 0, 80) || !within(v.forceCoeff, 0.5, 2.5) || !within(v.minTopLoad, 0, 20) || !within(v.propHeight, 0.5, w.formHeight) || !within(v.propAngle, 20, 75) || !within(v.propSpacing, 0.5, 6)) e.push('Check the wind and push-pull prop inputs.');
   return e;
 }
 
@@ -126,7 +144,8 @@ export function designWall(w: Wall): WallDesign | { errors: string[] } {
   const skip = (group: string, name: string, detail: string) => checks.push({ group, name, detail, status: 'NOT CHECKED' });
 
   const thrust = max * (w.pourHeight - depth) + (max * depth) / 2;
-  if (w.pressure.method === 'ciria') add('Pressure', `Pour rate not above ${w.pressure.rate} m/h at ${w.pressure.temperature} °C or warmer`, undefined, false, `Design pressure ${max.toFixed(1)} kN/m² holds only while the pour is controlled to this (about ${(w.pourHeight / w.pressure.rate).toFixed(1)} h for the lift).`, 'REVIEW');
+  if (w.pressure.method === 'aci') add('Pressure', 'ACI 347 conditions', undefined, false, 'Valid for slump up to 175 mm and internal vibration no deeper than 1.2 m. Pumping from the base needs full liquid head plus surge.', 'REVIEW');
+  if (w.pressure.method === 'ciria' || w.pressure.method === 'aci') add('Pressure', `Pour rate not above ${w.pressure.rate} m/h at ${w.pressure.temperature} °C or warmer`, undefined, false, `Design pressure ${max.toFixed(1)} kN/m² holds only while the pour is controlled to this (about ${(w.pourHeight / w.pressure.rate).toFixed(1)} h for the lift).`, 'REVIEW');
 
   let walerLoads: number[] = [];
   let tieLoad = 0;
@@ -152,6 +171,9 @@ export function designWall(w: Wall): WallDesign | { errors: string[] } {
     if (girder.reactions.some((r) => r < -1e-6)) add('Girders', 'A waler level is in tension', undefined, false, 'A girder lifts off one waler: move the waler heights.', 'REVIEW');
 
     const line = Math.max(...walerLoads);
+    const stress = (line * s * 1000) / (mat.bearing.girderWidth * mat.bearing.walerContact);
+    add('Walers', 'Crushing where the girder bears on the waler', stress / mat.bearing.allowable, confirmed(mat),
+      `${(line * s).toFixed(1)} kN on ${mat.bearing.girderWidth} × ${mat.bearing.walerContact} mm: ${stress.toFixed(2)} of ${mat.bearing.allowable} N/mm²`);
     const L = layout.tieSpacing;
     let M: number, d: number;
     if (column) {
@@ -188,11 +210,12 @@ export function designWall(w: Wall): WallDesign | { errors: string[] } {
     skip('Frames', 'Anchor embedment, concrete breakout and strength at loading', 'Design the cast-in anchor for tension, shear and edge distance.');
     skip('Frames', 'Frame members, end stop, bracing between frames and climbing lifts', 'Use the supplier design for the actual frame arrangement.');
   } else {
-    // Wind on the whole face, held at the prop height, moments about the base.
-    const q = windPressure(wind.speed) * wind.forceCoeff;
-    const horizontal = (q * w.formHeight * (w.formHeight / 2) * (column ? w.length : wind.propSpacing)) / wind.propHeight;
+    // Wind on the whole face (at least 0.72 kPa) or a line load at the top, whichever overturns more; held at the prop height.
+    const q = Math.max(windPressure(wind.speed) * wind.forceCoeff, 0.72);
+    const moment = Math.max(q * w.formHeight * (w.formHeight / 2), wind.minTopLoad * w.formHeight);
+    const horizontal = (moment * (column ? w.length : wind.propSpacing)) / wind.propHeight;
     propForce = horizontal / Math.cos((wind.propAngle * Math.PI) / 180);
-    add('Stability', 'Push-pull prop under wind', propForce / hw.prop, confirmed(wind) && confirmed(hw), `${propForce.toFixed(1)} of ${hw.prop} kN at ${wind.speed} m/s, ${column ? 'one prop each way' : `props at ${wind.propSpacing} m`}`);
+    add('Stability', 'Push-pull prop under wind or minimum top load', propForce / hw.prop, confirmed(wind) && confirmed(hw), `${propForce.toFixed(1)} of ${hw.prop} kN at ${wind.speed} m/s or ${wind.minTopLoad} kN/m at the top, ${column ? 'one prop each way' : `props at ${wind.propSpacing} m`}`);
     skip('Stability', 'Prop and kicker base anchors', 'Design the base fixings for the prop force, pushing and pulling.');
   }
   skip('Scope', 'Joints, tie plates, lifting points, platforms and stripping', 'Use the supplier ratings and method statement.');

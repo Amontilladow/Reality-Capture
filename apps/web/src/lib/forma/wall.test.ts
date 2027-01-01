@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { continuousBeam } from './beam';
-import { concretePressure, designWall, newWall, pressureAt, wallDxf, wallQuantities, wallXlsx, type Wall, type WallDesign } from './wall';
+import { concretePressure, designWall, newWall, pressureAt, unitWeightCoefficient, wallDxf, wallQuantities, wallXlsx, type Wall, type WallDesign } from './wall';
 
 const solve = (w: Wall) => designWall(w) as WallDesign;
 const check = (d: WallDesign, name: string) => d.checks.find((c) => c.name.startsWith(name))!;
@@ -41,7 +41,28 @@ describe('concrete pressure', () => {
   });
 });
 
+describe('ACI 347 pressure', () => {
+  const aci = (w: Wall, rate: number, temperature: number, height: number) =>
+    concretePressure({ ...w, pourHeight: height, formHeight: height, pressure: { ...w.pressure, method: 'aci', rate, temperature, cc: 1, density: 23.5 } }).max;
+
+  it('uses the column, slow wall and fast wall equations', () => {
+    expect(aci(newWall('column'), 1.5, 20, 4)).toBeCloseTo(7.2 + (785 * 1.5) / 37.8, 2);
+    expect(aci(newWall(), 2.4, 34, 7)).toBeCloseTo(7.2 + 1156 / 51.8 + (244 * 2.4) / 51.8, 2);
+    expect(aci(newWall(), 0.5, 30, 3)).toBeCloseTo(30, 2); // minimum
+    expect(aci(newWall(), 5, 20, 4)).toBeCloseTo(23.5 * 4, 2); // liquid
+    expect(unitWeightCoefficient(25)).toBeCloseTo(25000 / 9.81 / 2320, 4);
+  });
+});
+
 describe('wall and column formwork', () => {
+  it('checks bearing under the girders and a minimum bracing load', () => {
+    const w = newWall();
+    const d = solve(w);
+    expect(check(d, 'Crushing').ratio).toBeCloseTo((Math.max(...d.walerLoads) * 0.3 * 1000) / (80 * 100) / 2.5, 3);
+    // Calm day: 1.5 kN/m at the top of 3.75 m, held at 2.7 m, 60 degree prop at 2.4 m.
+    expect(solve({ ...w, wind: { ...w.wind, speed: 0 } }).propForce).toBeCloseTo((1.5 * 3.75 * 2.4) / 2.7 / 0.5, 2);
+  });
+
   it('never passes unconfirmed values', () => {
     for (const kind of ['double', 'single', 'column'] as const) {
       const d = solve(newWall(kind));
