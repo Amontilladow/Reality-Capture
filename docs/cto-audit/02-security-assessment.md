@@ -11,5 +11,7 @@ This repository is public. Details of open security weaknesses are kept in a pri
 4. A foreign web origin receives no CORS grant. Web responses carry HSTS and anti-framing headers.
 5. Dependency audit: no finding beyond four already accepted ones. Secret scan of the history: 14 matches, which by file location look like test fixtures and placeholders; they were not checked one by one.
 
+6. The stack suite sweeps the API routes: none works without sign-in unless listed as public; project routes refuse a colleague who is not on the project; another company cannot read them, even with the highest role, and cannot delete through them. Passed 2027-01-01.
+
 ## Not yet tested
-Cross-company probes of every module, upload parsing abuse, public links, the MCP endpoint and AI retrieval isolation.
+Routes outside projects across companies, upload parsing abuse, public links, the MCP endpoint and AI retrieval isolation.

@@ -278,4 +278,19 @@ d('Invitation, registration and project organization designation (real database)
     expect(members.find((m) => m.userId === bystanderId)!.role).toBe('viewer');
     expect((await row(`${adminId}@t.co`)).companyRole).toBe('super_admin');
   });
+
+  it('does not let a person who was deactivated before accepting use their link', async () => {
+    const email = 'removed-before-accepting@x.test';
+    const invited = await users.invite(companyA, adminId, 'super_admin', { email } as never) as { id: string; invitationToken: string };
+    await sql`UPDATE users SET is_active = false WHERE id = ${invited.id}`;
+    await expect(accept(invited.invitationToken, 'bim_coordinator')).rejects.toThrow(/invalid/i);
+  });
+
+  it('still honours a link sent before digests were stored', async () => {
+    const email = 'old-link@x.test';
+    const invited = await users.invite(companyA, adminId, 'super_admin', { email } as never) as { id: string };
+    await sql`UPDATE users SET invitation_token = 'a-token-stored-as-it-was-sent' WHERE id = ${invited.id}`;
+    expect(await auth.getInvitation('a-token-stored-as-it-was-sent')).toEqual({ email, position: null });
+  });
+
 });

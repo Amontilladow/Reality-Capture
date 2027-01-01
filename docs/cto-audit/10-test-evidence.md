@@ -13,4 +13,7 @@ Run locally on 2027-01-01 on the branch, after merging `main`.
 | Web unit (baseline, before changes) | 367 files, 2,222 tests passed |
 | Lint (API), typecheck | pass |
 
-Capacity harness: `apps/api/test/capacity`.
+CI on pull request 521: all checks passed, including Quality Gate and CodeQL.
+After deploy: API readiness ok, web 200, sign-in with an unknown address refused (401), no error logs.
+
+Capacity and load harnesses: `apps/api/test/capacity`.
