@@ -85,6 +85,7 @@ function makeService(opts: {
 
   const config = { get: jest.fn((key: string) => (key === 'ai.assistant.provider' ? opts.assistantProvider ?? 'auto' : 6)) };
 
+  const alerts = { notify: jest.fn() };
   const svc = new AiService(
     domainGuard,
     usage as unknown as AiUsageService,
@@ -93,8 +94,9 @@ function makeService(opts: {
     aiConnections as unknown as AiConnectionsService,
     siteRole as unknown as SiteRoleService,
     config as unknown as ConfigService,
+    alerts as never,
   );
-  return { svc, usage, tools, provider, aiConnections, siteRole, providerFactory };
+  return { svc, usage, tools, provider, aiConnections, siteRole, providerFactory, alerts };
 }
 
 describe('AiService.ask', () => {
@@ -610,6 +612,24 @@ describe('AiService: provider out of credit', () => {
     expect(body.code).toBe('AI_CREDIT_EXHAUSTED');
     expect(body.message).toContain('console.anthropic.com');
     expect(aiConnections.recordFailure).toHaveBeenCalledWith(user.companyId, user.id, body.message);
+  });
+
+  it("alerts the owner when M4OS's own key is out of credit, but never for a customer's own key", async () => {
+    const platform = makeService();
+    platform.provider.generateResponse.mockRejectedValue(creditError);
+    await platform.svc.ask(user, 'project-1', { question: 'Summarize the current project.' }).catch(() => undefined);
+    expect(platform.alerts.notify).toHaveBeenCalledWith('ai:credit_exhausted',
+      expect.objectContaining({ title: 'M4OS AI is out of credit', priority: 'high' }), 6 * 60 * 60 * 1000);
+
+    const byo = makeService();
+    byo.aiConnections.getProviderForUser.mockResolvedValue({
+      generateResponse: jest.fn().mockRejectedValue(creditError),
+      streamResponse: jest.fn().mockImplementation(async function* () { throw creditError; }),
+      selectTools: jest.fn().mockResolvedValue({ toolCalls: [], failed: true }),
+      getModelInfo: jest.fn().mockReturnValue({ provider: 'anthropic', model: 'claude-sonnet-4-6' }),
+    });
+    await byo.svc.ask(user, 'project-1', { question: 'Summarize the current project.' }).catch(() => undefined);
+    expect(byo.alerts.notify).not.toHaveBeenCalled();
   });
 
   const setUp = (error: Error = creditError, opts: { neurons?: unknown; assistantProvider?: string } = {}) => {

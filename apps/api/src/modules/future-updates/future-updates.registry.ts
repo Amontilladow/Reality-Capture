@@ -122,6 +122,23 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     live: (env) => (isSet(env('FCM_SERVICE_ACCOUNT_JSON')) || isSet(env('APNS_KEY_P8'))) && migrationReleased(127),
   },
   {
+    id: 'owner-phone-alerts',
+    name: 'Phone alerts for the platform owner (ntfy)',
+    summary: 'Sends the owner a phone alert when M4OS goes down or recovers, a deploy is blocked by a failed database update, M4OS AI runs out of credit, or a new company or demo request arrives.',
+    area: 'Mail and alerts',
+    status: 'off',
+    since: '2027-01-01',
+    why: 'Built, waiting for a private ntfy topic to be set on the API.',
+    needs: ['outside_setup', 'server_setting'],
+    steps: [
+      'Install the free ntfy app on your phone and subscribe to a long random topic name (at least 24 characters) on ntfy.sh.',
+      'Set OWNER_ALERT_NTFY_URL to https://ntfy.sh/<that topic> on the API service in Render.',
+      'Alerts are sent only when something happens. To check the phone receives them, publish a test message to the topic from the ntfy app.',
+    ],
+    cost: null,
+    live: (env) => isSet(env('OWNER_ALERT_NTFY_URL')),
+  },
+  {
     id: 'browser-push',
     name: 'Browser push notifications',
     summary: 'Alerts on computers and phones from the browser, and from the home-screen app on iPhone, while M4OS is closed.',

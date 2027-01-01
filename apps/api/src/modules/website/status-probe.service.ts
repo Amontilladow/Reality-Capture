@@ -6,7 +6,8 @@ import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { errorMessage } from '../../common/exceptions/error-message';
-import { RETENTION_DAYS, type StatusComponentKey } from './status.registry';
+import { OwnerAlertsService } from '../../common/alerts/owner-alerts.service';
+import { RETENTION_DAYS, STATUS_COMPONENTS, type StatusComponentKey } from './status.registry';
 
 export interface ProbeResult { component: StatusComponentKey; ok: boolean; latencyMs: number | null }
 
@@ -25,12 +26,15 @@ const HTTP_TIMEOUT_MS = 8_000;
 @Injectable()
 export class StatusProbeService {
   private readonly logger = new Logger(StatusProbeService.name);
+  /** Last result per component on this instance, so the owner is alerted on a change (down, then back up), not every round. */
+  private readonly lastOk = new Map<StatusComponentKey, boolean>();
 
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
     private readonly config: ConfigService,
     @InjectQueue('image-processing') private readonly queue: Queue,
+    private readonly alerts?: OwnerAlertsService,
   ) {}
 
   private get enabled(): boolean {
@@ -43,6 +47,7 @@ export class StatusProbeService {
     if (!this.enabled) return;
     try {
       const results = await this.probeAll();
+      this.alertOnChange(results);
       await this.record(results);
     } catch (err) {
       this.logger.warn(`Status probe failed: ${errorMessage(err)}`);
@@ -61,6 +66,22 @@ export class StatusProbeService {
     ]);
     const api: ProbeResult = { component: 'api', ok: true, latencyMs: null };
     return [website, api, database, storage, jobs, aiService].filter((r): r is ProbeResult => r !== null);
+  }
+
+  /**
+   * Phone alert to the owner when a component goes down (including one already down when the API starts) and when it
+   * recovers. Names are the status page's customer-facing ones; no host name or error text is sent.
+   */
+  alertOnChange(results: ProbeResult[]): void {
+    for (const r of results) {
+      const before = this.lastOk.get(r.component);
+      this.lastOk.set(r.component, r.ok);
+      if (before === r.ok || (before === undefined && r.ok)) continue;
+      const name = STATUS_COMPONENTS.find((c) => c.key === r.component)?.name ?? r.component;
+      this.alerts?.notify(`status:${r.component}`, r.ok
+        ? { title: `M4OS recovered: ${name}`, message: `${name} is answering again.`, priority: 'default', tags: ['white_check_mark'] }
+        : { title: `M4OS down: ${name}`, message: `${name} failed its 5-minute health check. Check the engineeringos-api logs in Render.`, priority: 'urgent', tags: ['rotating_light'] });
+    }
   }
 
   /** Writes one round of results. Returns false when another instance already wrote this slot. */

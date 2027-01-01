@@ -140,6 +140,14 @@ services:
       # Postgres restart, so a pinned DB_CA_CERT broke the API on 9 Dec 2026
       # (about 14 hours of outage). With "require", DB_CA_CERT below is
       # ignored; set this to "verify-ca" to return to pinning.
+      # Phone alerts for the platform owner through ntfy (common/alerts/owner-alert.ts): service down or
+      # recovered, a blocked deploy, M4OS AI out of credit, a new company or demo request. Off while unset.
+      # Value: https://ntfy.sh/<long random topic>. Anyone who knows the topic can read it, so make it long
+      # and random; alerts carry no personal or customer data. Optional token for a protected topic.
+      - key: OWNER_ALERT_NTFY_URL
+        sync: false
+      - key: OWNER_ALERT_NTFY_TOKEN
+        sync: false
       - key: DB_SSL_MODE
         value: require
       # Only used when DB_SSL_MODE is "verify-ca".

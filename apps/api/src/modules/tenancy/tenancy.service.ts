@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { OwnerAlertsService } from '../../common/alerts/owner-alerts.service';
 import { randomBytes, createHash } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 
@@ -27,7 +28,7 @@ export function generateSignupCode(): string {
  */
 @Injectable()
 export class TenancyService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService, private readonly alerts?: OwnerAlertsService) {}
 
   async findById(companyId: string) {
     const [company] = await this.db.withTenant(companyId, sql => sql`
@@ -66,7 +67,7 @@ export class TenancyService {
    * DatabaseService.withSystemBypass().
    */
   async register(dto: { companyName: string; slug: string; adminEmail: string; adminFirstName: string; adminLastName: string; adminPassword: string; inviteToken: string }) {
-    return this.db.withSystemBypass(async (sql) => {
+    const result = await this.db.withSystemBypass(async (sql) => {
       // 0. Invite-only: claim a valid, unused, unexpired invitation issued for THIS email.
       //    The claim is one atomic UPDATE inside this transaction, so two concurrent
       //    registrations cannot both use one token, and any later failure (duplicate slug,
@@ -157,6 +158,13 @@ export class TenancyService {
 
       return { company, user };
     });
+    // After commit. No company or person name: the ntfy topic is not a private channel (see owner-alert.ts).
+    this.alerts?.notify(`company:${String(result.company.id)}`, {
+      title: 'New company on M4OS',
+      message: 'A company has just registered with an invitation. See it under Platform owner > Companies.',
+      tags: ['tada'],
+    });
+    return result;
   }
 
   // Bind with sql.json(), never ${JSON.stringify(settings)}::jsonb: postgres.js
