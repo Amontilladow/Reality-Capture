@@ -12,6 +12,7 @@ import { updateLocation, archiveLocation, convertPinToSnag, type ProjectMember }
 import { updateIssue } from '../../lib/api/issues.api';
 import { updateSnagItem } from '../../lib/api/snagging.api';
 import { CaptureGrid } from '../captures/CaptureGrid';
+import { PinReality } from '../reality/PinReality';
 import { ElementSearch } from '../bim-viewer/ElementSearch';
 import type { BimElementDetail } from '../../lib/api/bim.api';
 import { apiErrorMessage } from '../../lib/api/client';
@@ -311,6 +312,8 @@ export function PinPanel({
         )}
 
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+          {pin.purpose === 'camera_location' && <PinReality projectId={projectId} locationId={pin.locationId} captures={capturesQuery.data?.data ?? []} />}
+
           {/* Note */}
           <div>
             <div className="field-label">Note</div>

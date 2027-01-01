@@ -1,4 +1,4 @@
-import { planToModel, wrapDegrees, type CameraLocation, type PlanTransform } from '@engineeringos/types';
+import { headingFromPlan, planToModel, surveyToModel, wrapDegrees, type CameraLocation, type PlanTransform, type SurveyTransform } from '@engineeringos/types';
 
 /** The module's heading, shown above the title on every Reality Capture page. */
 export const REALITY_EYEBROW = 'M4OS | REALITY CAPTURE';
@@ -12,12 +12,59 @@ export function registrationFor<T extends PlanLink>(loc: CameraLocation | undefi
   return regs.find((r) => r.drawingId === loc.drawingId && r.pageNumber === (loc.pageNumber ?? 1));
 }
 
-/** Where a camera location stands in the model, or undefined when its plan is not registered. */
-export function stationInModel(loc: CameraLocation, regs: PlanLink[]): Vec3 | undefined {
+export type PositionSource = 'survey' | 'model' | 'plan';
+export interface ModelContext { rootModelId?: string; survey?: SurveyTransform | null }
+
+export const SOURCE_LABEL: Record<PositionSource, string> = {
+  survey: 'survey coordinates', model: 'placed in the model', plan: 'floor plan pin',
+};
+
+/**
+ * Where a camera location stands in the model, and from which data: survey coordinates first, then a point
+ * placed in this model, then the pin on a registered floor plan. Nothing comes from GPS or image metadata.
+ */
+export function locateStation(loc: CameraLocation, regs: PlanLink[], ctx: ModelContext = {}): { position: Vec3; source: PositionSource } | undefined {
   const reg = registrationFor(loc, regs);
+  const height = loc.cameraHeightM ?? reg?.cameraHeightM ?? 1.6;
+  const placed = Boolean(ctx.rootModelId) && loc.modelId === ctx.rootModelId
+    && loc.modelX != null && loc.modelY != null && loc.modelZ != null;
+  if (ctx.survey && loc.surveyE != null && loc.surveyN != null) {
+    const floorY = loc.surveyZ != null && ctx.survey.dy != null ? loc.surveyZ + ctx.survey.dy : placed ? loc.modelY! : reg?.floorY;
+    if (floorY !== undefined) {
+      const { x, z } = surveyToModel(ctx.survey, loc.surveyE, loc.surveyN);
+      return { position: { x, y: floorY + height, z }, source: 'survey' };
+    }
+  }
+  if (placed) return { position: { x: loc.modelX!, y: loc.modelY! + height, z: loc.modelZ! }, source: 'model' };
   if (!reg) return undefined;
   const { x, z } = planToModel(reg, loc.posXNorm!, loc.posYNorm!);
-  return { x, y: reg.floorY + reg.cameraHeightM, z };
+  return { position: { x, y: reg.floorY + height, z }, source: 'plan' };
+}
+
+export function stationInModel(loc: CameraLocation, regs: PlanLink[], ctx?: ModelContext): Vec3 | undefined {
+  return locateStation(loc, regs, ctx)?.position;
+}
+
+/** A panorama's centre is at longitude 180 in ThreeJsViewer (the two edges of the image are at 0). */
+export const PANORAMA_CENTRE_LON = 180;
+
+/** The yaw offset that follows from a direction set on a registered plan. */
+export function yawOffsetFromPlan(reg: PlanTransform | undefined, planHeadingDeg: number | null | undefined): number | undefined {
+  if (!reg || planHeadingDeg === null || planHeadingDeg === undefined) return undefined;
+  return wrapDegrees(headingFromPlan(reg, planHeadingDeg) - PANORAMA_CENTRE_LON);
+}
+
+/**
+ * Degrees to add to the longitude of panorama `a` so panorama `b` faces the same way. Zero when the two have
+ * no direction of the same kind, so they then turn together from wherever each starts.
+ */
+export function compareOffset(
+  a: { planHeadingDeg?: number | null; compassHeadingDeg?: number | null },
+  b: { planHeadingDeg?: number | null; compassHeadingDeg?: number | null },
+): { degrees: number; known: boolean } {
+  if (a.planHeadingDeg != null && b.planHeadingDeg != null) return { degrees: wrapDegrees(a.planHeadingDeg - b.planHeadingDeg), known: true };
+  if (a.compassHeadingDeg != null && b.compassHeadingDeg != null) return { degrees: wrapDegrees(Number(a.compassHeadingDeg) - Number(b.compassHeadingDeg)), known: true };
+  return { degrees: 0, known: false };
 }
 
 /**

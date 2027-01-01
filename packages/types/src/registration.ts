@@ -77,3 +77,48 @@ export function wrapDegrees(deg: number): number {
   const d = ((deg % 360) + 360) % 360;
   return d > 180 ? d - 360 : d;
 }
+
+export interface SurveyPoint {
+  easting: number;
+  northing: number;
+  elevation?: number | null;
+  /** The same place in the model, metres, viewer axes (Y up). */
+  model: { x: number; y: number; z: number };
+}
+
+export interface SurveyTransform {
+  a: number;
+  b: number;
+  tx: number;
+  tz: number;
+  /** Model height minus survey elevation; null when no point gave an elevation. */
+  dy: number | null;
+}
+
+export interface SurveyFit extends SurveyTransform {
+  rmsErrorM: number;
+}
+
+/**
+ * The plan fit applied to survey control: easting reads like the plan's x, northing like its y turned upside
+ * down. Survey coordinates and the model are both in metres, so the fitted scale has to stay near 1.
+ */
+export function fitSurveyToModel(points: SurveyPoint[]): SurveyFit {
+  const fit = fitPlanToModel(points.map((p) => ({ planX: p.easting, planY: -p.northing, model: p.model })), 1);
+  const scale = Math.hypot(fit.a, fit.b);
+  if (Math.abs(scale - 1) > 0.02) {
+    throw new Error(`The survey distances are ${scale.toFixed(3)} times the model distances. Both must be in metres: check the points.`);
+  }
+  const offsets = points.flatMap((p) => (p.elevation === undefined || p.elevation === null ? [] : [p.model.y - p.elevation]));
+  const dy = offsets.length ? offsets.reduce((s, v) => s + v, 0) / offsets.length : null;
+  return { a: fit.a, b: fit.b, tx: fit.tx, tz: fit.tz, dy, rmsErrorM: fit.rmsErrorM };
+}
+
+export function surveyToModel(t: SurveyTransform, easting: number, northing: number): { x: number; z: number } {
+  return planToModel({ ...t, pageAspect: 1 }, easting, -northing);
+}
+
+/** Model heading (atan2(z, x)) of the centre of a panorama whose direction was set on a registered plan. */
+export function headingFromPlan(t: PlanTransform, planHeadingDeg: number): number {
+  return wrapDegrees(planHeadingDeg - 90 + (Math.atan2(t.b, t.a) * 180) / Math.PI);
+}
