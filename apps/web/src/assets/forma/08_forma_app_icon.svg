@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="fa-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B263D"/>
+      <stop offset="100%" stop-color="#071A2B"/>
+    </linearGradient>
+    <linearGradient id="fa-cyan-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00D8F6"/>
+      <stop offset="100%" stop-color="#00B8D4"/>
+    </linearGradient>
+    <linearGradient id="fa-teal-mid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#009BB5"/>
+      <stop offset="100%" stop-color="#087E9B"/>
+    </linearGradient>
+    <linearGradient id="fa-teal-deep" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06657D"/>
+      <stop offset="100%" stop-color="#044759"/>
+    </linearGradient>
+    <linearGradient id="fa-amber-seam" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E9A51A"/>
+      <stop offset="100%" stop-color="#F7BA3E"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#fa-bg)" stroke="#00B8D4" stroke-opacity="0.45" stroke-width="4"/>
+  <g transform="translate(96, 102) scale(1.2)">
+    <polygon points="84,32 212,32 178,74 114,74" fill="url(#fa-cyan-top)"/>
+    <polygon points="56,74 84,32 114,74 88,124 56,144" fill="url(#fa-teal-mid)"/>
+    <polygon points="84,32 114,74 88,124" fill="url(#fa-teal-deep)"/>
+    <polygon points="102,102 184,102 156,136 88,136" fill="url(#fa-cyan-top)"/>
+    <polygon points="88,136 156,136 142,150 88,150" fill="url(#fa-teal-deep)"/>
+    <polygon points="56,144 128,84 136,92 56,158" fill="url(#fa-amber-seam)"/>
+    <polygon points="56,158 88,132 88,194 56,224" fill="url(#fa-teal-mid)"/>
+    <polygon points="88,132 104,150 104,178 88,194" fill="url(#fa-teal-deep)"/>
+  </g>
+</svg>
