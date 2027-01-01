@@ -6,8 +6,8 @@ import { continuousBeam } from './beam';
 import { drawing } from './dxf';
 import { windPressure } from './scaffold';
 import { spanCheck } from './structural';
-import type { Check, Confirmable, Status } from './types';
-import { workbook } from './workbook';
+import type { Check, Confirmable, DocInfo, Edits, Status } from './types';
+import { workbook, type Table } from './workbook';
 import { checksTable } from './xlsx';
 
 export interface Section {
@@ -25,6 +25,8 @@ export const DIN_CLASSES = {
 
 export interface Wall {
   name: string;
+  doc?: DocInfo;
+  edits?: Edits;
   kind: 'double' | 'single' | 'column';
   /** girder: plywood, vertical girders and horizontal walers. panel: a supplier panel rated for a pressure, tied at the same levels. */
   facing: 'girder' | 'panel';
@@ -42,7 +44,7 @@ export interface Wall {
   materials: Confirmable & { plywood: Section; girder: Section; waler: Section; deflRatio: number; bearing: { girderWidth: number; walerContact: number; allowable: number } };
   layout: { girderSpacing: number; walerHeights: number[]; tieSpacing: number };
   hardware: Confirmable & { tie: number; panelPressure: number; anchor: number; anchorAngle: number; frameBase: number; frameSpacing: number; slabReaction: number; prop: number; anchorsPerFrame: number; reportedAnchor: number; reportedRear: number };
-  wind: Confirmable & { speed: number; forceCoeff: number; minTopLoad: number; propHeight: number; propAngle: number; propSpacing: number };
+  wind: Confirmable & { speed: number; forceCoeff: number; minTopLoad: number; minPressure: number; propHeight: number; propAngle: number; propSpacing: number };
 }
 
 const unconfirmed = (source: string) => ({ confirmed: false, source });
@@ -60,7 +62,7 @@ export function newWall(kind: Wall['kind'] = 'double'): Wall {
     },
     layout: { girderSpacing: column ? 0.25 : 0.3, walerHeights: column ? [0.35, 1.15, 2.05, 3] : [0.45, 1.65, 2.9], tieSpacing: 1.2 },
     hardware: { tie: 90, panelPressure: 60, anchor: 150, anchorAngle: 45, frameBase: 2.5, frameSpacing: 0.9, slabReaction: 0, prop: 15, anchorsPerFrame: 1, reportedAnchor: 0, reportedRear: 0, ...unconfirmed('Indicative ratings; replace with the supplier data') },
-    wind: { speed: 25, forceCoeff: 1.3, minTopLoad: 1.5, propHeight: 2.7, propAngle: 60, propSpacing: 2.4, ...unconfirmed('') },
+    wind: { speed: 25, forceCoeff: 1.3, minTopLoad: 1.5, minPressure: 0.72, propHeight: 2.7, propAngle: 60, propSpacing: 2.4, ...unconfirmed('') },
   };
 }
 
@@ -167,7 +169,7 @@ export function validateWall(w: Wall): string[] {
   const k = w.hardware;
   if (![k.tie, k.panelPressure, k.anchor, k.prop].every((v) => v > 0) || !within(k.anchorAngle, 20, 70) || !within(k.frameBase, 0.5, 8) || !within(k.frameSpacing, 0.3, 3) || !(k.slabReaction >= 0) || !(Number.isInteger(k.anchorsPerFrame) && within(k.anchorsPerFrame, 1, 6)) || !(k.reportedAnchor >= 0) || !(k.reportedRear >= 0)) e.push('Check the tie, anchor, frame and prop ratings.');
   const v = w.wind;
-  if (!within(v.speed, 0, 80) || !within(v.forceCoeff, 0.5, 2.5) || !within(v.minTopLoad, 0, 20) || !within(v.propHeight, 0.5, w.formHeight) || !within(v.propAngle, 20, 75) || !within(v.propSpacing, 0.5, 6)) e.push('Check the wind and push-pull prop inputs.');
+  if (!within(v.speed, 0, 80) || !within(v.forceCoeff, 0.5, 2.5) || !within(v.minTopLoad, 0, 20) || !within(v.minPressure, 0, 5) || !within(v.propHeight, 0.5, w.formHeight) || !within(v.propAngle, 20, 75) || !within(v.propSpacing, 0.5, 6)) e.push('Check the wind and push-pull prop inputs.');
   return e;
 }
 
@@ -270,7 +272,7 @@ export function designWall(w: Wall): WallDesign | { errors: string[] } {
     skip('Frames', 'Frame members, end stop, bracing between frames and climbing lifts', 'Use the supplier design for the actual frame arrangement.');
   } else {
     // Wind on the whole face (at least 0.72 kPa) or a line load at the top, whichever overturns more; held at the prop height.
-    const q = Math.max(windPressure(wind.speed) * wind.forceCoeff, 0.72);
+    const q = Math.max(windPressure(wind.speed) * wind.forceCoeff, wind.minPressure);
     const moment = Math.max(q * w.formHeight * (w.formHeight / 2), wind.minTopLoad * w.formHeight);
     const horizontal = (moment * (column ? w.length : wind.propSpacing)) / wind.propHeight;
     propForce = horizontal / Math.cos((wind.propAngle * Math.PI) / 180);
@@ -321,8 +323,9 @@ export function wallDxf(w: Wall, d: WallDesign): string {
   return end();
 }
 
-export function wallXlsx(w: Wall, d: WallDesign): Promise<ArrayBuffer> {
+export function wallXlsx(w: Wall, d: WallDesign, extra: Table[] = []): Promise<ArrayBuffer> {
   return workbook(w.name, [
+    ...extra,
     { name: 'BOQ', headers: ['Item', 'Size', 'Quantity', 'Unit'], widths: [32, 24, 12, 10], rows: wallQuantities(w, d).map((b) => [b.item, b.size, b.quantity, b.unit]) },
     checksTable(d.checks),
   ]);

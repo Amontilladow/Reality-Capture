@@ -1,0 +1,50 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import type { Std } from '../../../lib/forma/standards';
+import type { DocInfo } from '../../../lib/forma/types';
+import { useAuthStore } from '../../../store/auth.store';
+import { DocPanel, SignBlock, StandardsTable, TitleBlock } from './Doc';
+import { StdNum } from './Inputs';
+
+vi.mock('../../../lib/api/client', () => ({ apiGet: () => Promise.resolve({ name: 'Example Contracting' }) }));
+vi.mock('../../../lib/api/projects.api', () => ({
+  listProjects: () => Promise.resolve({ data: [{ id: 'p1', name: 'Tower A', code: 'TA-01', clientName: 'A Client', consultantName: 'A Consultant', pmcName: 'A PMC' }] }),
+}));
+
+useAuthStore.setState({ user: { firstName: 'Sam', lastName: 'Engineer' } as never });
+
+const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+
+describe('document details', () => {
+  it('fills the company, the preparer and the chosen project, and prints them on the sheet', async () => {
+    function Form() {
+      const [doc, setDoc] = useState<DocInfo>();
+      return <><DocPanel doc={doc} onChange={setDoc} /><TitleBlock doc={doc} element="Wall W1" /><SignBlock doc={doc} /></>;
+    }
+    wrap(<Form />);
+    expect(await screen.findByDisplayValue('Example Contracting')).toBeTruthy();
+    await screen.findByRole('option', { name: 'Tower A' });
+    fireEvent.change(screen.getByLabelText('Fill from an M4OS project'), { target: { value: 'p1' } });
+    expect((screen.getByLabelText('Project number') as HTMLInputElement).value).toBe('TA-01');
+    expect((screen.getByLabelText('PMC') as HTMLInputElement).value).toBe('A PMC');
+    expect(screen.getByRole('cell', { name: 'A Consultant' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Sam Engineer' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '00' })).toBeTruthy();
+  });
+
+  it('keeps a standard value locked until Edit, then names who changed it', () => {
+    const std: Std = { key: 'a.b', label: 'Density', source: 'Code X', value: 25, standard: 25 };
+    const onChange = vi.fn();
+    render(<StdNum std={std} onChange={onChange} />);
+    const input = screen.getByLabelText('Density') as HTMLInputElement;
+    expect(input.readOnly).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Density' }));
+    expect(input.readOnly).toBe(false);
+    fireEvent.change(input, { target: { value: '24' } });
+    expect(onChange).toHaveBeenCalledWith(std, 24);
+    wrap(<StandardsTable rows={[{ ...std, value: 24 }]} edits={{ 'a.b': { by: 'Sam Engineer', at: '2027-01-02T08:00:00Z' } }} />);
+    expect(screen.getByRole('cell', { name: 'Edited by Sam Engineer, 2027-01-02' })).toBeTruthy();
+  });
+});

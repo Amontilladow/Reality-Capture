@@ -4,7 +4,10 @@ import { saveBlob } from '../../../lib/api/blob';
 import { designWall, DIN_CLASSES, newWall, unitWeightCoefficient, wallDxf, wallQuantities, wallXlsx, type Section, type Wall, type WallDesign } from '../../../lib/forma/wall';
 import { FORMA_ART, useFormaFavicon } from '../brand';
 import { ChecksTable, Summary } from './ChecksTable';
-import { Confirm, Group, List, Num } from './Inputs';
+import { applyStandard, wallStandards, type Std } from '../../../lib/forma/standards';
+import { DocPanel, StandardsTable } from './Doc';
+import { useDocTables, useUserName } from './docHooks';
+import { Confirm, Group, Legend, List, Num, StdNum } from './Inputs';
 import { Sheets } from './Sheets';
 import { WallSection } from './WallView';
 
@@ -19,7 +22,8 @@ function parse(text: string): Wall {
     throw new Error('This file is not a FORMA wall or column.');
   }
   // Files saved before a rating was added take its default.
-  return { ...w, pressure: { ...newWall(w.kind).pressure, ...w.pressure }, hardware: { ...newWall(w.kind).hardware, ...w.hardware } };
+  const base = newWall(w.kind);
+  return { ...w, pressure: { ...base.pressure, ...w.pressure }, hardware: { ...base.hardware, ...w.hardware }, wind: { ...base.wind, ...w.wind } };
 }
 
 function stored(): Wall {
@@ -87,12 +91,21 @@ export default function WallStudio() {
     return (
       <>
         <label className="fm-field fm-wide"><span>{title}</span><input value={s.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <Num label={`M (kNm${per})`} value={s.M} onChange={(v) => set({ M: v })} />
-        <Num label={`V (kN${per})`} value={s.Q} onChange={(v) => set({ Q: v })} />
-        <Num label={`EI (kNm²${per})`} value={s.EI} onChange={(v) => set({ EI: v })} />
+        <Num label={`M (kNm${per})`} preset={pre(m.confirmed, base.materials[key].M)} value={s.M} onChange={(v) => set({ M: v })} />
+        <Num label={`V (kN${per})`} preset={pre(m.confirmed, base.materials[key].Q)} value={s.Q} onChange={(v) => set({ Q: v })} />
+        <Num label={`EI (kNm²${per})`} preset={pre(m.confirmed, base.materials[key].EI)} value={s.EI} onChange={(v) => set({ EI: v })} />
       </>
     );
   };
+  const me = useUserName();
+  const docTables = useDocTables();
+  const standards = wallStandards(w);
+  const std = (key: string, step?: number) => {
+    const s = standards.find((x) => x.key === key)!;
+    return <StdNum std={s} edits={w.edits} step={step} onChange={(x: Std, v) => setW((data) => applyStandard(data, x, v, me))} />;
+  };
+  const base = newWall(w.kind);
+  const pre = (confirmed: boolean, v: number) => (confirmed ? undefined : v);
   const boq = d ? wallQuantities(w, d) : [];
   const checks = d && <ChecksTable checks={d.checks} />;
   const quantities = (
@@ -111,17 +124,19 @@ export default function WallStudio() {
         <Link to="/projects/products/forma/design" className="fm-btn">Slab formwork</Link>
         <Link to="/projects/products/forma/scaffold" className="fm-btn">Access scaffold</Link>
         <input className="fm-name" aria-label="Element name" value={w.name} onChange={(e) => change({ name: e.target.value })} />
-        <button type="button" className="fm-btn" onClick={() => replace(newWall(w.kind))}>New</button>
+        <button type="button" className="fm-btn" onClick={() => replace({ ...newWall(w.kind), doc: w.doc })}>New</button>
         <label className="fm-btn relative overflow-hidden">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
         <button type="button" className="fm-btn" onClick={() => file('.wall.json', JSON.stringify(w, null, 2), 'application/json')}>Save file</button>
         <button type="button" className="fm-btn" disabled={!d} onClick={() => d && file('_section.dxf', wallDxf(w, d), 'application/dxf')}>DXF</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && wallXlsx(w, d).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
+        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && wallXlsx(w, d, docTables(w.doc, standards, w.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
         <button type="button" className="fm-btn fm-btn-primary" disabled={!d} onClick={() => setReport(true)}>Drawing and report</button>
       </div>
       {message && <p className="fm-notice text-sm mb-4" role="alert">{message}</p>}
 
       <div className="fm-work">
         <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
+          <Legend />
+          <DocPanel doc={w.doc} onChange={(doc) => change({ doc })} />
           <Group title="Element" open>
             <label className="fm-field fm-wide"><span>Type</span>
               <select value={w.kind} onChange={(e) => kind(e.target.value as Wall['kind'])}>
@@ -152,8 +167,8 @@ export default function WallStudio() {
             {p.method !== 'liquid' && <>
               <Num label="Rate of rise (m/h)" value={p.rate} step={0.1} onChange={(v) => block('pressure', { rate: v })} />
               <Num label="Concrete temperature (°C)" value={p.temperature} step={1} onChange={(v) => block('pressure', { temperature: v })} />
-              {(p.method === 'ciria' || p.method === 'given') && <Num label="Mix coefficient C2" value={p.c2} step={0.15} onChange={(v) => block('pressure', { c2: v })} />}
-              {p.method === 'aci' && <Num label="Chemistry coefficient Cc" value={p.cc} step={0.2} onChange={(v) => block('pressure', { cc: v })} />}
+              {(p.method === 'ciria' || p.method === 'given') && std('pressure.c2', 0.15)}
+              {p.method === 'aci' && std('pressure.cc', 0.2)}
               {(p.method === 'din' || p.method === 'given') && <>
                 <label className="fm-field"><span>Consistency class</span>
                   <select value={p.consistency} onChange={(e) => block('pressure', { consistency: e.target.value as Wall['pressure']['consistency'] })}>
@@ -172,7 +187,7 @@ export default function WallStudio() {
               </>}
             </>}
             {p.method === 'given' && <Num label="Design pressure (kN/m²)" value={p.given} step={5} onChange={(v) => block('pressure', { given: v })} />}
-            <Num label="Concrete density (kN/m³)" value={p.density} step={0.5} onChange={(v) => block('pressure', { density: v })} />
+            {std('pressure.density', 0.5)}
             {p.method === 'aci' && <p className="text-sm fm-muted fm-wide">Unit weight coefficient Cw {unitWeightCoefficient(p.density).toFixed(2)}.</p>}
             {d && <p className="text-sm fm-muted fm-wide">Design pressure {d.max.toFixed(1)} kN/m², reached {d.depth.toFixed(2)} m below the top of the pour.</p>}
             <Confirm value={p} onChange={confirm('pressure')} />
@@ -186,17 +201,17 @@ export default function WallStudio() {
             {section('plywood', 'Plywood (per metre width)', '/m')}
             {section('girder', 'Girder')}
             {section('waler', 'Waler')}
-            <Num label="Girder flange width (mm)" value={m.bearing.girderWidth} step={5} onChange={(v) => block('materials', { bearing: { ...m.bearing, girderWidth: v } })} />
-            <Num label="Waler contact width (mm)" value={m.bearing.walerContact} step={5} onChange={(v) => block('materials', { bearing: { ...m.bearing, walerContact: v } })} />
-            <Num label="Allowable crushing (N/mm²)" value={m.bearing.allowable} step={0.1} onChange={(v) => block('materials', { bearing: { ...m.bearing, allowable: v } })} />
-            <Num label="Deflection limit, span /" value={m.deflRatio} step={10} onChange={(v) => block('materials', { deflRatio: v })} />
+            <Num label="Girder flange width (mm)" preset={pre(m.confirmed, base.materials.bearing.girderWidth)} value={m.bearing.girderWidth} step={5} onChange={(v) => block('materials', { bearing: { ...m.bearing, girderWidth: v } })} />
+            <Num label="Waler contact width (mm)" preset={pre(m.confirmed, base.materials.bearing.walerContact)} value={m.bearing.walerContact} step={5} onChange={(v) => block('materials', { bearing: { ...m.bearing, walerContact: v } })} />
+            <Num label="Allowable crushing (N/mm²)" preset={pre(m.confirmed, base.materials.bearing.allowable)} value={m.bearing.allowable} step={0.1} onChange={(v) => block('materials', { bearing: { ...m.bearing, allowable: v } })} />
+            {std('materials.deflRatio', 10)}
             <Confirm value={m} onChange={confirm('materials')} />
           </Group>}
           <Group title="Ratings">
-            {!girder && <Num label="Panel rated pressure (kN/m²)" value={h.panelPressure} step={5} onChange={(v) => block('hardware', { panelPressure: v })} />}
+            {!girder && <Num label="Panel rated pressure (kN/m²)" preset={pre(h.confirmed, base.hardware.panelPressure)} value={h.panelPressure} step={5} onChange={(v) => block('hardware', { panelPressure: v })} />}
             {single ? <>
-              {girder && <Num label="Frame rated pressure (kN/m²)" value={h.panelPressure} step={5} onChange={(v) => block('hardware', { panelPressure: v })} />}
-              <Num label="Anchor tie rating (kN)" value={h.anchor} step={5} onChange={(v) => block('hardware', { anchor: v })} />
+              {girder && <Num label="Frame rated pressure (kN/m²)" preset={pre(h.confirmed, base.hardware.panelPressure)} value={h.panelPressure} step={5} onChange={(v) => block('hardware', { panelPressure: v })} />}
+              <Num label="Anchor tie rating (kN)" preset={pre(h.confirmed, base.hardware.anchor)} value={h.anchor} step={5} onChange={(v) => block('hardware', { anchor: v })} />
               <Num label="Anchor angle to base (°)" value={h.anchorAngle} step={5} onChange={(v) => block('hardware', { anchorAngle: v })} />
               <Num label="Frame base, anchor to rear foot (m)" value={h.frameBase} step={0.1} onChange={(v) => block('hardware', { frameBase: v })} />
               <Num label="Frame spacing (m)" value={h.frameSpacing} step={0.05} onChange={(v) => block('hardware', { frameSpacing: v })} />
@@ -205,15 +220,16 @@ export default function WallStudio() {
               <Num label="Supplier's anchor force, each (kN, 0 if none)" value={h.reportedAnchor} step={1} onChange={(v) => block('hardware', { reportedAnchor: v })} />
               <Num label="Supplier's rear foot reaction (kN, 0 if none)" value={h.reportedRear} step={1} onChange={(v) => block('hardware', { reportedRear: v })} />
             </> : <>
-              <Num label="Tie rod rating (kN)" value={h.tie} step={5} onChange={(v) => block('hardware', { tie: v })} />
-              <Num label="Push-pull prop rating (kN)" value={h.prop} step={1} onChange={(v) => block('hardware', { prop: v })} />
+              <Num label="Tie rod rating (kN)" preset={pre(h.confirmed, base.hardware.tie)} value={h.tie} step={5} onChange={(v) => block('hardware', { tie: v })} />
+              <Num label="Push-pull prop rating (kN)" preset={pre(h.confirmed, base.hardware.prop)} value={h.prop} step={1} onChange={(v) => block('hardware', { prop: v })} />
             </>}
             <Confirm value={h} onChange={confirm('hardware')} />
           </Group>
           {!single && <Group title="Wind and props">
             <Num label="Wind speed (m/s)" value={wind.speed} step={1} onChange={(v) => block('wind', { speed: v })} />
-            <Num label="Force coefficient" value={wind.forceCoeff} step={0.1} onChange={(v) => block('wind', { forceCoeff: v })} />
-            <Num label="Minimum load at top (kN/m)" value={wind.minTopLoad} step={0.1} onChange={(v) => block('wind', { minTopLoad: v })} />
+            {std('wind.forceCoeff', 0.1)}
+            {std('wind.minTopLoad', 0.1)}
+            {std('wind.minPressure', 0.01)}
             <Num label="Prop head height (m)" value={wind.propHeight} step={0.1} onChange={(v) => block('wind', { propHeight: v })} />
             <Num label="Prop angle to base (°)" value={wind.propAngle} step={5} onChange={(v) => block('wind', { propAngle: v })} />
             {!column && <Num label="Prop spacing (m)" value={wind.propSpacing} step={0.1} onChange={(v) => block('wind', { propSpacing: v })} />}
@@ -243,8 +259,8 @@ export default function WallStudio() {
         </main>
       </div>
       {report && d && (
-        <Sheets name={w.name} result={d.overall} onClose={() => setReport(false)} sheets={[
-          { title: `${KINDS[w.kind]}: section`, body: <><WallSection w={w} d={d} /><table className="fm-sign"><tbody><tr><th>Designed</th><td /><th>Checked</th><td /><th>Approved</th><td /></tr></tbody></table></> },
+        <Sheets doc={w.doc} name={w.name} result={d.overall} onClose={() => setReport(false)} sheets={[
+          { title: `${KINDS[w.kind]}: section`, body: <WallSection w={w} d={d} /> },
           { title: 'Calculation report', body: <>
             <h3>Design basis</h3>
             <table><tbody>
@@ -254,8 +270,9 @@ export default function WallStudio() {
               {!girder && !single && <tr><th>Layout</th><td>Ties at {l.walerHeights.join(', ')} m, {column ? 'at the corners' : `${l.tieSpacing} m apart`}</td></tr>}
               {([['Pressure data', p], ...(girder ? [['Materials', m]] as const : []), ['Ratings', h], ...(single ? [] : [['Wind', wind]] as const)] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{v.confirmed && v.source.trim() ? `Confirmed: ${v.source}` : `UNCONFIRMED. ${v.source}`}</td></tr>)}
             </tbody></table>
+            <StandardsTable rows={standards} edits={w.edits} />
             <h3>Method</h3>
-            <p>Permissible (working) values. Pressure is liquid from the top of the pour down to the maximum, then constant. Plywood as an interior span. The girder is solved as a continuous beam on the waler levels under that pressure, and its reactions load the walers. {single ? 'One-sided frames: the anchor line passes through the front foot, so the rear foot holds the overturning moment and the anchor takes the horizontal force.' : 'Ties take the pressure; push-pull props take the larger of wind on the whole face (at least 0.72 kPa) and the minimum line load at the top, moments about the base.'}</p>
+            <p>Permissible (working) values. Pressure is liquid from the top of the pour down to the maximum, then constant. Plywood as an interior span. The girder is solved as a continuous beam on the waler levels under that pressure, and its reactions load the walers. {single ? 'One-sided frames: the anchor line passes through the front foot, so the rear foot holds the overturning moment and the anchor takes the horizontal force.' : `Ties take the pressure; push-pull props take the larger of wind on the whole face (at least ${wind.minPressure} kPa) and the minimum line load at the top, moments about the base.`}</p>
             <h3>Checks</h3>
             {checks}
           </> },

@@ -5,12 +5,14 @@
 import { drawing } from './dxf';
 import { CUPLOCK } from './presets';
 import { spanCheck, standardCapacity } from './structural';
-import type { Check, Confirmable, PropSystem, Status } from './types';
-import { workbook } from './workbook';
+import type { Check, Confirmable, PropSystem, Status, DocInfo, Edits } from './types';
+import { workbook, type Table } from './workbook';
 import { checksTable } from './xlsx';
 
 export interface Scaffold {
   name: string;
+  doc?: DocInfo;
+  edits?: Edits;
   height: number;
   length: number;
   width: number;
@@ -20,6 +22,8 @@ export interface Scaffold {
   /** Spaces between transoms in one bay: 1 is a transom at each frame only. */
   transomSpaces: number;
   loading: Confirmable & {
+    /** Notional horizontal load as a share of the vertical load. */
+    notional: number;
     imposed: number;
     fullPlatforms: number;
     halfPlatforms: number;
@@ -46,7 +50,7 @@ const unconfirmed = (source: string) => ({ confirmed: false, source });
 export function newScaffold(): Scaffold {
   return {
     name: 'New scaffold', height: 12, length: 30, width: 1.2, bay: 1.8, lift: 2, platforms: 4, transomSpaces: 2,
-    loading: { imposed: 1.5, fullPlatforms: 1, halfPlatforms: 1, windSpeed: 38, erectionWind: 20, forceCoeff: 1.2, solidity: 0.35, deflRatio: 100, ...unconfirmed('') },
+    loading: { imposed: 1.5, fullPlatforms: 1, halfPlatforms: 1, windSpeed: 38, erectionWind: 20, forceCoeff: 1.2, solidity: 0.35, deflRatio: 100, notional: 0.025, ...unconfirmed('') },
     components: { system: CUPLOCK, standardWeight: 0.055, tubeWeight: 0.045, braceEvery: 4, ...unconfirmed('Indicative chart and weights; replace with the supplier data') },
     board: { width: 0.225, self: 0.25, M: 0.475, Q: 3.8, EI: 9, ...unconfirmed('Indicative 38 mm board; confirm grade and supplier data') },
     ties: { horizontal: 3.6, vertical: 4, couplers: 2, anchors: 2, anchorAllowable: 0, firstTieHeight: 2, ...unconfirmed('') },
@@ -72,7 +76,6 @@ export interface ScaffoldDesign {
   overall: 'FAIL' | 'REVIEW REQUIRED';
 }
 
-const NOTIONAL = 0.025;
 const confirmed = (c: Confirmable) => c.confirmed && c.source.trim().length > 0;
 /** Velocity pressure (kPa) of a wind speed (m/s). */
 export const windPressure = (v: number) => (0.613 * v * v) / 1000;
@@ -87,7 +90,7 @@ export function validateScaffold(s: Scaffold): string[] {
   if (!Number.isInteger(s.platforms) || !within(s.platforms, 1, Math.ceil(s.height / s.lift))) e.push('Boarded platforms must be a whole number, not more than the number of lifts.');
   if (!within(l.fullPlatforms, 1, 40) || !within(l.halfPlatforms, 0, 40) || l.fullPlatforms + l.halfPlatforms > s.platforms) e.push('Loaded platforms: at least one fully loaded, and not more than are boarded.');
   if (!Number.isInteger(s.transomSpaces) || !within(s.transomSpaces, 1, 6)) e.push('Transom spaces per bay must be 1 to 6.');
-  if (!within(l.imposed, 0.5, 10) || !within(l.windSpeed, 0, 80) || !within(l.erectionWind, 0, 80) || !within(l.forceCoeff, 0.1, 2.5) || !within(l.solidity, 0.05, 1) || !within(l.deflRatio, 50, 500)) e.push('Check the loading values: imposed load, wind speeds, force coefficient, solidity and deflection limit.');
+  if (!within(l.imposed, 0.5, 10) || !within(l.windSpeed, 0, 80) || !within(l.erectionWind, 0, 80) || !within(l.forceCoeff, 0.1, 2.5) || !within(l.solidity, 0.05, 1) || !within(l.deflRatio, 50, 500) || !within(l.notional, 0, 0.1)) e.push('Check the loading values: imposed load, wind speeds, force coefficient, solidity and deflection limit.');
   if (!within(s.components.braceEvery, 1, 20) || !within(s.components.standardWeight, 0.01, 1) || !within(s.components.tubeWeight, 0.01, 1)) e.push('Check the component weights and bracing interval.');
   if (![s.board.width, s.board.M, s.board.Q, s.board.EI].every((v) => v > 0) || !(s.board.self >= 0)) e.push('Board sizes and capacities are required.');
   const t = s.ties;
@@ -125,7 +128,7 @@ export function designScaffold(s: Scaffold): ScaffoldDesign | { errors: string[]
   const p = windPressure(l.windSpeed) * l.forceCoeff * l.solidity;
   // Longitudinal force at the base of one braced bay, and the standard's share of the brace.
   const endWind = (p * width * height) / braced.length;
-  const notionalLong = NOTIONAL * 2 * (legDead + legLive) * Math.min(c.braceEvery, bays);
+  const notionalLong = l.notional * 2 * (legDead + legLive) * Math.min(c.braceEvery, bays);
   const braceH = Math.max(endWind, notionalLong);
   const braceForce = (braceH * diagonal) / bay;
   const legLoad = legDead + legLive + (braceH * lift) / bay;
@@ -166,7 +169,7 @@ export function designScaffold(s: Scaffold): ScaffoldDesign | { errors: string[]
 
   // Ties carry the larger of wind and a notional share of the vertical load.
   const area = ties.horizontal * ties.vertical;
-  const notionalTie = (NOTIONAL * 2 * (legDead + legLive) * (ties.horizontal / bay)) / Math.max(tieLevels.length, 1);
+  const notionalTie = (l.notional * 2 * (legDead + legLive) * (ties.horizontal / bay)) / Math.max(tieLevels.length, 1);
   const tieForce = Math.max(p * area, notionalTie);
   if (!tieLevels.length) add('Ties', 'Tie levels', undefined, false, `No tie level fits in ${height} m at ${ties.vertical} m spacing.`, 'FAIL');
   else {
@@ -236,8 +239,9 @@ export function scaffoldDxf(s: Scaffold, d: ScaffoldDesign): string {
   return end();
 }
 
-export function scaffoldXlsx(s: Scaffold, d: ScaffoldDesign): Promise<ArrayBuffer> {
+export function scaffoldXlsx(s: Scaffold, d: ScaffoldDesign, extra: Table[] = []): Promise<ArrayBuffer> {
   return workbook(s.name, [
+    ...extra,
     { name: 'BOQ', headers: ['Item', 'Size', 'Quantity', 'Unit'], widths: [32, 36, 12, 10], rows: scaffoldQuantities(s, d).map((b) => [b.item, b.size, b.quantity, b.unit]) },
     checksTable(d.checks),
   ]);

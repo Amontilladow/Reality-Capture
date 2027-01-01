@@ -9,7 +9,10 @@ import type { Project } from '../../../lib/forma/types';
 import { writeXlsx } from '../../../lib/forma/xlsx';
 import { FORMA_ART, useFormaFavicon } from '../brand';
 import { ChecksTable, Summary } from './ChecksTable';
-import { DesignInputs, SlabInputs } from './Inputs';
+import { slabStandards } from '../../../lib/forma/standards';
+import { DocPanel } from './Doc';
+import { useDocTables } from './docHooks';
+import { DesignInputs, Legend, SlabInputs } from './Inputs';
 import { PlanView, SectionView, type Layers } from './PlanView';
 import { Report } from './Report';
 
@@ -78,6 +81,7 @@ export default function FormaStudio() {
     }
   }
 
+  const docTables = useDocTables();
   const q = d && tab === 'Quantities' ? quantities(input, d) : null;
 
   return (
@@ -87,17 +91,19 @@ export default function FormaStudio() {
         <Link to="/projects/products/forma/walls" className="fm-btn">Walls and columns</Link>
         <Link to="/projects/products/forma/scaffold" className="fm-btn">Access scaffold</Link>
         <input className="fm-name" aria-label="Project name" value={project.name} onChange={(e) => change({ name: e.target.value })} />
-        <button type="button" className="fm-btn" onClick={() => replace(newProject())}>New</button>
+        <button type="button" className="fm-btn" onClick={() => replace({ ...newProject(), doc: project.doc })}>New</button>
         <label className="fm-btn relative overflow-hidden">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
         <button type="button" className="fm-btn" onClick={() => file('.forma.json', JSON.stringify(project, null, 2), 'application/json')}>Save file</button>
         <button type="button" className="fm-btn" disabled={!d} onClick={() => d && file('_plan.dxf', writeDxf(input, d), 'application/dxf')}>DXF</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && writeXlsx(input, d).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
+        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && writeXlsx(input, d, docTables(input.doc, slabStandards(input), input.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
         <button type="button" className="fm-btn fm-btn-primary" disabled={!d} onClick={() => setReport(true)}>Drawing and report</button>
       </div>
       {message && <p className="fm-notice text-sm mb-4" role="alert">{message}</p>}
 
       <div className="fm-work">
         <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
+          <Legend />
+          <DocPanel doc={project.doc} onChange={(doc) => change({ doc })} />
           <div className="fm-tabs">{(['Slab', 'Design'] as const).map((s) => <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>{s}</button>)}</div>
           {side === 'Slab' ? <SlabInputs project={project} change={change} /> : <DesignInputs project={project} change={change} />}
         </aside>

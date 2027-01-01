@@ -1,7 +1,7 @@
 import { backPropChecks } from './backprop';
 import { bounds, clipLine, perimeter, polygonArea } from './geometry';
 import { EDGE_MARGIN, FACE_MARGIN, gridNodes, inBeam, lines, onSlab, runs, type Node, type Run } from './layout';
-import { PROFILES } from './profiles';
+import { profileOf } from './profiles';
 import { derate, loads, member, spanCheck, stack, standardCapacity, type SpanResult } from './structural';
 import type { Beam, Check, Confirmable, Member, Project, Status } from './types';
 
@@ -87,7 +87,7 @@ export function validate(p: Project): string[] {
 
 /** Load per metre on one runner beside a beam, and the worst transverse joist under it. */
 function beamRunner(p: Project, b: Beam, slabW: number, bay: number, k: number) {
-  const profile = PROFILES[p.profile];
+  const profile = profileOf(p);
   const beamW = loads(p, profile, b.depth).total;
   const gap = (FACE_MARGIN[0] + FACE_MARGIN[1]) / 2;
   return { beamW, gap, w: (slabW * (gap + bay / 2) + beamW * (b.width / 2)) * k };
@@ -100,13 +100,13 @@ function heightFor(p: Project, joist: Member, bearer: Member) {
 function propAt(p: Project, height: number) {
   const s = stack(height, p.props);
   if (!s) return null;
-  const le = Math.max(p.lift, PROFILES[p.profile].cantileverFactor * (s.jackEach + p.props.topCup));
+  const le = Math.max(p.lift, profileOf(p).cantileverFactor * (s.jackEach + p.props.topCup));
   return { ...s, le, capacity: standardCapacity(le, p.props) };
 }
 
 /** Cross joists and side forms of one beam, for the prop lines actually laid out. */
 function beamDesign(p: Project, beam: Beam, option: Option, xs: number[], ys: number[]): BeamDesign {
-  const profile = PROFILES[p.profile];
+  const profile = profileOf(p);
   const w = loads(p, profile, p.slab.thickness).total;
   const joist = member(option.joist, p, profile);
   const ply = derate(p.plywood, p.hotClimate, profile);
@@ -143,7 +143,7 @@ function beamDesign(p: Project, beam: Beam, option: Option, xs: number[], ys: nu
 
 /** Every combination of sizes that passes, best first: fewest props, then least timber. */
 export function optimise(p: Project): Option[] {
-  const profile = PROFILES[p.profile];
+  const profile = profileOf(p);
   const w = loads(p, profile, p.slab.thickness).total;
   const ply = derate(p.plywood, p.hotClimate, profile);
   const cont = profile.twoSpan ? 'two-span' : 'interior';
@@ -236,7 +236,7 @@ export function design(p: Project, choice = 0): Design | { errors: string[] } {
   const option = options[Math.min(choice, options.length - 1)];
   if (!option) return { errors: ['No combination of the listed sections, spacings and standards passes. Add a stronger member, closer joist spacing or shorter ledger, or check the height to soffit.'] };
 
-  const profile = PROFILES[p.profile];
+  const profile = profileOf(p);
   const load = loads(p, profile, p.slab.thickness);
   const w = load.total;
   const k = profile.twoSpan ? 1.25 : 1.1;

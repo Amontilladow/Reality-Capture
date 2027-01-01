@@ -65,6 +65,8 @@ The Products page (`/projects/products`) and FORMA's page use the FORMA palette,
    Wordmarks are cut from each product's approved artwork, never typed.
 4. The Products pages and the FORMA download are the platform owner's alone while FORMA is tested.
 5. Flat surfaces, 4 to 6px corners, hairline borders, no shadows or glow. Amber only for the version badge and cautions.
+6. Type inside `.fm` is Calibri, with Carlito (same widths, open licence, in `assets/fonts/`) where Calibri is absent.
+   The rest of M4OS keeps the faces in section 3.
 
 The download is served by `GET /products/forma/download` from object storage. Publish a release with
 `node apps/api/scripts/publish-forma-release.mjs <package.zip> <version>`; until then the page says it is not released.
@@ -106,3 +108,12 @@ A given pressure is shown beside the CIRIA 108 and DIN 18218 figures for the sam
 reduction is off unless chosen, and the pressure is held constant to the base. For single-sided work the pull can be shared
 between several anchors per frame, and a supplier's stated anchor and rear-foot forces can be entered and compared with
 statics. Panel systems are tied at listed levels; walers and panel spans for that grid are left NOT CHECKED.
+
+### FORMA documents and standard values
+
+- Every report sheet carries a title block and a sign-off table (`studio/Sheets.tsx`). Company and preparer come from
+  the signed-in account; an M4OS project fills its number and parties. Signatures and dates are left blank.
+- Values from a standard (`lib/forma/standards.ts`) are locked until Edit is pressed. A change records the user's name
+  and the date, resets the affected confirmation, and is listed in the report and the workbook. Violet marks a
+  standard value, orange an edited one, teal the user's input, dashed amber an example figure still to replace.
+- The record is kept in the design file on the user's device. It is a record for the reviewer, not a tamper-proof audit log.

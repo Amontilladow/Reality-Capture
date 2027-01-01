@@ -78,8 +78,31 @@ export interface BackProp extends Confirmable {
   }[];
 }
 
+/** Project and document details printed on every sheet. The company and user come from the signed-in account. */
+export interface DocInfo {
+  projectName?: string;
+  projectNumber?: string;
+  documentNumber?: string;
+  revision?: string;
+  date?: string;
+  client?: string;
+  consultant?: string;
+  pmc?: string;
+  mainContractor?: string;
+  subcontractor?: string;
+  checkedBy?: string;
+  approvedBy?: string;
+}
+
+/** Who last changed each standard value, keyed by its path. */
+export type Edits = Record<string, { by: string; at: string }>;
+
 export interface Project {
   name: string;
+  doc?: DocInfo;
+  edits?: Edits;
+  /** Standard values of the design basis that an engineer changed. */
+  profileEdits?: Partial<Record<'constructionLoad' | 'formworkSelf' | 'horizontalRatio' | 'deflRatioSecondary' | 'deflRatioMain' | 'deflMaxMm' | 'cantileverFactor', number>>;
   profile: ProfileId;
   /** The engineer has confirmed the design basis (loads, limits) for this project. */
   basis: Confirmable;

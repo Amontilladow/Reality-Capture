@@ -1,8 +1,14 @@
 /* Products catalogue and FORMA. Scoped to .fm, so the rest of M4OS keeps its own theme. Deep navy in both themes:
    the brand's dark surface. Flat, 4 to 6px corners, 1px hairlines, no shadows or glow. */
+/* Calibri where the device has it; Carlito, the open font with the same widths, everywhere else. */
+@font-face { font-family: 'Carlito'; font-weight: 400; font-display: swap; src: url('../../assets/fonts/carlito-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Carlito'; font-weight: 700; font-display: swap; src: url('../../assets/fonts/carlito-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Carlito'; font-weight: 400; font-display: swap; src: url('../../assets/fonts/carlito-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Carlito'; font-weight: 700; font-display: swap; src: url('../../assets/fonts/carlito-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113; }
 @font-face { font-family: 'Space Grotesk'; font-weight: 300 700; font-display: swap; src: url('../../assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2'); }
 @font-face { font-family: 'JetBrains Mono'; font-weight: 100 800; font-display: swap; src: url('../../assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); }
 
+.fm { --fm-font-display: Calibri, Carlito, 'Segoe UI', Arial, sans-serif; --fm-font-sans: var(--fm-font-display); --fm-font-mono: var(--fm-font-display); font-size: 16px; }
 .fm { background: var(--fm-navy-deep); color: var(--fm-white); font-family: var(--fm-font-sans); }
 .fm :is(h1, h2, h3) { font-family: var(--fm-font-display); letter-spacing: -0.01em; }
 .fm-page { min-height: 100dvh; padding: 24px; }
@@ -66,7 +72,23 @@
 .fm-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
 .fm-wide { grid-column: 1 / -1; }
 .fm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; padding: 8px; border: 1px solid var(--fm-border-subtle); border-radius: 4px; }
-.fm-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--fm-text-muted); min-width: 0; }
+.fm-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--fm-text-muted); min-width: 0; }
+/* What the user types, what a standard fixes, what an engineer changed, and example figures still to replace. */
+.fm-studio .fm-field :is(input:not([type='file']), select, textarea) { border-left: 3px solid var(--fm-teal-electric); }
+.fm-studio :is(.fm-std, .fm-auto) :is(input, select):not([type='file']) { border-left-color: #a78bfa; background: rgb(167 139 250 / 0.14); }
+.fm-studio .fm-edited input:not([type='file']) { border-left-color: #f97316; background: rgb(249 115 22 / 0.14); }
+.fm-studio .fm-example input:not([type='file']) { border-left-color: var(--fm-amber); border-style: dashed; }
+.fm-tag { margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; font-size: 11px; font-style: normal; }
+.fm-std .fm-tag { color: #a78bfa; }
+.fm-edited .fm-tag { color: #f97316; }
+.fm-example .fm-tag { color: var(--fm-amber); }
+.fm-std-row { display: flex; gap: 4px; }
+.fm-std-row .fm-btn { min-height: 0; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+.fm-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; }
+.fm-key { padding-left: 6px; border-left: 3px solid var(--fm-teal-electric); }
+.fm-key-std { border-left-color: #a78bfa; }
+.fm-key-edited { border-left-color: #f97316; }
+.fm-key-example { border-left: 3px dashed var(--fm-amber); }
 .fm-tick { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; }
 .fm-confirm { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
 .fm-summary { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
@@ -99,16 +121,24 @@
 /* Drawing and calculation sheets: white paper on screen and in print. */
 .fm-report { position: fixed; inset: 0; z-index: 100; overflow: auto; padding: 16px; }
 .fm-report-bar { display: flex; gap: 8px; max-width: 960px; margin: 0 auto 16px; }
-.fm-sheet { max-width: 960px; margin: 0 auto 16px; padding: 32px; background: #fff; color: #071a2b; font-size: 12px; }
+.fm-sheet { max-width: 960px; margin: 0 auto 16px; padding: 32px; background: #fff; color: #071a2b; font-size: 13px; }
 .fm-sheet h2 { font-size: 18px; font-weight: 700; }
 .fm-sheet h3 { font-size: 14px; font-weight: 700; margin: 16px 0 8px; }
 .fm-sheet-head { display: flex; gap: 24px; align-items: center; border-bottom: 2px solid #071a2b; padding-bottom: 8px; margin-bottom: 16px; }
 .fm-sheet-head img { width: 160px; }
 .fm-sheet table { width: 100%; border-collapse: collapse; }
 .fm-sheet :is(th, td) { border: 1px solid #b9c4cf; padding: 4px 8px; text-align: left; vertical-align: top; }
-.fm-sheet .fm-sign td { width: 20%; height: 40px; }
-.fm-sheet .fm-plan { max-height: 105mm; margin: 8px 0; }
-.fm-sheet .fm-plan + .fm-plan { max-height: 75mm; }
+.fm-sheet .fm-title { margin-bottom: 8px; }
+.fm-sheet .fm-elevation { max-height: 130mm; width: 100%; margin: 8px 0; }
+.fm-sheet p { max-width: none; }
+.fm-sheet .fm-title th { width: 15%; background: #eef2f6; }
+.fm-sheet .fm-title td { width: 35%; }
+.fm-sheet .fm-sign { margin-bottom: 16px; break-inside: avoid; }
+.fm-sheet .fm-sign th { width: 16%; background: #eef2f6; }
+.fm-sheet .fm-sign td { width: 28%; height: 26px; }
+.fm-sheet .fm-changed td { background: #fde9d9; print-color-adjust: exact; }
+.fm-sheet .fm-plan { max-height: 85mm; margin: 8px 0; }
+.fm-sheet .fm-plan + .fm-plan { max-height: 60mm; }
 .fm-sheet .fm-p-slab { fill: none; stroke: #071a2b; }
 .fm-sheet .fm-p-opening { fill: #fff; stroke: #b00020; }
 .fm-sheet .fm-p-beam { fill: #dbeef3; stroke: #087e9b; }

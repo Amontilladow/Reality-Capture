@@ -1,5 +1,7 @@
 import type { Design } from '../../../lib/forma/design';
-import { PROFILES } from '../../../lib/forma/profiles';
+import { profileOf } from '../../../lib/forma/profiles';
+import { slabStandards } from '../../../lib/forma/standards';
+import { StandardsTable } from './Doc';
 import { quantities } from '../../../lib/forma/quantities';
 import type { Project } from '../../../lib/forma/types';
 import { Sheets } from './Sheets';
@@ -7,7 +9,7 @@ import { PlanView, SectionView } from './PlanView';
 
 /** Drawing sheet and calculation report on white pages. "Print" gives a vector PDF from the browser. */
 export function Report({ project, design, onClose }: { project: Project; design: Design; onClose: () => void }) {
-  const profile = PROFILES[project.profile];
+  const profile = profileOf(project);
   const { boq, cutting } = quantities(project, design);
   const source = (c: { confirmed: boolean; source: string }) => (c.confirmed && c.source.trim() ? `confirmed: ${c.source}` : `UNCONFIRMED. ${c.source}`);
   const sheets = [
@@ -15,7 +17,6 @@ export function Report({ project, design, onClose }: { project: Project; design:
         <PlanView project={project} design={design} layers={{ joists: true, bearers: true, ledgers: false, loads: false }} />
         <SectionView project={project} design={design} />
         <p>Dimensions in metres. Joists {design.option.joist.name} at {design.option.joistSpacing} m; bearers {design.option.bearer.name}; {design.props.length} props.</p>
-        <table className="fm-sign"><tbody><tr><th>Designed</th><td /><th>Checked</th><td /><th>Approved</th><td /></tr></tbody></table>
     </> },
     { title: 'Calculation report', body: <>
         <h3>Design basis</h3>
@@ -28,6 +29,7 @@ export function Report({ project, design, onClose }: { project: Project; design:
           <tr><th>{project.props.name}</th><td>effective length {design.effectiveLength.toFixed(2)} m, allowable {design.capacity.toFixed(1)} kN. {source(project.props)}</td></tr>
           <tr><th>Heat</th><td>{project.hotClimate ? `reduction applied to plywood and timber (strength x ${profile.hot.strength}, stiffness x ${profile.hot.stiffness})` : 'no reduction'}</td></tr>
         </tbody></table>
+        <StandardsTable rows={slabStandards(project)} edits={project.edits} />
         <h3>Method</h3>
         <p>Permissible stress. Members: M = wL²/{profile.twoSpan ? '8 (two-span pieces)' : '10 (continuous)'} and also checked as simple spans; deflection limited to span/{profile.deflRatioSecondary} (plywood, joists) and span/{profile.deflRatioMain} (bearers), not over {profile.deflMaxMm} mm. Prop loads: tributary area taken from a plan grid, times {profile.twoSpan ? '1.25' : '1.1'} for continuity. Standard capacity: lowest of load chart, jack load and a Perry-Robertson tube bound. Effective length: larger of the lift and {profile.cantileverFactor} x the free head length.{project.backProp && ` Back-propping: each floor below takes its available share of the pour (${project.backProp.source || "source not stated"}); prop load = load passed down x grid area.`}</p>
         <h3>Checks</h3>
@@ -41,5 +43,5 @@ export function Report({ project, design, onClose }: { project: Project; design:
         <table><thead><tr><th>Member</th><th>Stock (m)</th><th>Cuts (m)</th><th>No.</th></tr></thead><tbody>{cutting.map((c, i) => <tr key={i}><td>{c.member}</td><td>{c.stock}</td><td>{c.cuts.map((v) => v.toFixed(2)).join(' + ')}</td><td>{c.count}</td></tr>)}</tbody></table>
     </> },
   ];
-  return <Sheets name={project.name} result={design.overall} sheets={sheets} onClose={onClose} />;
+  return <Sheets doc={project.doc} name={project.name} result={design.overall} sheets={sheets} onClose={onClose} />;
 }

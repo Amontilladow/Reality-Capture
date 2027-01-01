@@ -2,7 +2,7 @@
  * Design bases, ported from the FORMA kit's code_profiles.json. The figures are service (permissible stress) loads.
  * Most are quoted without the published text in hand, so a project stays REVIEW until its engineer confirms the basis.
  */
-import type { ProfileId } from './types';
+import type { ProfileId, Project } from './types';
 
 export interface Profile {
   title: string;
@@ -44,3 +44,6 @@ export const PROFILES: Record<ProfileId, Profile> = {
     note: 'Confirm against the current edition. Material values are not from ACI.',
   },
 };
+
+/** The project's design basis: its profile with any values an engineer changed. */
+export const profileOf = (p: Project): Profile => ({ ...PROFILES[p.profile], ...p.profileEdits });

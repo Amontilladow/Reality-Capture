@@ -2,22 +2,50 @@ import { useState } from 'react';
 import { bounds } from '../../../lib/forma/geometry';
 import { readDxfOutlines, toSlab, type Outline } from '../../../lib/forma/dxf';
 import { PROFILES } from '../../../lib/forma/profiles';
-import type { BackProp, Beam, Confirmable, Member, ProfileId, Project, Pt } from '../../../lib/forma/types';
+import { newProject } from '../../../lib/forma/presets';
+import { applyStandard, slabStandards, type Std } from '../../../lib/forma/standards';
+import { useUserName } from './docHooks';
+import type { BackProp, Beam, Confirmable, Edits, Member, ProfileId, Project, Pt } from '../../../lib/forma/types';
 
 type Change = (next: Partial<Project>) => void;
 
-export function Num({ label, value, onChange, step = 0.01 }: { label: string; value: number; onChange: (v: number) => void; step?: number }) {
+/** preset: the example figure FORMA fills in; it stays marked until changed or the block is confirmed. */
+export function Num({ label, value, onChange, step = 0.01, preset }: { label: string; value: number; onChange: (v: number) => void; step?: number; preset?: number }) {
   // Text is kept while typing so "0." or an empty box does not snap back.
   const [text, setText] = useState<string | null>(null);
   return (
-    <label className="fm-field">
-      <span>{label}</span>
+    <label className={value === preset ? 'fm-field fm-example' : 'fm-field'}>
+      <span>{label}{value === preset && <em className="fm-tag">Example</em>}</span>
       <input type="number" inputMode="decimal" step={step} value={text ?? String(Number.isFinite(value) ? Math.round(value * 1e4) / 1e4 : '')}
         onChange={(e) => { setText(e.target.value); const v = e.target.valueAsNumber; if (Number.isFinite(v)) onChange(v); }}
         onBlur={() => setText(null)} />
     </label>
   );
 }
+
+/** A value from a standard: locked until the engineer presses Edit, and marked with who changed it. */
+export function StdNum({ std, edits, onChange, step = 0.01 }: { std: Std; edits?: Edits; onChange: (std: Std, value: number) => void; step?: number }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  const edited = std.value !== std.standard;
+  const by = edits?.[std.key]?.by;
+  return (
+    <div className={`fm-field fm-wide ${edited ? 'fm-edited' : 'fm-std'}`}>
+      <span>{std.label}<em className="fm-tag">{edited ? (by ? `Edited by ${by}` : 'Edited') : std.source}</em></span>
+      <div className="fm-std-row">
+        <input type="number" inputMode="decimal" aria-label={std.label} step={step} readOnly={!open} value={text ?? String(Math.round(std.value * 1e4) / 1e4)}
+          onChange={(e) => { setText(e.target.value); const v = e.target.valueAsNumber; if (Number.isFinite(v)) onChange(std, v); }}
+          onBlur={() => setText(null)} />
+        <button type="button" className="fm-btn" aria-label={`${open ? 'Lock' : 'Edit'} ${std.label}`} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</button>
+        {edited && <button type="button" className="fm-btn" aria-label={`Use the standard ${std.label}`} onClick={() => { setText(null); setOpen(false); onChange(std, std.standard); }}>Use {std.standard}</button>}
+      </div>
+    </div>
+  );
+}
+
+export const Legend = () => (
+  <p className="fm-legend"><span className="fm-key">Your input</span><span className="fm-key fm-key-std">From a standard (locked)</span><span className="fm-key fm-key-edited">Edited</span><span className="fm-key fm-key-example">Example, replace</span></p>
+);
 
 export function List({ label, value, onChange }: { label: string; value: number[]; onChange: (v: number[]) => void }) {
   const [text, setText] = useState<string | null>(null);
@@ -191,16 +219,22 @@ export function DesignInputs({ project, change }: { project: Project; change: Ch
   const profile = PROFILES[project.profile];
   const member = (key: 'joists' | 'bearers', i: number, next: Partial<Member>) => change({ [key]: project[key].map((m, j) => (j === i ? { ...m, ...next } : m)) });
   const { plywood, props } = project;
+  const me = useUserName();
+  const base = newProject();
+  const pre = (confirmed: boolean, v: number | undefined) => (confirmed ? undefined : v);
+  const std = (s: Std, step?: number) => <StdNum key={s.key} std={s} edits={project.edits} step={step} onChange={(x, v) => change(applyStandard(project, x, v, me))} />;
+  const [gamma, ...limits] = slabStandards(project);
   return (
     <>
       <Group title="Design basis">
         <label className="fm-field fm-wide"><span>Standard</span>
-          <select value={project.profile} onChange={(e) => change({ profile: e.target.value as ProfileId, basis: { confirmed: false, source: '' } })}>
+          <select value={project.profile} onChange={(e) => change({ profile: e.target.value as ProfileId, basis: { confirmed: false, source: '' }, profileEdits: undefined, edits: project.edits?.gammaConcrete ? { gammaConcrete: project.edits.gammaConcrete } : {} })}>
             {Object.entries(PROFILES).map(([id, p]) => <option key={id} value={id}>{p.title}</option>)}
           </select>
         </label>
         <p className="text-sm fm-muted fm-wide">{profile.note}</p>
-        <Num label="Concrete (kN/m³)" value={project.gammaConcrete} step={0.5} onChange={(v) => change({ gammaConcrete: v })} />
+        {std(gamma, 0.5)}
+        {limits.map((s) => std(s))}
         <Num label="Lift height (m)" value={project.lift} step={0.5} onChange={(v) => change({ lift: v })} />
         <label className="fm-tick fm-wide"><input type="checkbox" checked={project.hotClimate} onChange={(e) => change({ hotClimate: e.target.checked })} /><span>Hot climate reduction on timber and plywood</span></label>
         <Confirm value={project.basis} onChange={(v) => change({ basis: v })} />
@@ -212,27 +246,27 @@ export function DesignInputs({ project, change }: { project: Project; change: Ch
         <List label="Standard lengths (m)" value={props.standards} onChange={(v) => change({ props: { ...props, standards: v, confirmed: false } })} />
       </Group>
       <Group title={`Plywood: ${plywood.name}`}>
-        <Num label="Thickness (mm)" value={plywood.thickness} step={1} onChange={(v) => change({ plywood: { ...plywood, thickness: v, confirmed: false } })} />
-        <Num label="M (kNm/m)" value={plywood.M} onChange={(v) => change({ plywood: { ...plywood, M: v, confirmed: false } })} />
-        <Num label="V (kN/m)" value={plywood.Q} onChange={(v) => change({ plywood: { ...plywood, Q: v, confirmed: false } })} />
-        <Num label="EI (kNm²/m)" value={plywood.EI} onChange={(v) => change({ plywood: { ...plywood, EI: v, confirmed: false } })} />
+        <Num label="Thickness (mm)" value={plywood.thickness} step={1} preset={pre(plywood.confirmed, base.plywood.thickness)} onChange={(v) => change({ plywood: { ...plywood, thickness: v, confirmed: false } })} />
+        <Num label="M (kNm/m)" preset={pre(plywood.confirmed, base.plywood.M)} value={plywood.M} onChange={(v) => change({ plywood: { ...plywood, M: v, confirmed: false } })} />
+        <Num label="V (kN/m)" preset={pre(plywood.confirmed, base.plywood.Q)} value={plywood.Q} onChange={(v) => change({ plywood: { ...plywood, Q: v, confirmed: false } })} />
+        <Num label="EI (kNm²/m)" preset={pre(plywood.confirmed, base.plywood.EI)} value={plywood.EI} onChange={(v) => change({ plywood: { ...plywood, EI: v, confirmed: false } })} />
         <Confirm value={plywood} onChange={(v) => change({ plywood: { ...plywood, ...v } })} />
       </Group>
       {(['joists', 'bearers'] as const).flatMap((key) => project[key].map((m, i) => (
         <Group key={m.id} title={`${key === 'joists' ? 'Joist' : 'Bearer'}: ${m.name}`}>
-          <Num label="M (kNm)" value={m.M} onChange={(v) => member(key, i, { M: v, confirmed: false })} />
-          <Num label="V (kN)" value={m.Q} onChange={(v) => member(key, i, { Q: v, confirmed: false })} />
-          <Num label="EI (kNm²)" value={m.EI} onChange={(v) => member(key, i, { EI: v, confirmed: false })} />
+          <Num label="M (kNm)" preset={pre(m.confirmed, base[key].find((b) => b.id === m.id)?.M)} value={m.M} onChange={(v) => member(key, i, { M: v, confirmed: false })} />
+          <Num label="V (kN)" preset={pre(m.confirmed, base[key].find((b) => b.id === m.id)?.Q)} value={m.Q} onChange={(v) => member(key, i, { Q: v, confirmed: false })} />
+          <Num label="EI (kNm²)" preset={pre(m.confirmed, base[key].find((b) => b.id === m.id)?.EI)} value={m.EI} onChange={(v) => member(key, i, { EI: v, confirmed: false })} />
           <List label="Stock lengths (m)" value={m.stock} onChange={(v) => member(key, i, { stock: v })} />
           <Confirm value={m} onChange={(v) => member(key, i, v)} />
         </Group>
       )))}
       <Group title={`Props: ${props.name}`}>
         {props.curve.map((c, i) => (
-          <Num key={i} label={`Allowable kN at ${c.L} m`} value={c.P} step={0.1} onChange={(v) => change({ props: { ...props, confirmed: false, curve: props.curve.map((x, j) => (j === i ? { ...x, P: v } : x)) } })} />
+          <Num key={i} label={`Allowable kN at ${c.L} m`} value={c.P} step={0.1} preset={pre(props.confirmed, base.props.curve[i]?.P)} onChange={(v) => change({ props: { ...props, confirmed: false, curve: props.curve.map((x, j) => (j === i ? { ...x, P: v } : x)) } })} />
         ))}
-        <Num label="Jack safe load (kN)" value={props.jackSwl} step={1} onChange={(v) => change({ props: { ...props, jackSwl: v, confirmed: false } })} />
-        <Num label="Max jack extension (m)" value={props.jackMax} onChange={(v) => change({ props: { ...props, jackMax: v, confirmed: false } })} />
+        <Num label="Jack safe load (kN)" value={props.jackSwl} step={1} preset={pre(props.confirmed, base.props.jackSwl)} onChange={(v) => change({ props: { ...props, jackSwl: v, confirmed: false } })} />
+        <Num label="Max jack extension (m)" preset={pre(props.confirmed, base.props.jackMax)} value={props.jackMax} onChange={(v) => change({ props: { ...props, jackMax: v, confirmed: false } })} />
         <Confirm value={props} onChange={(v) => change({ props: { ...props, ...v } })} />
       </Group>
     </>

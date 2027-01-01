@@ -4,7 +4,10 @@ import { saveBlob } from '../../../lib/api/blob';
 import { designScaffold, newScaffold, scaffoldDxf, scaffoldQuantities, scaffoldXlsx, windPressure, type Scaffold, type ScaffoldDesign } from '../../../lib/forma/scaffold';
 import { FORMA_ART, useFormaFavicon } from '../brand';
 import { ChecksTable, Summary } from './ChecksTable';
-import { Confirm, Group, Num } from './Inputs';
+import { applyStandard, scaffoldStandards } from '../../../lib/forma/standards';
+import { DocPanel, StandardsTable } from './Doc';
+import { useDocTables, useUserName } from './docHooks';
+import { Confirm, Group, Legend, Num, StdNum } from './Inputs';
 import { Elevation, Section } from './ScaffoldViews';
 import { Sheets } from './Sheets';
 
@@ -18,7 +21,7 @@ function parse(text: string): Scaffold {
   if (!(s && typeof s.name === 'string' && s.loading && s.components?.system && Array.isArray(s.components.system.curve) && s.board && s.ties && s.ground)) {
     throw new Error('This file is not a FORMA scaffold.');
   }
-  return s;
+  return { ...s, loading: { ...newScaffold().loading, ...s.loading } };
 }
 
 function stored(): Scaffold {
@@ -69,6 +72,12 @@ export default function ScaffoldStudio() {
   }
 
   const { loading: l, components: c, board, ties, ground } = s;
+  const me = useUserName();
+  const docTables = useDocTables();
+  const standards = scaffoldStandards(s);
+  const std = (key: string, step?: number) => <StdNum std={standards.find((x) => x.key === key)!} edits={s.edits} step={step} onChange={(x, v) => setS((data) => applyStandard(data, x, v, me))} />;
+  const base = newScaffold();
+  const pre = (confirmed: boolean, v: number) => (confirmed ? undefined : v);
   const boq = d ? scaffoldQuantities(s, d) : [];
   const checks = d && <ChecksTable checks={d.checks} />;
   const quantities = (
@@ -84,17 +93,19 @@ export default function ScaffoldStudio() {
         <Link to="/projects/products/forma/design" className="fm-btn">Slab formwork</Link>
         <Link to="/projects/products/forma/walls" className="fm-btn">Walls and columns</Link>
         <input className="fm-name" aria-label="Scaffold name" value={s.name} onChange={(e) => change({ name: e.target.value })} />
-        <button type="button" className="fm-btn" onClick={() => replace(newScaffold())}>New</button>
+        <button type="button" className="fm-btn" onClick={() => replace({ ...newScaffold(), doc: s.doc })}>New</button>
         <label className="fm-btn relative overflow-hidden">Open file<input type="file" accept=".json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
         <button type="button" className="fm-btn" onClick={() => file('.scaffold.json', JSON.stringify(s, null, 2), 'application/json')}>Save file</button>
         <button type="button" className="fm-btn" disabled={!d} onClick={() => d && file('_elevation.dxf', scaffoldDxf(s, d), 'application/dxf')}>DXF</button>
-        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && scaffoldXlsx(s, d).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
+        <button type="button" className="fm-btn" disabled={!d} onClick={() => d && scaffoldXlsx(s, d, docTables(s.doc, standards, s.edits)).then((b) => file('.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), () => setMessage('The Excel file could not be created.'))}>Excel</button>
         <button type="button" className="fm-btn fm-btn-primary" disabled={!d} onClick={() => setReport(true)}>Drawing and report</button>
       </div>
       {message && <p className="fm-notice text-sm mb-4" role="alert">{message}</p>}
 
       <div className="fm-work">
         <aside className="fm-card fm-inputs" aria-label="Inputs" key={version}>
+          <Legend />
+          <DocPanel doc={s.doc} onChange={(doc) => change({ doc })} />
           <Group title="Geometry" open>
             <Num label="Height (m)" value={s.height} step={0.5} onChange={(v) => change({ height: v })} />
             <Num label="Length along wall (m)" value={s.length} step={0.5} onChange={(v) => change({ length: v })} />
@@ -114,9 +125,10 @@ export default function ScaffoldStudio() {
             <Num label="Platforms at half load" value={l.halfPlatforms} step={1} onChange={(v) => block('loading', { halfPlatforms: v })} />
             <Num label="Design wind speed (m/s)" value={l.windSpeed} step={1} onChange={(v) => block('loading', { windSpeed: v })} />
             <Num label="Wind during erection (m/s)" value={l.erectionWind} step={1} onChange={(v) => block('loading', { erectionWind: v })} />
-            <Num label="Force coefficient" value={l.forceCoeff} step={0.1} onChange={(v) => block('loading', { forceCoeff: v })} />
+            {std('loading.forceCoeff', 0.1)}
             <Num label="Face solidity (1 if sheeted)" value={l.solidity} step={0.05} onChange={(v) => block('loading', { solidity: v })} />
-            <Num label="Deflection limit, span /" value={l.deflRatio} step={10} onChange={(v) => block('loading', { deflRatio: v })} />
+            {std('loading.deflRatio', 10)}
+            {std('loading.notional', 0.005)}
             <p className="text-sm fm-muted fm-wide">Wind pressure {windPressure(l.windSpeed).toFixed(3)} kPa (0.613 V²). Take the speed from the project wind data.</p>
             <Confirm value={l} onChange={confirm('loading')} />
           </Group>
@@ -125,32 +137,32 @@ export default function ScaffoldStudio() {
             <Num label="Tie spacing up (m)" value={ties.vertical} step={0.5} onChange={(v) => block('ties', { vertical: v })} />
             <Num label="Couplers per tie" value={ties.couplers} step={1} onChange={(v) => block('ties', { couplers: v })} />
             <Num label="Anchors per tie" value={ties.anchors} step={1} onChange={(v) => block('ties', { anchors: v })} />
-            <Num label="Allowable per anchor (kN)" value={ties.anchorAllowable} step={0.5} onChange={(v) => block('ties', { anchorAllowable: v })} />
+            <Num label="Allowable per anchor (kN)" preset={pre(ties.confirmed, base.ties.anchorAllowable)} value={ties.anchorAllowable} step={0.5} onChange={(v) => block('ties', { anchorAllowable: v })} />
             <Num label="Height before first tie (m)" value={ties.firstTieHeight} step={0.5} onChange={(v) => block('ties', { firstTieHeight: v })} />
             <Confirm value={ties} onChange={confirm('ties')} />
           </Group>
           <Group title="Components">
             {c.system.curve.map((p, i) => (
-              <Num key={i} label={`Standard, kN at ${p.L} m`} value={p.P} step={0.1} onChange={(v) => block('components', { system: { ...c.system, curve: c.system.curve.map((x, j) => (j === i ? { ...x, P: v } : x)) } })} />
+              <Num key={i} label={`Standard, kN at ${p.L} m`} value={p.P} step={0.1} preset={pre(c.confirmed, base.components.system.curve[i]?.P)} onChange={(v) => block('components', { system: { ...c.system, curve: c.system.curve.map((x, j) => (j === i ? { ...x, P: v } : x)) } })} />
             ))}
-            <Num label="Jack safe load (kN)" value={c.system.jackSwl} step={1} onChange={(v) => block('components', { system: { ...c.system, jackSwl: v } })} />
-            <Num label="Coupler slip (kN)" value={c.system.couplerSwl} step={0.1} onChange={(v) => block('components', { system: { ...c.system, couplerSwl: v } })} />
-            <Num label="Standard weight (kN/m)" value={c.standardWeight} step={0.005} onChange={(v) => block('components', { standardWeight: v })} />
-            <Num label="Ledger weight (kN/m)" value={c.tubeWeight} step={0.005} onChange={(v) => block('components', { tubeWeight: v })} />
+            <Num label="Jack safe load (kN)" preset={pre(c.confirmed, base.components.system.jackSwl)} value={c.system.jackSwl} step={1} onChange={(v) => block('components', { system: { ...c.system, jackSwl: v } })} />
+            <Num label="Coupler slip (kN)" preset={pre(c.confirmed, base.components.system.couplerSwl)} value={c.system.couplerSwl} step={0.1} onChange={(v) => block('components', { system: { ...c.system, couplerSwl: v } })} />
+            <Num label="Standard weight (kN/m)" preset={pre(c.confirmed, base.components.standardWeight)} value={c.standardWeight} step={0.005} onChange={(v) => block('components', { standardWeight: v })} />
+            <Num label="Ledger weight (kN/m)" preset={pre(c.confirmed, base.components.tubeWeight)} value={c.tubeWeight} step={0.005} onChange={(v) => block('components', { tubeWeight: v })} />
             <Num label="Brace one bay in" value={c.braceEvery} step={1} onChange={(v) => block('components', { braceEvery: v })} />
             <Confirm value={c} onChange={confirm('components')} />
           </Group>
           <Group title="Boards">
-            <Num label="Board width (m)" value={board.width} onChange={(v) => block('board', { width: v })} />
-            <Num label="Board weight (kN/m²)" value={board.self} onChange={(v) => block('board', { self: v })} />
-            <Num label="M (kNm)" value={board.M} onChange={(v) => block('board', { M: v })} />
-            <Num label="V (kN)" value={board.Q} onChange={(v) => block('board', { Q: v })} />
-            <Num label="EI (kNm²)" value={board.EI} onChange={(v) => block('board', { EI: v })} />
+            <Num label="Board width (m)" preset={pre(board.confirmed, base.board.width)} value={board.width} onChange={(v) => block('board', { width: v })} />
+            <Num label="Board weight (kN/m²)" preset={pre(board.confirmed, base.board.self)} value={board.self} onChange={(v) => block('board', { self: v })} />
+            <Num label="M (kNm)" preset={pre(board.confirmed, base.board.M)} value={board.M} onChange={(v) => block('board', { M: v })} />
+            <Num label="V (kN)" preset={pre(board.confirmed, base.board.Q)} value={board.Q} onChange={(v) => block('board', { Q: v })} />
+            <Num label="EI (kNm²)" preset={pre(board.confirmed, base.board.EI)} value={board.EI} onChange={(v) => block('board', { EI: v })} />
             <Confirm value={board} onChange={confirm('board')} />
           </Group>
           <Group title="Base">
-            <Num label="Sole board area (m²)" value={ground.soleArea} onChange={(v) => block('ground', { soleArea: v })} />
-            <Num label="Allowable bearing (kPa)" value={ground.bearing} step={10} onChange={(v) => block('ground', { bearing: v })} />
+            <Num label="Sole board area (m²)" preset={pre(ground.confirmed, base.ground.soleArea)} value={ground.soleArea} onChange={(v) => block('ground', { soleArea: v })} />
+            <Num label="Allowable bearing (kPa)" preset={pre(ground.confirmed, base.ground.bearing)} value={ground.bearing} step={10} onChange={(v) => block('ground', { bearing: v })} />
             <Confirm value={ground} onChange={confirm('ground')} />
           </Group>
         </aside>
@@ -178,8 +190,8 @@ export default function ScaffoldStudio() {
         </main>
       </div>
       {report && d && (
-        <Sheets name={s.name} result={d.overall} onClose={() => setReport(false)} sheets={[
-          { title: 'Access scaffold elevation and section', body: <><Elevation s={s} d={d} /><Section s={s} d={d} /><table className="fm-sign"><tbody><tr><th>Designed</th><td /><th>Checked</th><td /><th>Approved</th><td /></tr></tbody></table></> },
+        <Sheets doc={s.doc} name={s.name} result={d.overall} onClose={() => setReport(false)} sheets={[
+          { title: 'Access scaffold elevation and section', body: <><Elevation s={s} d={d} /><Section s={s} d={d} /></> },
           { title: 'Calculation report', body: <>
             <h3>Design basis</h3>
             <table><tbody>
@@ -188,8 +200,9 @@ export default function ScaffoldStudio() {
               <tr><th>Wind</th><td>{l.windSpeed} m/s ({windPressure(l.windSpeed).toFixed(3)} kPa), force coefficient {l.forceCoeff}, solidity {l.solidity}; {l.erectionWind} m/s during erection</td></tr>
               {([['Loading and wind', l], ['Components', c], ['Boards', board], ['Ties', ties], ['Ground', ground]] as const).map(([label, v]) => <tr key={label}><th>{label}</th><td>{v.confirmed && v.source.trim() ? `Confirmed: ${v.source}` : `UNCONFIRMED. ${v.source}`}</td></tr>)}
             </tbody></table>
+            <StandardsTable rows={standards} edits={s.edits} />
             <h3>Method</h3>
-            <p>Permissible stress. Loads per standard of an intermediate frame: half the width, one bay. Tube bending limited to 0.6 fy, shear 0.4 fy. Boards and tubes as simple spans. Standard capacity: lowest of load chart, jack load and a Perry-Robertson tube bound at the lift height. Wind pressure 0.613 V²; tie force is the larger of wind on the tied area and 2.5 % of the vertical load. Braces carry the larger of end wind and 2.5 % of the vertical load.</p>
+            <p>Permissible stress. Loads per standard of an intermediate frame: half the width, one bay. Tube bending limited to 0.6 fy, shear 0.4 fy. Boards and tubes as simple spans. Standard capacity: lowest of load chart, jack load and a Perry-Robertson tube bound at the lift height. Wind pressure 0.613 V²; tie force is the larger of wind on the tied area and {+(l.notional * 100).toFixed(2)} % of the vertical load. Braces carry the larger of end wind and {+(l.notional * 100).toFixed(2)} % of the vertical load.</p>
             <h3>Checks</h3>
             {checks}
           </> },

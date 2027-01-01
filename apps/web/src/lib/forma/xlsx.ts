@@ -9,9 +9,10 @@ export const checksTable = (checks: Check[]): Table => ({
 });
 
 /** Bill of quantities, cutting list, checks and prop loads as one workbook. */
-export function writeXlsx(p: Project, d: Design): Promise<ArrayBuffer> {
+export function writeXlsx(p: Project, d: Design, extra: Table[] = []): Promise<ArrayBuffer> {
   const { boq, cutting } = quantities(p, d);
   return workbook(p.name, [
+    ...extra,
     { name: 'BOQ', headers: ['Item', 'Size', 'Quantity', 'Unit'], widths: [48, 44, 12, 10], rows: boq.map((l) => [l.item, l.size, l.quantity, l.unit]) },
     { name: 'Cutting list', headers: ['Member', 'Stock (m)', 'Cuts (m)', 'Pieces of stock'], widths: [32, 12, 50, 16], rows: cutting.map((c) => [c.member, c.stock, c.cuts.map((v) => v.toFixed(2)).join(' + '), c.count]) },
     checksTable(d.checks),
