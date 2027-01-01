@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
 import GanttChart from './GanttChart';
 import { FileButton, fmtDate, fmtNum, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus } from './common';
+import { Blank } from './brand';
 
 const PAGE = 100;
 const FILTERS: Record<string, [string, (a: NexusActivity) => boolean]> = {
@@ -67,7 +68,7 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-4">
       <Section title="Schedule revisions" actions={canManage && <FileButton label="Import XER or XML" accept=".xer,.xml" busy={importFile.isPending} onFile={(f) => importFile.mutate(f)} />}>
-        {revisions.isError ? <Note>{apiErrorMessage(revisions.error)}</Note> : !revisions.data?.length ? <Note>Import a Primavera P6 (.xer or .xml) or Microsoft Project (.xml) schedule. Each import is kept as a new revision.</Note> : (
+        {revisions.isError ? <Note>{apiErrorMessage(revisions.error)}</Note> : !revisions.data?.length ? <Blank>Import a Primavera P6 (.xer or .xml) or Microsoft Project (.xml) schedule. Each import is kept as a new revision.</Blank> : (
           <Table head={['Revision', 'Name', 'File', 'Status date', 'Forecast finish', 'Activities', 'Baseline', '']}>
             {revisions.data.map((r) => (
               <tr key={r.id} className={r.id === revisionId ? 'bg-blueprint/10' : ''}>

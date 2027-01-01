@@ -45,3 +45,13 @@ Direction 1, "Futuristic Modern Bold", approved on 20 Dec 2026.
 
 Before a screen ships, check it on a phone width (390px) and a desktop width,
 in light and dark mode, with an Arabic name in at least one field.
+
+## 6. NEXUS by M4OS
+
+NEXUS has its own identity, on only while a NEXUS page is open (`<html data-brand="nexus">`):
+
+1. Theme and tokens: `apps/web/src/pages/nexus/nexus.css` and `nexus_design_tokens.css` (Deep Navy `#071A2B`, surfaces `#0B263D`, Electric Teal `#00B8D4`, amber `#E9A51A` for datum markers and attention only).
+2. Logos and page icons: `brand.tsx`, `apps/web/src/assets/nexus/`, `apps/web/public/nexus/`.
+3. Type: Space Grotesk for headings, Inter for the interface, JetBrains Mono for figures.
+4. Flat surfaces: 4 to 6px corners, hairline borders, no shadows, blur or glow.
+

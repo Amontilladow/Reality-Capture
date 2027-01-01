@@ -15,7 +15,7 @@ export function AppBackdrop() {
         }}
       />
       <div
-        className="absolute inset-0"
+        className="app-glow absolute inset-0"
         style={{ background: 'radial-gradient(60rem 36rem at 100% -10%, rgb(var(--rc-ink-500) / 0.12), transparent 70%)' }}
       />
     </div>

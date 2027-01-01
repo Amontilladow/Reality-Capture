@@ -3,6 +3,7 @@ import { StatTile } from '../../components/ui/StatTile';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { fmtNum, money, moneyShort, Note, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
+import { Blank } from './brand';
 
 export default function CostTab({ projectId }: { projectId: string }) {
   const canManage = useCanManageNexus(projectId);
@@ -19,7 +20,7 @@ export default function CostTab({ projectId }: { projectId: string }) {
 
   if (cost.isError) return <Note>{apiErrorMessage(cost.error)}</Note>;
   const data = cost.data;
-  if (!data) return <Note>Loading…</Note>;
+  if (!data) return <Blank>Loading…</Blank>;
   if (!data.boq) return <Note>Import a BOQ on the Quantities tab to see costs.</Note>;
 
   return (

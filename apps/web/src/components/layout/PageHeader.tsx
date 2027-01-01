@@ -7,6 +7,7 @@ export function PageHeader({
   breadcrumbs,
   eyebrow,
   title,
+  brand,
   subtitle,
   actions,
   tabs,
@@ -14,6 +15,8 @@ export function PageHeader({
   breadcrumbs?: Crumb[];
   eyebrow?: string;
   title: string;
+  /** A logo shown in place of the title text; `title` still names the browser tab. */
+  brand?: ReactNode;
   subtitle?: string;
   actions?: ReactNode;
   /** A tab bar (PageTabs) drawn under the title, inside the sticky header. */
@@ -34,7 +37,7 @@ export function PageHeader({
         {/* On a phone the title wraps (one scale step smaller) rather than
             truncating to "Rep..." beside the actions; the actions drop to
             their own row underneath. */}
-        <h1 className="text-xl md:text-2xl font-display font-bold tracking-tight break-words md:truncate">{title}</h1>
+        <h1 className="text-xl md:text-2xl font-display font-bold tracking-tight break-words md:truncate">{brand ?? title}</h1>
         {subtitle && <p className="text-xs text-ink-500 mt-0 max-w-3xl">{subtitle}</p>}
       </div>
       {actions && (
