@@ -131,7 +131,7 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
     anim: aTool,
     items: [
       { to: 'gis-prep', label: 'GIS preparation', icon: IconGlobe },
-      { to: 'scan', label: 'Scan & Share', icon: IconScan },
+      { to: 'scan', label: 'M4OS Scan', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
       { to: 'remote-desktop', label: 'Remote desktop (needs an install)', icon: IconRemote },
       PEDITOR_NAV_ITEM,

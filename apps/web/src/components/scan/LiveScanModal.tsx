@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CornerPoints } from 'scanic';
-import { Modal } from '../ui/Modal';
+import { createPortal } from 'react-dom';
+import { useDialog } from '../../lib/hooks/use-dialog';
 import { findPageInFrame, isSteady } from '../../lib/scanner/live';
 
-// Camera view that finds the page as you point at it, draws its outline, and takes the picture when you tap the
+// Full-screen camera that finds the page as you point at it, draws its outline, and takes the picture when you tap the
 // shutter, or by itself once the page has been held steady. Stays open for the next page until "Done".
 const STEADY_MS = 1200;
 const CAPTURE_GAP_MS = 1800;
@@ -36,10 +37,14 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
   const onCaptureRef = useRef(onCapture);
   onCaptureRef.current = onCapture;
   const captureRef = useRef<() => void>(() => undefined);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  const [torch, setTorch] = useState<boolean | null>(null); // null = this camera has no torch
+  useDialog(open, onClose, panelRef);
 
   useEffect(() => {
     shownRef.current = null; freshRef.current = false; // never carry an outline from an earlier session
-    if (!open) { setQuad(null); setError(''); setLocked(false); return; }
+    if (!open) { setQuad(null); setError(''); setLocked(false); setTorch(null); return; }
     let stopped = false;
     let stream: MediaStream | null = null;
     let timer = 0;
@@ -122,9 +127,13 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
       if (!navigator.mediaDevices?.getUserMedia) { setError('This browser cannot open the camera here. Use "Take photo" or "Upload photos" instead.'); return; }
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false,
         });
         if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+        const track = stream.getVideoTracks?.()[0] ?? null;
+        trackRef.current = track;
+        const abilities = track?.getCapabilities?.() as { torch?: boolean } | undefined;
+        setTorch(abilities?.torch ? false : null);
         const video = videoRef.current;
         if (video) { video.srcObject = stream; await video.play().catch(() => undefined); }
         void tick();
@@ -132,40 +141,60 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
         setError('The camera is not available. Allow camera access, or use "Take photo" instead.');
       }
     })();
-    return () => { stopped = true; shownRef.current = null; freshRef.current = false; window.clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
+    return () => { stopped = true; shownRef.current = null; freshRef.current = false; window.clearTimeout(timer); trackRef.current = null; stream?.getTracks().forEach((t) => t.stop()); };
   }, [open]);
+
+  const toggleTorch = () => {
+    const next = !torch;
+    trackRef.current?.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] })
+      .then(() => setTorch(next))
+      .catch(() => setTorch(null));
+  };
 
   const points = quad
     ? [quad.topLeft, quad.topRight, quad.bottomRight, quad.bottomLeft].map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(' ')
     : '';
 
-  return (
-    <Modal open={open} onClose={onClose} title="Scan pages" wide>
-      <div className="space-y-4">
-        {error ? <p className="text-xs text-danger" role="alert">{error}</p> : (
-          <div className="relative bg-black">
-            <video ref={videoRef} playsInline muted className="w-full max-h-[60vh] object-contain" aria-label="Camera view" />
-            <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-              {quad && <polygon points={points} fill="rgba(34,197,94,0.18)" stroke="#22c55e" strokeWidth={Math.max(3, size.w / 200)} strokeLinejoin="round" />}
-            </svg>
-            {flash && <div className="absolute inset-0 bg-white/70" />}
-          </div>
-        )}
-        <p className="text-xs text-ink-500" role="status">
-          {locked ? 'Outline locked. Tap "Take page"; the page is cut out along this outline.' : quad ? (auto ? 'Page found. Hold steady and it will be taken for you.' : 'Page found. Tap "Take page"; use "Lock outline" to hold it still.') : 'Lay the page flat on a darker surface and point the camera at it.'}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-primary" disabled={Boolean(error)} onClick={() => captureRef.current()}>Take page</button>
-          <label className="flex items-center gap-2 text-xs text-ink-300">
-            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Take automatically
-          </label>
-          <button type="button" className="btn-secondary" disabled={Boolean(error) || (!locked && !quad)} aria-pressed={locked} onClick={() => setLocked((v) => !v)}>
-            {locked ? 'Unlock outline' : 'Lock outline'}
-          </button>
-          <span className="text-xs text-ink-500 ml-auto">{pageCount} {pageCount === 1 ? 'page' : 'pages'} so far</span>
-          <button type="button" className="btn-secondary" onClick={onClose}>Done</button>
+  if (!open) return null;
+  const control = 'min-h-11 px-4 whitespace-nowrap rounded-full border text-sm disabled:opacity-40';
+  const toggle = (on: boolean) => `${control} ${on ? 'border-sun bg-sun text-black' : 'border-white/40 text-white'}`;
+
+  // Always dark, whatever the theme: it is a viewfinder.
+  return createPortal(
+    <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Scan pages" tabIndex={-1} className="fixed inset-0 z-[80] h-[100dvh] flex flex-col bg-black text-white focus:outline-none">
+      <div className="flex items-center justify-between gap-2 px-4 py-2">
+        <span className="font-display text-sm font-bold">M4OS Scan</span>
+        <div className="flex items-center gap-2">
+          {torch !== null && <button type="button" className={toggle(torch)} aria-pressed={torch} onClick={toggleTorch}>Light</button>}
+          <button type="button" className={toggle(auto)} aria-pressed={auto} onClick={() => setAuto((v) => !v)}>Take automatically</button>
         </div>
       </div>
-    </Modal>
+      <div className="relative flex-1 min-h-0">
+        {error ? <p className="p-6 text-sm" role="alert">{error}</p> : (
+          <>
+            <video ref={videoRef} playsInline muted className="absolute inset-0 w-full h-full object-contain" aria-label="Camera view" />
+            <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              {quad && <polygon points={points} fill="rgba(244,180,0,0.18)" stroke="#F4B400" strokeWidth={Math.max(3, size.w / 200)} strokeLinejoin="round" />}
+            </svg>
+            {flash && <div className="absolute inset-0 bg-white/70" />}
+          </>
+        )}
+      </div>
+      <p className="px-4 py-2 text-xs text-white/70 text-center" role="status">
+        {locked ? 'Outline locked. Tap "Take page"; the page is cut out along this outline.' : quad ? (auto ? 'Page found. Hold steady and it will be taken for you.' : 'Page found. Tap "Take page"; use "Lock outline" to hold it still.') : 'Lay the page flat on a darker surface and point the camera at it.'}
+      </p>
+      <div className="grid grid-cols-3 items-center gap-2 px-4 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        <button type="button" className={`${toggle(locked)} justify-self-start`} disabled={Boolean(error) || (!locked && !quad)} aria-pressed={locked} onClick={() => setLocked((v) => !v)}>
+          {locked ? 'Unlock outline' : 'Lock outline'}
+        </button>
+        <button type="button" aria-label="Take page" className="justify-self-center w-20 h-20 rounded-full border-4 border-white grid place-items-center disabled:opacity-40" disabled={Boolean(error)} onClick={() => captureRef.current()}>
+          <span className="w-14 h-14 rounded-full bg-white active:bg-sun" />
+        </button>
+        <button type="button" className={`${control} border-white/40 text-white justify-self-end`} onClick={onClose}>
+          Done{pageCount > 0 ? ` (${pageCount})` : ''}
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }
