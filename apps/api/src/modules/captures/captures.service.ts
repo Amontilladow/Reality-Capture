@@ -285,6 +285,7 @@ export class CapturesService {
              lvl.id AS level_id, lvl.name AS level_name,
              drw.id AS drawing_id, drw.title AS drawing_title, loc.page_number,
              loc.pos_x_norm::float8 AS pos_x_norm, loc.pos_y_norm::float8 AS pos_y_norm, loc.element_id,
+             loc.camera_height_m, loc.model_id, loc.model_x, loc.model_y, loc.model_z, loc.survey_e, loc.survey_n, loc.survey_z,
              (SELECT COUNT(*)::int FROM captures c WHERE c.location_id = loc.id AND c.origin = 'site') AS capture_count
       FROM locations loc
       LEFT JOIN drawings drw ON drw.id = loc.drawing_id
@@ -543,7 +544,7 @@ export class CapturesService {
   async getViewerData(companyId: string, projectId: string, locationId: string) {
     const captures = await this.db.withTenant(companyId, sql => sql`
       SELECT c.id, c.capture_type, c.captured_at, c.phase, c.title,
-             c.compass_heading_deg, c.original_key,
+             c.compass_heading_deg, c.plan_heading_deg, c.original_key,
              cp.scene_x, cp.scene_y, cp.scene_z, cp.plan_x, cp.plan_y, cp.yaw_deg,
              cr_thumb.storage_key AS thumbnail_key,
              cr_prev.storage_key  AS preview_key,

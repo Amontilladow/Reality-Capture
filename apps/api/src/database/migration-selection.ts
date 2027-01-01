@@ -7,7 +7,7 @@
  *
  * Per-migration release history: docs/release/migration-release-log.md (add an entry when changing either constant).
  */
-export const APPROVED_MIGRATION_CEILING = 150;
+export const APPROVED_MIGRATION_CEILING = 151;
 
 /** Below the ceiling but not released: 127 (mobile push devices) and 128 (site drawing packages) wait for their own
  * reviewed release; 139 (OpenInbox mail intake) is held by number so moving its file out of pending-migrations/ alone can

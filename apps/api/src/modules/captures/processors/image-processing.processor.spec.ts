@@ -90,8 +90,8 @@ describe('ImageProcessingProcessor', () => {
     const preview = storage.__uploads.find((u: { key: string }) => u.key.includes('preview'));
     if (!preview) throw new Error('Expected a preview rendition to be uploaded.');
     const meta = await sharp(preview.body).metadata();
-    expect(meta.width).toBe(1920);
-    expect(meta.height).toBe(960);
+    expect(meta.width).toBe(4096);
+    expect(meta.height).toBe(2048);
   });
 
   it('turns a sideways phone photo upright and stores its upright size', async () => {

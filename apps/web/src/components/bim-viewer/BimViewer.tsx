@@ -93,7 +93,7 @@ interface BimViewerProps {
   markers?: BimMarker[];
   onMarkerClick?: (id: string) => void;
   // Direction changes the user makes by dragging while in station view.
-  onLook?: (headingDeg: number, pitchDeg: number) => void;
+  onLook?: (headingDeg: number, pitchDeg: number, fovDeg: number) => void;
   // Draw element outlines, so walls and corners can be told apart from inside the model.
   showEdges?: boolean;
   // Move picked points onto a corner of the clicked element when the cursor is within a few pixels of one.
@@ -135,6 +135,9 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
   const stationViewRef = useRef(false);
   const markerLayerRef = useRef<HTMLDivElement>(null);
 
+  // Wheel and pinch move the camera in orbit; at a camera position they zoom the lens instead.
+  const orbitZoomRef = useRef<{ wheel: unknown; two: unknown; near: number } | null>(null);
+
   function exitStationView() {
     const world = worldRef.current;
     if (!world || !stationViewRef.current) return;
@@ -143,8 +146,15 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
     controls.azimuthRotateSpeed = 1;
     controls.polarRotateSpeed = 1;
     const camera = world.camera.three as THREE.PerspectiveCamera;
+    if (orbitZoomRef.current) {
+      controls.mouseButtons.wheel = orbitZoomRef.current.wheel as typeof controls.mouseButtons.wheel;
+      controls.touches.two = orbitZoomRef.current.two as typeof controls.touches.two;
+      camera.near = orbitZoomRef.current.near;
+      orbitZoomRef.current = null;
+    }
     camera.fov = 60;
     camera.updateProjectionMatrix();
+    delete containerRef.current?.dataset.fov;
   }
 
   async function clearHighlight() {
@@ -197,6 +207,9 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       if (!world) return;
       stationViewRef.current = true;
       const controls = world.camera.controls;
+      orbitZoomRef.current ??= { wheel: controls.mouseButtons.wheel, two: controls.touches.two, near: (world.camera.three as THREE.PerspectiveCamera).near };
+      controls.mouseButtons.wheel = 0 as typeof controls.mouseButtons.wheel;
+      controls.touches.two = 0 as typeof controls.touches.two;
       controls.minDistance = 0.01;
       // Orbiting a point just ahead of the eye looks around; negative speed makes the drag match a panorama.
       controls.azimuthRotateSpeed = -0.3;
@@ -211,6 +224,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       );
       const camera = world.camera.three as THREE.PerspectiveCamera;
       camera.fov = fovDeg;
+      if (containerRef.current) containerRef.current.dataset.fov = String(Math.round(fovDeg));
       camera.near = 0.05;
       camera.updateProjectionMatrix();
     },
@@ -494,9 +508,46 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       live.current.onLook?.(
         THREE.MathUtils.radToDeg(Math.atan2(direction.z, direction.x)),
         THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1))),
+        (world.camera.three as THREE.PerspectiveCamera).fov,
       );
     }
     world.camera.controls.addEventListener('control', onUserLook);
+
+    const fingers = new Map<number, { x: number; y: number }>();
+    let pinch: { distance: number; fov: number } | null = null;
+    const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    function zoomTo(fov: number) {
+      const camera = world.camera.three as THREE.PerspectiveCamera;
+      camera.fov = THREE.MathUtils.clamp(fov, 20, 100);
+      camera.updateProjectionMatrix();
+      container!.dataset.fov = String(Math.round(camera.fov));
+      onCameraControlsUpdate();
+      onUserLook();
+    }
+    function onZoomWheel(event: WheelEvent) {
+      if (!stationViewRef.current) return;
+      event.preventDefault();
+      zoomTo((world.camera.three as THREE.PerspectiveCamera).fov + event.deltaY * 0.04);
+    }
+    function onFingerDown(event: PointerEvent) {
+      if (event.pointerType !== 'touch') return;
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (stationViewRef.current && fingers.size === 2) pinch = { distance: spread(), fov: (world.camera.three as THREE.PerspectiveCamera).fov };
+    }
+    function onFingerMove(event: PointerEvent) {
+      if (!fingers.has(event.pointerId)) return;
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pinch && fingers.size === 2) zoomTo((pinch.fov * pinch.distance) / Math.max(spread(), 1));
+    }
+    function onFingerUp(event: PointerEvent) {
+      fingers.delete(event.pointerId);
+      if (fingers.size < 2) pinch = null;
+    }
+    container.addEventListener('wheel', onZoomWheel, { passive: false });
+    container.addEventListener('pointerdown', onFingerDown);
+    window.addEventListener('pointermove', onFingerMove);
+    window.addEventListener('pointerup', onFingerUp);
+    window.addEventListener('pointercancel', onFingerUp);
 
     // Drives @thatopen/fragments' camera-aware LOD/culling/streaming;
     // without this, the worker never receives a live camera frustum after
@@ -583,6 +634,12 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       container.removeEventListener('click', handleStillClick);
       cancelAnimationFrame(markerFrame);
       world.camera.controls.removeEventListener('control', onUserLook);
+      container.removeEventListener('wheel', onZoomWheel);
+      container.removeEventListener('pointerdown', onFingerDown);
+      window.removeEventListener('pointermove', onFingerMove);
+      window.removeEventListener('pointerup', onFingerUp);
+      window.removeEventListener('pointercancel', onFingerUp);
+      orbitZoomRef.current = null;
       world.camera.controls.removeEventListener('update', onCameraControlsUpdate);
       edgesRef.current?.dispose();
       edgesRef.current = null;
