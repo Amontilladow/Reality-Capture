@@ -33,6 +33,15 @@ test('an issue goes from raised to resolved between two people', async ({ browse
   await assignee.getByText(TITLE).first().click();
   await assignee.getByLabel('Corrective action taken').fill('Duct moved 200 mm');
   await assignee.getByRole('button', { name: 'Submit for verification' }).click();
+  const card = assignee.locator('#corrective-card');
+  await expect(card.getByText('Attach a photo, video or scanned document'), 'not without proof of the work').toBeVisible();
+  await card.getByLabel('Upload evidence files').setInputFiles({
+    name: 'repair.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+  });
+  await expect(assignee.getByRole('img', { name: 'repair.png' })).toBeVisible();
+  await card.screenshot({ path: process.env.SHOT_CARD ?? 'test-results/card.png' });
+  await assignee.getByRole('button', { name: 'Submit for verification' }).click();
   await expect(assignee.getByLabel('Corrective action record')).toContainText('Duct moved 200 mm');
   await expect(assignee.getByRole('button', { name: 'RESOLVED' })).toHaveCount(0);
 

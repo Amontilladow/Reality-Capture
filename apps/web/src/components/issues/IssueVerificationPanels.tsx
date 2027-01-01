@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { submitCorrectiveAction, verifyIssue, type IssueDetailItem } from '../../lib/api/issues.api';
 import { formatDateTime } from '../../lib/constants/issue-constants';
 import { apiErrorMessage } from '../../lib/api/client';
+import { EvidenceUpload } from './EvidenceUpload';
 import { AnimatedButton } from '../ui/AnimatedIcon';
 import aCheckCircle from 'react-useanimations/lib/checkCircle';
 import aReopen from 'react-useanimations/lib/rotateCcw';
@@ -55,7 +56,8 @@ export function IssueCorrectiveActionCard({
           <p className="mt-2 text-sm font-medium text-ink-100 whitespace-pre-line">{latestRejection.content}</p>
         </div>
       )}
-      <p className="text-sm text-ink-300">Describe what was done to fix this. Attach completion photos under Evidence below, then submit. {issue.createdByName ?? 'The creator'} will verify it.</p>
+      <p className="text-sm text-ink-300">Describe what was done to fix this. Add a photo, video or scanned document of the completed work, then submit. {issue.createdByName ?? 'The creator'} will verify it.</p>
+      <EvidenceUpload projectId={projectId} issueId={issueId} onUploaded={() => submitMutation.reset()} />
       <textarea className="field-input min-h-[96px]" aria-label="Corrective action taken" placeholder="What was done to fix this issue?" value={actionText} onChange={(e) => setActionText(e.target.value)} />
       <input className="field-input" aria-label="Additional comment" placeholder="Optional comment…" value={actionNote} onChange={(e) => setActionNote(e.target.value)} />
       <AnimatedButton animation={aCheckCircle} onClick={() => submitMutation.mutate()} disabled={actionText.trim().length < 5 || submitMutation.isPending} className="btn-primary w-full sm:w-auto">

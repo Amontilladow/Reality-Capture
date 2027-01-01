@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addEvidenceCapture, type IssueDetailItem, type IssueEvidence } from '../../lib/api/issues.api';
 import { listCaptures } from '../../lib/api/captures.api';
+import { EvidenceUpload } from './EvidenceUpload';
+import { FileAttachmentLink } from '../file-viewer/FileAttachmentLink';
+import { isIssueImage } from '@engineeringos/types';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 import { CaptureGrid } from '../captures/CaptureGrid';
 import { AnimatedButton } from '../ui/AnimatedIcon';
 import aCamera from 'react-useanimations/lib/camera';
@@ -31,6 +35,7 @@ export function IssueEvidenceSection({
   pinCaptures: PinCapture[] | undefined;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const can = useProjectAccess(projectId);
 
   return (
     <section className="panel p-6 space-y-4">
@@ -44,6 +49,7 @@ export function IssueEvidenceSection({
           <AnimatedButton animation={aCamera} onClick={() => setPickerOpen(true)} className="btn-secondary">Attach a capture</AnimatedButton>
         )}
       </div>
+      {can.issuesEdit && <EvidenceUpload projectId={projectId} issueId={issueId} />}
       {!evidenceLoading && (evidence?.length ?? 0) === 0 && (
         <p className="text-xs text-ink-500">No evidence attached yet. Required before this issue can be closed.</p>
       )}
@@ -51,10 +57,14 @@ export function IssueEvidenceSection({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {evidence!.map((e) => (
             <div key={e.id} className="space-y-2">
-              {e.thumbnailUrl
+              {e.fileUrl && e.fileName && !isIssueImage(e.fileName)
+                ? <FileAttachmentLink url={e.fileUrl} name={e.fileName} className="w-full aspect-[4/3] flex items-center justify-center rounded-xl bg-base-700 border border-ink-100/10 text-xs uppercase text-blueprint underline">{e.fileName.split('.').pop()}</FileAttachmentLink>
+                : e.fileUrl && e.fileName
+                ? <FileAttachmentLink url={e.fileUrl} name={e.fileName} className="block"><img src={e.fileUrl} alt={e.fileName} loading="lazy" className="w-full aspect-[4/3] object-cover rounded-xl border border-ink-100/10" /></FileAttachmentLink>
+                : e.thumbnailUrl
                 ? <img src={e.thumbnailUrl} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover rounded-xl border border-ink-100/10" />
                 : <div className="w-full aspect-[4/3] rounded-xl bg-base-700 border border-ink-100/10" />}
-              <div className="text-xs text-ink-500 truncate">{e.title ?? e.addedByName}</div>
+              <div className="text-xs text-ink-500 truncate">{e.fileName ?? e.title ?? e.addedByName}</div>
             </div>
           ))}
         </div>

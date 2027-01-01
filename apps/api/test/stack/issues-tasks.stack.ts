@@ -1,4 +1,4 @@
-import { PROJECT_A, signIn, userId, type Session } from './client';
+import { PROJECT_A, attachToIssue, signIn, userId, type Session } from './client';
 
 const issues = `/projects/${PROJECT_A}/issues`;
 let lead: Session;
@@ -28,6 +28,7 @@ describe('the life of an issue', () => {
 
   it('is done by the assignee and accepted only by the person who raised it', async () => {
     expect((await step(lead, 'verify', { decision: 'resolve' })).body!.error!.code).toBe('NOT_PENDING_VERIFICATION');
+    expect(await attachToIssue(member, PROJECT_A, id, 'repair.jpg', 'image/jpeg')).toBe(201);
     expect((await step(member, 'submit-corrective-action', { action: 'Crack repaired' })).status).toBe(201);
     expect(await status()).toBe('pending_verification');
     // Neither the assignee nor the highest role may accept it in the creator's place.
@@ -37,6 +38,9 @@ describe('the life of an issue', () => {
     expect((await step(lead, 'verify', { decision: 'reopen' })).body!.error!.code).toBe('REJECTION_COMMENT_REQUIRED');
     expect((await step(lead, 'verify', { decision: 'reopen', comment: 'Still visible' })).status).toBe(201);
     expect(await status()).toBe('reopened');
+    // Sent back: the earlier photo no longer proves anything.
+    expect((await step(member, 'submit-corrective-action', { action: 'Repaired again' })).body!.error!.code).toBe('EVIDENCE_REQUIRED');
+    expect(await attachToIssue(member, PROJECT_A, id, 'repair-again.jpg', 'image/jpeg')).toBe(201);
     await step(member, 'submit-corrective-action', { action: 'Repaired again' });
     expect((await step(lead, 'verify', { decision: 'resolve' })).status).toBe(201);
     expect(await status()).toBe('resolved');

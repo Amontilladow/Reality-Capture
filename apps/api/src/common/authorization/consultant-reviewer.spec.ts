@@ -10,8 +10,10 @@ describe("'consultant_reviewer' access (PMC and other outside reviewers)", () =>
     expect(categoryCan('consultant_reviewer', 'document_approvals', 'approve')).toBe(true);
   });
 
-  it("never creates, edits or closes the contractor's records", () => {
-    for (const m of ORG_MODULES) {
+  it("never creates, edits or closes the contractor's records, apart from raising and editing issues", () => {
+    expect(categoryCan('consultant_reviewer', 'issues', 'create')).toBe(true);
+    expect(categoryCan('consultant_reviewer', 'issues', 'close')).toBe(false);
+    for (const m of ORG_MODULES.filter((x) => x !== 'issues')) {
       for (const a of ['create', 'edit', 'close'] as const) expect(categoryCan('consultant_reviewer', m, a)).toBe(false);
     }
     expect(categoryCan('consultant_reviewer', 'drawings', 'approve')).toBe(false);

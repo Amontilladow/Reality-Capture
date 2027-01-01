@@ -400,9 +400,9 @@ export function IssueDetail({
               </button>
               {closureOpen && (
                 <div className="space-y-4">
-                  <p className="text-xs text-ink-300">For engineering roles when site conditions need the issue closed administratively. It needs at least one evidence photo, and it is recorded in the history. It does not replace {creatorName}'s verification.</p>
+                  <p className="text-xs text-ink-300">For engineering roles when site conditions need the issue closed administratively. It needs at least one photo, video or scanned document, and it is recorded in the history. It does not replace {creatorName}'s verification.</p>
                   <AnimatedButton animation={aCheckCircle} onClick={() => closeMutation.mutate()} disabled={!hasEvidence || closeMutation.isPending} className="btn-secondary">
-                    {closeMutation.isPending ? 'Closing…' : hasEvidence ? 'Close issue' : 'Attach an evidence photo first'}
+                    {closeMutation.isPending ? 'Closing…' : hasEvidence ? 'Close issue' : 'Attach evidence first'}
                   </AnimatedButton>
                 </div>
               )}
