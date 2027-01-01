@@ -1,0 +1,29 @@
+import { useState } from 'react';
+import { Modal } from '../ui/Modal';
+import { VYRA_APP } from '../../lib/vyra-app';
+import { isAndroidDevice } from '../../lib/pwa-install';
+
+/** "Get VYRA": the download of M4OS's own 360° capture app for Android, served by m4os.com. */
+export function GetVyraButton({ className = '' }: { className?: string }) {
+  const [open, setOpen] = useState(false);
+  const android = isAndroidDevice();
+  return (
+    <>
+      <button type="button" className={`btn-secondary !py-2 ${className}`} onClick={() => setOpen(true)}>Get VYRA 360° app</button>
+      <Modal open={open} onClose={() => setOpen(false)} title="VYRA by M4OS" eyebrow="360° reality capture">
+        <div className="space-y-4 text-sm text-ink-300 leading-6">
+          <p>Take a 360° photo of a room with your phone and send it straight into a project.</p>
+          <a href={VYRA_APP.url} download="VYRA.apk" type="application/vnd.android.package-archive" className="btn-primary w-full justify-center">
+            Download for Android
+          </a>
+          <p className="text-xs text-ink-400 text-center">Version {VYRA_APP.version}, about {VYRA_APP.sizeMb} MB, Android 10 or newer</p>
+          {android ? (
+            <p>When the download ends, open it. If Android asks, tap <b>Settings</b>, turn on <b>Allow from this source</b>, then tap <b>Install</b>. If Play Protect says it does not know the app, tap <b>More details</b> › <b>Install anyway</b>.</p>
+          ) : (
+            <p>Open M4OS on an Android phone and download it there. VYRA does not run on iPhone or iPad: take the 360° photo with a 360° camera and upload it under Captures.</p>
+          )}
+        </div>
+      </Modal>
+    </>
+  );
+}

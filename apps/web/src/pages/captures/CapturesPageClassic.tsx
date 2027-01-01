@@ -15,6 +15,7 @@ import { getHierarchy, updateLocation, getProject } from '../../lib/api/projects
 import { Input, SelectField } from '../../components/ui/Field';
 import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { UploadIcon } from '../../components/ui/icons';
+import { GetVyraButton } from '../../components/captures/GetVyraButton';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
@@ -208,6 +209,7 @@ export default function CapturesPageClassic() {
         title="Captures"
         actions={
           <div className="flex items-center gap-2">
+            <GetVyraButton />
             {can.floorPlansDelete && (drawingsQuery.data ?? []).length > 0 && (
               <button
                 onClick={() => { setSelecting(!selecting); setSelectedIds(new Set()); }}

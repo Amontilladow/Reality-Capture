@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
+import { GetVyraButton } from '../../components/captures/GetVyraButton';
 import { CameraMap } from '../../components/captures/CameraMap';
 import { CaptureLibrary } from '../../components/captures/CaptureLibrary';
 import { UploadIcon } from '../../components/ui/icons';
@@ -32,6 +33,7 @@ export default function CapturesPage() {
         subtitle={project.data?.name}
         actions={
           <div className="flex flex-wrap items-center gap-2 md:justify-end">
+            <GetVyraButton />
             <div role="group" aria-label="View" className="flex rounded-full ring-1 ring-inset ring-base-600 p-0">
               {(['library', 'map'] as const).map((v) => (
                 <button key={v} aria-pressed={view === v} onClick={() => { setUploadOpen(false); setParams(v === 'map' ? { view: 'map' } : {}, { replace: true }); }}
