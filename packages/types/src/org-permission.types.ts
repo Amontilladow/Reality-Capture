@@ -40,8 +40,8 @@ export type OrgAction = typeof ORG_ACTIONS[number];
 type ModuleCategoryMatrix = Record<OrgModule, Record<OrgCategory, readonly OrgAction[]>>;
 
 // Two entries go beyond the literal summary table:
-//  1. RFIs: document_control may 'close', because the RFI lifecycle has
-//     Document Control log, route and close RFIs.
+//  1. document_control holds everything engineering_team holds (owner, 31 Dec 2026), and also 'close', because
+//     the RFI lifecycle has Document Control log, route and close RFIs.
 //  2. Document Approvals: management has 'view' with 'approve', since
 //     approving something you cannot view isn't meaningful.
 //
@@ -57,7 +57,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     construction_team: ['create', 'view', 'edit'],
     engineering_team: ['view', 'approve'],
     qaqc_team: ['view'],
-    document_control: ['create', 'view', 'close'],
+    document_control: ['create', 'view', 'edit', 'approve', 'close'],
     view_only: ['view'],
     consultant_reviewer: ['view', 'approve'],
     subcontractor: ['create', 'view', 'edit'],
@@ -73,7 +73,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     construction_team: ['view'],
     engineering_team: ['create', 'view', 'edit', 'approve'],
     qaqc_team: ['view'],
-    document_control: ['create', 'view', 'close'],
+    document_control: ['create', 'view', 'edit', 'approve', 'close'],
     view_only: ['view'],
     consultant_reviewer: ['view'],
     subcontractor: ['view'],
@@ -84,7 +84,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     construction_team: ['create', 'view', 'edit'],
     engineering_team: ['create', 'view', 'edit'],
     qaqc_team: ['create', 'view', 'edit', 'approve', 'close'],
-    document_control: ['view'],
+    document_control: ['create', 'view', 'edit'],
     view_only: ['view'],
     consultant_reviewer: ['view'],
     subcontractor: ['create', 'view'],
@@ -95,7 +95,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     construction_team: ['view'],
     engineering_team: ['create', 'view', 'edit', 'approve'],
     qaqc_team: ['view'],
-    document_control: ['create', 'view', 'close'],
+    document_control: ['create', 'view', 'edit', 'approve', 'close'],
     view_only: ['view'],
     consultant_reviewer: ['view'],
     subcontractor: [],
@@ -121,7 +121,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     construction_team: ['create', 'view'],
     engineering_team: ['view', 'approve'],
     qaqc_team: ['view'],
-    document_control: ['create', 'view', 'edit', 'close'],
+    document_control: ['create', 'view', 'edit', 'approve', 'close'],
     view_only: ['view'],
     consultant_reviewer: ['view', 'approve'],
     subcontractor: ['create', 'view'],

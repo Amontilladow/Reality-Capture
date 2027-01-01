@@ -44,7 +44,10 @@ describe('qaqcRoleAllowed', () => {
 
   it('WIR/MIR: construction requests; QA/QC and supervision inspectors respond and confirm', () => {
     for (const kind of ['wir', 'mir'] as const) {
-      expect(qaqcRoleAllowed('project_manager', QAQC_ISSUE_ROLES, kind)).toBe(true);
+      expect(qaqcRoleAllowed('construction_manager', QAQC_ISSUE_ROLES, kind)).toBe(true);
+      expect(qaqcRoleAllowed('project_manager', QAQC_ISSUE_ROLES, kind)).toBe(false);
+      expect(qaqcRoleAllowed('project_director', QAQC_ISSUE_ROLES, kind)).toBe(false);
+      expect(qaqcRoleAllowed('project_engineer', QAQC_ISSUE_ROLES, kind)).toBe(true);
       expect(qaqcRoleAllowed('qaqc_engineer', QAQC_ISSUE_ROLES, kind)).toBe(false);
       expect(qaqcRoleAllowed('civil_site_inspector', QAQC_RESPOND_ROLES, kind)).toBe(true);
       expect(qaqcRoleAllowed('civil_site_inspector', QAQC_CONFIRM_ROLES_BY_KIND, kind)).toBe(true);
@@ -75,7 +78,7 @@ describe('qaqcRoleAllowed', () => {
 describe('QA/QC route pre-filter unions', () => {
   it('issue-or-respond holds exactly every issue and respond role plus admins, without duplicates', () => {
     const expected = new Set([
-      ...QAQC_TEAM_ROLES, ...QAQC_CONSTRUCTION_ROLES, ...SUBCONTRACTOR_COMPANY_ROLES, ...SUPERVISION_INSPECTION_ROLES, ...QAQC_ADMIN_ROLES,
+      ...QAQC_TEAM_ROLES, ...QAQC_CONSTRUCTION_ROLES, ...QAQC_ISSUE_ROLES.wir, ...SUBCONTRACTOR_COMPANY_ROLES, ...SUPERVISION_INSPECTION_ROLES, ...QAQC_ADMIN_ROLES,
     ]);
     expect(new Set(QAQC_ISSUE_OR_RESPOND_ROLES)).toEqual(expected);
     expect(QAQC_ISSUE_OR_RESPOND_ROLES).toHaveLength(expected.size);

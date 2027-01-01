@@ -1,6 +1,6 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { SectionSevenViewOnlyGuard } from './section-seven-view-only.guard';
+import { SectionSevenViewOnlyGuard, sectionSevenBlocksWrite } from './section-seven-view-only.guard';
 
 function makeContext(opts: { user?: unknown; method: string; path: string }) {
   const request = { user: opts.user, method: opts.method, path: opts.path, params: {} };
@@ -111,4 +111,18 @@ describe('SectionSevenViewOnlyGuard on Reality Capture alignment', () => {
       expect(makeGuard(false).canActivate(makeContext({ user: engineeringManager, method, path }))).toBe(true);
     }
   });
+});
+
+describe('management exporting the risk report', () => {
+  const url = (rest: string) => `/api/v1/projects/p1/${rest}`;
+
+  it.each(['chairman', 'general_manager', 'operations_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager'] as const)(
+    '%s may export it, and still changes nothing in the register', (role) => {
+      expect(sectionSevenBlocksWrite(role, url('risk/pdf'))).toBe(false);
+      expect(sectionSevenBlocksWrite(role, url('Risk/PDF/'))).toBe(false);
+      for (const write of ['risk/recalculate', 'risk/r1/status', 'risk/pdf/r1', 'progress-reports/shares']) {
+        expect(sectionSevenBlocksWrite(role, url(write))).toBe(true);
+      }
+    },
+  );
 });

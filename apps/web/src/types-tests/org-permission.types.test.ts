@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  ORG_MODULES,
-  ORG_ACTIONS,
-  CATEGORY_PERMISSION_MATRIX,
-  categoryCan,
-} from '../../../../packages/types/src/org-permission.types';
+import { ORG_MODULES, ORG_ACTIONS, CATEGORY_PERMISSION_MATRIX, categoryCan } from '../../../../packages/types/src/org-permission.types';
 import { ORG_CATEGORIES } from '../../../../packages/types/src/user.types';
 
 describe('org-permission.types matrix shape', () => {
@@ -42,10 +37,18 @@ describe('org-permission.types matrix shape', () => {
 describe('categoryCan specific grants', () => {
   it('RFIs: document control may close, consultants approve but never create', () => {
     expect(categoryCan('document_control', 'rfis', 'close')).toBe(true);
-    expect(categoryCan('document_control', 'rfis', 'approve')).toBe(false);
+    expect(categoryCan('document_control', 'rfis', 'approve')).toBe(true);
     expect(categoryCan('consultant_reviewer', 'rfis', 'approve')).toBe(true);
     expect(categoryCan('consultant_reviewer', 'rfis', 'create')).toBe(false);
     expect(categoryCan('subcontractor', 'rfis', 'create')).toBe(true);
+  });
+
+  it('document control holds everything the engineering team holds', () => {
+    for (const module of ORG_MODULES) {
+      for (const action of CATEGORY_PERMISSION_MATRIX[module].engineering_team) {
+        expect(categoryCan('document_control', module, action)).toBe(true);
+      }
+    }
   });
 
   it('drawings: construction team is view-only', () => {

@@ -14,6 +14,7 @@ import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 import { captureKeys, qaqcKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // Field set deliberately mirrors RfiFormModal's "subject/question(->description)/
 // priority/discipline+disciplineOther/assignedTo/dueDate" shape; see
@@ -40,6 +41,7 @@ export function QaqcFormModal({
 }) {
   const { enabled: reality } = useRealityCapture();
   const queryClient = useQueryClient();
+  const can = useProjectAccess(projectId);
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<QaqcPriority>('medium');
@@ -93,6 +95,7 @@ export function QaqcFormModal({
       for (const { file } of photos) {
         const capture = await uploadCapture(projectId, file, {
           captureType: 'photo_standard',
+          ...(can.capturesCreate ? {} : { origin: 'qaqc_evidence' as const }),
           title: `Evidence: ${subject.trim()}`,
         });
         await linkQaqcCapture(projectId, created.id, capture.id, 'issue');

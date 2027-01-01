@@ -17,6 +17,7 @@ import {
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
 import { projectKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 function isoDateDaysAgo(days: number): string {
   const d = new Date();
@@ -164,6 +165,7 @@ export default function ProgressReportPage() {
   const levelOptions = selectedBuilding?.levels ?? [];
   const report = reportQuery.data;
 
+  const can = useProjectAccess(projectId);
   if (!projectId) return null;
 
   // Same rationale as ReportsPage.tsx's own Refresh button: this report is
@@ -190,7 +192,7 @@ export default function ProgressReportPage() {
             <AnimatedButton animation={aDownload} onClick={handleDownloadPdf} disabled={!report || pdfDownloading} className="btn-secondary">
               {pdfDownloading ? 'Preparing…' : 'Download PDF'}
             </AnimatedButton>
-            <button onClick={() => setShareOpen(true)} className="btn-primary">Share</button>
+            {can.reportsShare && <button onClick={() => setShareOpen(true)} className="btn-primary">Share</button>}
           </div>
         }
       />

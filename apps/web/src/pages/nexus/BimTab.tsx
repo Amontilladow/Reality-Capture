@@ -8,9 +8,11 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { addDays, elementStates, simulationRange, STATE_COLORS, STATE_LABELS, type ElementState, type SimulationMode } from './simulation';
 import { stageColoring } from './stages';
 import StageMarker from './StageMarker';
-import { DISCIPLINE_LABELS, fmtDate, Note, Pager, Section, Table, useInput, useNexusAction } from './common';
+import { DISCIPLINE_LABELS, fmtDate, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
 
 export default function BimTab({ projectId }: { projectId: string }) {
+  const canManage = useCanManageNexus(projectId);
+  const canEdit = useCanEditQuantities(projectId);
   const models = useQuery({ queryKey: nexusKeys.of(projectId, 'models'), queryFn: () => nexus.models(projectId) });
   const [chosen, setChosen] = useState('');
   const model = models.data?.find((m) => m.id === chosen) ?? models.data?.find((m) => m.isCurrent) ?? models.data?.[0];
@@ -134,14 +136,16 @@ export default function BimTab({ projectId }: { projectId: string }) {
         </select>
       )}>
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Model discipline" className="field-input w-64" value={elementGroups.data?.discipline ?? 'structural'} disabled={!elementGroups.data}
+          <select aria-label="Model discipline" className="field-input w-64" value={elementGroups.data?.discipline ?? 'structural'} disabled={!elementGroups.data || !canManage}
             onChange={(e) => discipline.mutate(e.target.value as NexusDiscipline)}>
             {NEXUS_DISCIPLINES.map((d) => <option key={d} value={d}>{DISCIPLINE_LABELS[d]} model</option>)}
           </select>
-          <select aria-label="This model is a new revision of" className="field-input w-80" value="" onChange={(e) => e.target.value && series.mutate(e.target.value)}>
-            <option value="">This is a new revision of…</option>
-            {older.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}</option>)}
-          </select>
+          {canManage && (
+            <select aria-label="This model is a new revision of" className="field-input w-80" value="" onChange={(e) => e.target.value && series.mutate(e.target.value)}>
+              <option value="">This is a new revision of…</option>
+              {older.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}</option>)}
+            </select>
+          )}
           <select aria-label="Compare model with" className="field-input w-80" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
             <option value="">Compare with…</option>
             {older.map((m) => <option key={m.id} value={m.id}>{m.name} v{m.version}</option>)}
@@ -226,24 +230,24 @@ export default function BimTab({ projectId }: { projectId: string }) {
                 <ul>{element.data.quantities.map((q, i) => <li key={i} className="flex justify-between gap-2"><span>{q.name}</span><span className="tabular-nums">{q.value ?? '—'} {q.unit ?? ''}</span></li>)}</ul>
                 {element.data.activityLinks.map((l) => (
                   <p key={l.linkId} className="flex justify-between gap-2"><button type="button" className="underline" onClick={() => { setView('select'); setSelected(linkedTo(l.activityCode)); }}>Activity {l.activityCode}</button>
-                    <button type="button" className="underline text-ink-500" onClick={() => unlink.mutate({ kind: 'activity', id: l.linkId })}>Remove</button></p>
+                    {canManage && <button type="button" className="underline text-ink-500" onClick={() => unlink.mutate({ kind: 'activity', id: l.linkId })}>Remove</button>}</p>
                 ))}
                 {element.data.boqLinks.map((l) => (
                   <p key={l.linkId} className="flex justify-between gap-2"><span>BOQ {l.itemNo} ({l.quantityName})</span>
-                    <button type="button" className="underline text-ink-500" onClick={() => unlink.mutate({ kind: 'boq', id: l.linkId })}>Remove</button></p>
+                    {canEdit && <button type="button" className="underline text-ink-500" onClick={() => unlink.mutate({ kind: 'boq', id: l.linkId })}>Remove</button>}</p>
                 ))}
                 <button type="button" className="btn btn-secondary" onClick={() => toggle(element.data!.ifcGuid)}>{selected.includes(element.data.ifcGuid) ? 'Remove from selection' : 'Add to selection'}</button>
               </div>
             )}
           </Section>
           <Section title={`Map ${selected.length} selected`} actions={selected.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => setSelected([])}>Clear</button>}>
-            <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); linkActivity.mutate(undefined); }}>
+            <form hidden={!canManage} className={canManage ? "flex flex-wrap items-end gap-2" : undefined} onSubmit={(e) => { e.preventDefault(); linkActivity.mutate(undefined); }}>
               <label className="text-xs">Activity ID<input required list="nexus-activities" className="field-input w-48" {...activityCode.bind} /></label>
               <datalist id="nexus-activities">{simulation.data?.activities.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}</datalist>
               <button type="submit" className="btn btn-secondary" disabled={!selected.length || linkActivity.isPending}>Link activity</button>
               {linkedTo(activityCode.value.trim()).length > 0 && <button type="button" className="underline text-sm" onClick={() => { setView('select'); setSelected(linkedTo(activityCode.value.trim())); }}>Show its elements</button>}
             </form>
-            <form className="flex flex-wrap items-end gap-2 mt-4" onSubmit={(e) => { e.preventDefault(); linkBoq.mutate(undefined); }}>
+            <form hidden={!canEdit} className={canEdit ? "flex flex-wrap items-end gap-2 mt-4" : undefined} onSubmit={(e) => { e.preventDefault(); linkBoq.mutate(undefined); }}>
               <label className="text-xs">BOQ item<input required className="field-input w-32" {...itemNo.bind} /></label>
               <label className="text-xs">Quantity property<input required list="nexus-quantities" className="field-input w-48" {...quantityName.bind} /></label>
               <datalist id="nexus-quantities">{[...new Set(['Count', ...(elements.data?.elements.flatMap((e) => e.quantities.map((q) => q.name)) ?? [])])].map((n) => <option key={n} value={n} />)}</datalist>

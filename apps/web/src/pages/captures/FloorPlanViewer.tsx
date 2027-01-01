@@ -21,6 +21,7 @@ import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { PageTabs, issueTabs } from '../../components/layout/PageTabs';
 import { projectKeys, drawingKeys, pinKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export default function FloorPlanViewer() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -96,6 +97,7 @@ export default function FloorPlanViewer() {
 
   const activeDrawingId = selectedDrawingId ?? drawingsQuery.data?.[0]?.id ?? null;
 
+  const can = useProjectAccess(projectId);
   const deleteDrawingMutation = useMutation({
     mutationFn: (drawingId: string) => deleteDrawing(projectId!, drawingId),
     onSuccess: (_data, drawingId) => {
@@ -224,7 +226,7 @@ export default function FloorPlanViewer() {
         actions={
           <>
             <HelpLink slug="opening-a-floor-plan" label="Floor plan help" />
-            {(drawingsQuery.data ?? []).length > 0 && (
+            {can.floorPlansDelete && (drawingsQuery.data ?? []).length > 0 && (
               <button
                 onClick={() => { setSelecting(!selecting); setSelectedIds(new Set()); }}
                 className="btn-secondary !py-2"
@@ -333,7 +335,7 @@ export default function FloorPlanViewer() {
                   </button>
                 </div>
               ) : !placingMode ? (
-                <button onClick={() => setPlacingMode(true)} className="btn-secondary !py-2">
+                can.floorPlansEdit && <button onClick={() => setPlacingMode(true)} className="btn-secondary !py-2">
                   + Add pin
                 </button>
               ) : (

@@ -1,3 +1,4 @@
+import { assertRoleNotRefused } from '../../common/authorization/refused-roles';
 import { Throttle } from '@nestjs/throttler';
 import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Res, HttpCode, HttpStatus, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -52,6 +53,7 @@ export class RfisController {
   @RequireCategoryAction('rfis', 'create')
   @ApiOperation({ summary: 'Create a new RFI' })
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateRfiDto) {
+    assertRoleNotRefused(u, 'rfisCreate');
     return ok(await this.svc.create(u.companyId, pid, u.id, dto));
   }
 
@@ -355,6 +357,7 @@ export class RfisController {
   @RequireCategoryAction('rfis', 'create')
   @ApiOperation({ summary: 'Get a presigned URL to upload an RFI or reply file for reading' })
   async getReadUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: RfiAttachmentUploadUrlDto) {
+    assertRoleNotRefused(u, 'rfisCreate');
     return ok(await this.attachments.getAttachmentUploadUrl(u.companyId, pid, dto));
   }
 
@@ -364,6 +367,7 @@ export class RfisController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Read an uploaded RFI or reply file into the Upload RFI fields' })
   async readFile(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: ReadRfiFileDto) {
+    assertRoleNotRefused(u, 'rfisCreate');
     return ok(await this.prefill.readFile(u.companyId, pid, dto));
   }
 

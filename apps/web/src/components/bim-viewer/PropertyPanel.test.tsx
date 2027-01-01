@@ -121,7 +121,7 @@ describe('PropertyPanel', () => {
   it('calls onRaiseIssue', async () => {
     const onRaiseIssue = vi.fn();
     wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={onRaiseIssue} />);
-    await userEvent.click(screen.getByRole('button', { name: '+ Raise an issue here' }));
+    await userEvent.click(await screen.findByRole('button', { name: '+ Raise an issue here' }));
     expect(onRaiseIssue).toHaveBeenCalledOnce();
   });
 
@@ -129,7 +129,7 @@ describe('PropertyPanel', () => {
     const user = userEvent.setup();
     bim.createPinForElement.mockResolvedValue({} as never);
     wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: '+ Create new pin' }));
+    await user.click(await screen.findByRole('button', { name: '+ Create new pin' }));
     await user.click(screen.getByRole('button', { name: 'Create pin' }));
     await waitFor(() => expect(bim.createPinForElement).toHaveBeenCalledWith('p1', 'el-1', 'Untitled pin'));
   });
@@ -138,7 +138,7 @@ describe('PropertyPanel', () => {
     const user = userEvent.setup();
     bim.createPinForElement.mockRejectedValue(new Error('Synthetic refusal'));
     wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: '+ Create new pin' }));
+    await user.click(await screen.findByRole('button', { name: '+ Create new pin' }));
     await user.click(screen.getByRole('button', { name: 'Create pin' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Synthetic refusal');
   });
@@ -147,7 +147,7 @@ describe('PropertyPanel', () => {
     const user = userEvent.setup();
     vi.mocked(projectsApi.updateLocation).mockResolvedValue({} as never);
     wrap(<PropertyPanel element={element()} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: '+ Link to a pin' }));
+    await user.click(await screen.findByRole('button', { name: '+ Link to a pin' }));
     await user.click(screen.getByRole('button', { name: 'choose pin 7' }));
     await waitFor(() => expect(projectsApi.updateLocation).toHaveBeenCalledWith('p1', 'loc-7', { elementId: 'el-1' }));
   });
@@ -160,7 +160,7 @@ describe('PropertyPanel', () => {
     wrap(<PropertyPanel element={el} loading={false} projectId="p1" onRaiseIssue={vi.fn()} />);
     expect(screen.getByText('Untitled pin')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View in Issues' })).toHaveAttribute('href', '/projects/p1/issues?issueId=iss-1');
-    await user.click(screen.getByRole('button', { name: 'Mark as snag' }));
+    await user.click(await screen.findByRole('button', { name: 'Mark as snag' }));
     await waitFor(() => expect(projectsApi.convertPinToSnag).toHaveBeenCalledWith('p1', 'loc-1'));
     await user.click(screen.getByRole('button', { name: 'Unlink' }));
     await waitFor(() => expect(projectsApi.updateLocation).toHaveBeenCalledWith('p1', 'loc-1', { elementId: null }));

@@ -22,6 +22,7 @@ import { RiskHeatmapPanel } from './RiskHeatmapPanel';
 import { EmergingRisks, RiskClusters, TopManagementRisks } from './RiskHighlightLists';
 import { RiskRegisterPanel } from './RiskRegisterPanel';
 import { RiskDetailDrawer } from './RiskDetailDrawer';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // Re-exported so existing imports from this module keep working.
 export { HumanAssessmentPanel, InlineRiskAssessment } from './HumanAssessmentPanel';
@@ -46,6 +47,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
     members, ownerNames, allRisks, openRisks, unassignedCount, mitigationRatePct, lastUpdated,
   } = useRiskIntelligenceData(projectId, movementDays);
 
+  const can = useProjectAccess(projectId);
   const bulkDeleteRisksMutation = useMutation({
     mutationFn: () => bulkDeleteRisks(projectId, [...selectedRiskIds]),
     onSuccess: () => { invalidateAll(); setSelectedRiskIds(new Set()); },
@@ -95,12 +97,16 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
           dashboard parks its controls in the top bar. */}
       <div className="flex items-center justify-end flex-wrap gap-2">
         <button onClick={() => setGraphOpen(true)} className="btn-secondary !rounded-full">View risk graph</button>
-        <AnimatedButton animation={aDownload} onClick={handleDownloadPdf} disabled={pdfDownloading || !hasAnyData} className="btn-secondary !rounded-full">
-          {pdfDownloading ? 'Preparing…' : 'Export report'}
-        </AnimatedButton>
-        <button onClick={() => recalcMutation.mutate()} disabled={recalcMutation.isPending} className="btn-primary !rounded-full">
-          {recalcMutation.isPending ? 'Analyzing…' : 'Refresh'}
-        </button>
+        {can.riskExport && (
+          <AnimatedButton animation={aDownload} onClick={handleDownloadPdf} disabled={pdfDownloading || !hasAnyData} className="btn-secondary !rounded-full">
+            {pdfDownloading ? 'Preparing…' : 'Export report'}
+          </AnimatedButton>
+        )}
+        {can.riskManage && (
+          <button onClick={() => recalcMutation.mutate()} disabled={recalcMutation.isPending} className="btn-primary !rounded-full">
+            {recalcMutation.isPending ? 'Analyzing…' : 'Refresh'}
+          </button>
+        )}
       </div>
 
       {recalcMutation.isError && <p className="field-error">{apiErrorMessage(recalcMutation.error)}</p>}
@@ -186,7 +192,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
 
           {/* Risk Register: the primary working area (brief section 4E) */}
           <div ref={registerRef}>
-            <RiskRegisterPanel
+            <RiskRegisterPanel canDelete={can.riskManage}
               allRisks={allRisks}
               members={members}
               ownerNames={ownerNames}

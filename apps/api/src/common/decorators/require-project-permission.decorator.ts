@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import type { ProjectPermission } from '@engineeringos/types';
+import type { CompanyRole, ProjectPermission } from '@engineeringos/types';
 
 export const PROJECT_PERMISSION_KEY = 'projectPermission';
 
@@ -17,3 +17,8 @@ export const PROJECT_PERMISSION_KEY = 'projectPermission';
 // broad manage_rfis grant or the narrower approve_rfis grant through.
 export const RequireProjectPermission = (...permissions: ProjectPermission[]) =>
   SetMetadata(PROJECT_PERMISSION_KEY, permissions);
+
+export const PROJECT_PERMISSION_ROLES_KEY = 'projectPermissionRoles';
+
+/** Company titles that pass this route's permission check without a grant. Project membership is still required. */
+export const AlsoAllowCompanyRoles = (roles: readonly CompanyRole[]) => SetMetadata(PROJECT_PERMISSION_ROLES_KEY, roles);

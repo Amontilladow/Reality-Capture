@@ -12,6 +12,7 @@ import { STATUS_LABELS, STATUS_BADGE_CLASS, PRIORITY_LABELS, PRIORITY_BADGE_CLAS
 import type { IssueStatus, IssuePriority } from '@engineeringos/types';
 import { apiErrorMessage } from '../../lib/api/client';
 import { bimKeys, pinKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -79,6 +80,7 @@ export function PropertyPanel({
     },
   });
 
+  const can = useProjectAccess(projectId);
   const createPinMutation = useMutation({
     mutationFn: () => createPinForElement(projectId, element!.id, newPinName.trim() || 'Untitled pin'),
     onSuccess: () => {
@@ -141,9 +143,11 @@ export function PropertyPanel({
         </div>
 
         {siteHref && !editSlot && <Link to={siteHref} className="btn-primary flex w-full items-center justify-center text-sm">View on site</Link>}
-        <button onClick={onRaiseIssue} className="btn-secondary w-full text-sm">
-          + Raise an issue here
-        </button>
+        {can.issuesCreate && (
+          <button onClick={onRaiseIssue} className="btn-secondary w-full text-sm">
+            + Raise an issue here
+          </button>
+        )}
 
         {pickingPin ? (
           <div className="space-y-2">
@@ -163,33 +167,37 @@ export function PropertyPanel({
                 <span className="text-ink-500">Linked pin: </span>
                 <span className="font-medium text-ink-100">{element.linkedPin.name || 'Untitled pin'}</span>
               </div>
-              <div className="flex shrink-0 gap-2 text-xs">
-                <button type="button" onClick={() => setPickingPin(true)} className="text-blueprint hover:text-blueprint">
-                  Change
-                </button>
-                <button
-                  type="button"
-                  disabled={pinLinkMutation.isPending}
-                  onClick={() => pinLinkMutation.mutate(null)}
-                  className="text-danger hover:text-danger"
-                >
-                  Unlink
-                </button>
-              </div>
+              {can.bimEdit && (
+                <div className="flex shrink-0 gap-2 text-xs">
+                  <button type="button" onClick={() => setPickingPin(true)} className="text-blueprint hover:text-blueprint">
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pinLinkMutation.isPending}
+                    onClick={() => pinLinkMutation.mutate(null)}
+                    className="text-danger hover:text-danger"
+                  >
+                    Unlink
+                  </button>
+                </div>
+              )}
             </div>
             {element.linkedPin.linkedRecord?.type === 'issue' && (
               <div className="flex items-center gap-4 text-xs">
                 <Link to={`/projects/${projectId}/issues?issueId=${element.linkedPin.linkedRecord.id}`} className="text-blueprint hover:text-blueprint">
                   View in Issues
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => convertToSnagMutation.mutate()}
-                  disabled={convertToSnagMutation.isPending}
-                  className="text-ink-300 hover:text-ink-100"
-                >
-                  {convertToSnagMutation.isPending ? 'Converting…' : 'Mark as snag'}
-                </button>
+                {can.snagsCreate && (
+                  <button
+                    type="button"
+                    onClick={() => convertToSnagMutation.mutate()}
+                    disabled={convertToSnagMutation.isPending}
+                    className="text-ink-300 hover:text-ink-100"
+                  >
+                    {convertToSnagMutation.isPending ? 'Converting…' : 'Mark as snag'}
+                  </button>
+                )}
               </div>
             )}
             {element.linkedPin.linkedRecord?.type === 'snag' && (
@@ -234,7 +242,7 @@ export function PropertyPanel({
               Creates the pin here, with no floor-plan position yet. Place it on a drawing later from the Floor Plans page.
             </p>
           </div>
-        ) : (
+        ) : can.bimEdit && (
           <div className="flex gap-2">
             <button onClick={() => setPickingPin(true)} className="btn-ghost flex-1 text-xs">
               + Link to a pin

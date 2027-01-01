@@ -37,6 +37,7 @@ import { formatBytes } from '../../lib/format';
 import { PaperclipIcon } from '../ui/icons';
 import { FileAttachmentLink } from '../file-viewer/FileAttachmentLink';
 import { projectKeys, snagKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export function SnagDetail({
   projectId,
@@ -51,6 +52,7 @@ export function SnagDetail({
 }) {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
+  const can = useProjectAccess(projectId);
   const isManager = isSnagManager(currentUser?.companyRole);
 
   const [comment, setComment] = useState('');
@@ -171,24 +173,32 @@ export function SnagDetail({
             </div>
           </div>
           <div className="flex flex-col gap-2 items-end">
-            <AnimatedButton animation={aEdit} onClick={() => onEdit(snag)} className="btn-secondary !px-4 !py-2 ">Edit</AnimatedButton>
-            <AnimatedButton animation={aMail} onClick={() => setComposeEmailOpen(true)} className="btn-secondary !px-4 !py-2 ">Email</AnimatedButton>
-            <AnimatedButton animation={forwardOpen ? aClose : aSend} onClick={() => setForwardOpen((v) => !v)} className="btn-secondary !px-4 !py-2 ">
-              {forwardOpen ? 'Cancel forward' : 'Forward'}
-            </AnimatedButton>
-            <AnimatedButton animation={aTrash} interaction="hover"
-              onClick={async () => { if (await confirmDialog('Delete this snag item? This cannot be undone.')) deleteMutation.mutate(); }}
-              disabled={deleteMutation.isPending}
-              className="btn-danger !px-4 !py-2 "
-            >
-              {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
-            </AnimatedButton>
+            {can.snagsEdit && (
+              <AnimatedButton animation={aEdit} onClick={() => onEdit(snag)} className="btn-secondary !px-4 !py-2 ">Edit</AnimatedButton>
+            )}
+            {can.emailSend && (
+              <AnimatedButton animation={aMail} onClick={() => setComposeEmailOpen(true)} className="btn-secondary !px-4 !py-2 ">Email</AnimatedButton>
+            )}
+            {can.snagsContribute && (
+              <AnimatedButton animation={forwardOpen ? aClose : aSend} onClick={() => setForwardOpen((v) => !v)} className="btn-secondary !px-4 !py-2 ">
+                {forwardOpen ? 'Cancel forward' : 'Forward'}
+              </AnimatedButton>
+            )}
+            {can.snagsDelete && (
+              <AnimatedButton animation={aTrash} interaction="hover"
+                onClick={async () => { if (await confirmDialog('Delete this snag item? This cannot be undone.')) deleteMutation.mutate(); }}
+                disabled={deleteMutation.isPending}
+                className="btn-danger !px-4 !py-2 "
+              >
+                {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+              </AnimatedButton>
+            )}
             {deleteMutation.isError && <p className="field-error">{apiErrorMessage(deleteMutation.error)}</p>}
           </div>
         </div>
 
         {/* Forward form */}
-        {forwardOpen && (
+        {forwardOpen && can.snagsContribute && (
           <div className="pt-4 border-t border-base-600 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <Listbox aria-label="Forward to" className="field-input" value={forwardTo} onChange={(e) => setForwardTo(e.target.value)}>
@@ -221,17 +231,17 @@ export function SnagDetail({
             conditional buttons the old SnagItemDetailModal used, rather than
             a full stepper. */}
         <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-base-600">
-          {snag.status === 'open' && (
+          {snag.status === 'open' && can.snagsEdit && (
             <AnimatedButton animation={aTool} onClick={() => statusMutation.mutate('fixed')} disabled={statusMutation.isPending} className="btn-secondary !px-4 !py-2 ">
               Mark as fixed
             </AnimatedButton>
           )}
-          {snag.status === 'fixed' && (
+          {snag.status === 'fixed' && can.snagsVerify && (
             <AnimatedButton animation={aCheckCircle} onClick={() => verifyMutation.mutate()} disabled={verifyMutation.isPending} className="btn-secondary !px-4 !py-2 ">
               Verify
             </AnimatedButton>
           )}
-          {snag.status !== 'void' && (
+          {snag.status !== 'void' && can.snagsEdit && (
             <AnimatedButton animation={aVoid} onClick={() => statusMutation.mutate('void')} disabled={statusMutation.isPending} className="btn-secondary !px-4 !py-2 ">
               Void
             </AnimatedButton>
@@ -241,7 +251,7 @@ export function SnagDetail({
         {verifyMutation.isError && <p className="field-error">{apiErrorMessage(verifyMutation.error)}</p>}
 
         {/* Admin force-status override */}
-        {isManager && (
+        {isManager && can.snagsContribute && (
           <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-base-600">
             <span className="text-xs text-ink-500 font-medium">Admin override</span>
             <Listbox aria-label="Force status"
@@ -329,18 +339,20 @@ export function SnagDetail({
           {activitiesQuery.data?.length === 0 && <p className="text-sm text-ink-500">No activity yet.</p>}
         </div>
 
-        <div className="flex gap-2 mb-2">
-          <input
-            className="field-input"
-            placeholder="Add a comment…"
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && comment.trim()) commentMutation.mutate(); }}
-          />
-          <AnimatedButton animation={aSend} onClick={() => commentMutation.mutate()} disabled={!comment.trim() || commentMutation.isPending} className="btn-primary !px-4">
-            Send
-          </AnimatedButton>
-        </div>
+        {can.snagsContribute && (
+          <div className="flex gap-2 mb-2">
+            <input
+              className="field-input"
+              placeholder="Add a comment…"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && comment.trim()) commentMutation.mutate(); }}
+            />
+            <AnimatedButton animation={aSend} onClick={() => commentMutation.mutate()} disabled={!comment.trim() || commentMutation.isPending} className="btn-primary !px-4">
+              Send
+            </AnimatedButton>
+          </div>
+        )}
         {commentMutation.isError && <p className="field-error">{apiErrorMessage(commentMutation.error)}</p>}
 
         {/* File attachment upload */}

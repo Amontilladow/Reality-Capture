@@ -6,11 +6,12 @@ import StageShares from './StageShares';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
-import { FileButton, fmtDate, fmtNum, money, Note, Pager, Section, Table, useInput, useNexusAction } from './common';
+import { FileButton, fmtDate, fmtNum, money, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
 
 const PAGE = 100;
 
 function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine }) {
+  const canEdit = useCanEditQuantities(projectId);
   const elements = useQuery({ queryKey: nexusKeys.of(projectId, 'item', line.itemNo), queryFn: () => nexus.itemElements(projectId, line.itemNo) });
   const name = useInput(line.rule?.quantityName ?? '');
   // Until a rule is saved, the item measures whatever its elements were mapped with.
@@ -32,19 +33,21 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
     () => { setAdjusting(''); return 'Adjustment submitted for approval.'; });
   return (
     <Section title={`Item ${line.itemNo}: ${line.description}`}>
-      <form className="flex flex-wrap items-end gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); rule.mutate(undefined); }}>
-        <label className="text-xs">Quantity property<input className="field-input w-48" {...name.bind} value={name.value || property} /></label>
-        <label className="text-xs">Factor<input required type="number" step="any" min="0.000000001" className="field-input w-32" {...factor.bind} /></label>
-        <label className="text-xs">Deduction<input required type="number" step="any" min="0" className="field-input w-32" {...deduction.bind} /></label>
-        <label className="text-xs">Addition<input required type="number" step="any" min="0" className="field-input w-32" {...addition.bind} /></label>
-        <label className="text-xs">Item is paid for
-          <select className="field-input w-48" {...stage.bind}>
-            <option value="">All stages, by share</option>
-            {[...stageNames].map(([key, label]) => <option key={key} value={key}>{label} only</option>)}
-          </select>
-        </label>
-        <button type="submit" className="btn btn-secondary" disabled={rule.isPending}>Save rule</button>
-      </form>
+      {canEdit && (
+        <form className="flex flex-wrap items-end gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); rule.mutate(undefined); }}>
+          <label className="text-xs">Quantity property<input className="field-input w-48" {...name.bind} value={name.value || property} /></label>
+          <label className="text-xs">Factor<input required type="number" step="any" min="0.000000001" className="field-input w-32" {...factor.bind} /></label>
+          <label className="text-xs">Deduction<input required type="number" step="any" min="0" className="field-input w-32" {...deduction.bind} /></label>
+          <label className="text-xs">Addition<input required type="number" step="any" min="0" className="field-input w-32" {...addition.bind} /></label>
+          <label className="text-xs">Item is paid for
+            <select className="field-input w-48" {...stage.bind}>
+              <option value="">All stages, by share</option>
+              {[...stageNames].map(([key, label]) => <option key={key} value={key}>{label} only</option>)}
+            </select>
+          </label>
+          <button type="submit" className="btn btn-secondary" disabled={rule.isPending}>Save rule</button>
+        </form>
+      )}
       <Note>Measured quantity = element quantities × factor − deduction + addition. IFC quantities are never changed.</Note>
       {elements.isError ? <Note>{apiErrorMessage(elements.error)}</Note> : !elements.data?.length ? <Note>No elements are mapped. Map them on the BIM and 4D tab.</Note> : (
         <Table head={['Model', 'Type', 'Level', 'GlobalId', 'Property', 'IFC quantity', 'Measured', 'Status', '']}>
@@ -58,7 +61,7 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
                   <input required minLength={3} aria-label="Reason" placeholder="Reason" className="field-input w-48" {...reason.bind} />
                   <button type="submit" className="btn btn-secondary" disabled={adjust.isPending}>Submit</button>
                 </form>
-              ) : e.value !== null && <button type="button" className="underline" onClick={() => { setAdjusting(e.linkId); value.set(String(e.measured)); reason.set(''); }}>Adjust</button>}</td>
+              ) : canEdit && e.value !== null && <button type="button" className="underline" onClick={() => { setAdjusting(e.linkId); value.set(String(e.measured)); reason.set(''); }}>Adjust</button>}</td>
             </tr>
           ))}
         </Table>
@@ -68,6 +71,8 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
 }
 
 export default function QsTab({ projectId }: { projectId: string }) {
+  const canManage = useCanManageNexus(projectId);
+  const canEdit = useCanEditQuantities(projectId);
   const revisions = useQuery({ queryKey: nexusKeys.of(projectId, 'boq'), queryFn: () => nexus.boqRevisions(projectId), retry: false });
   const cost = useQuery({ queryKey: nexusKeys.of(projectId, 'cost'), queryFn: () => nexus.cost(projectId), retry: false });
   const adjustments = useQuery({ queryKey: nexusKeys.of(projectId, 'adjustments'), queryFn: () => nexus.adjustments(projectId), retry: false });
@@ -89,8 +94,12 @@ export default function QsTab({ projectId }: { projectId: string }) {
     <div className="space-y-4">
       <Section title="BOQ revisions" actions={(
         <>
-          <input aria-label="Currency" maxLength={3} className="field-input w-16" {...currency.bind} />
-          <FileButton label="Import BOQ (.xlsx)" accept=".xlsx" busy={importBoq.isPending} onFile={(f) => importBoq.mutate(f)} />
+          {canEdit && (
+            <input aria-label="Currency" maxLength={3} className="field-input w-16" {...currency.bind} />
+          )}
+          {canEdit && (
+            <FileButton label="Import BOQ (.xlsx)" accept=".xlsx" busy={importBoq.isPending} onFile={(f) => importBoq.mutate(f)} />
+          )}
         </>
       )}>
         {!revisions.data?.length ? <Note>Import an Excel BOQ with columns Item, Description, Unit, Qty and Rate.</Note> : (
@@ -99,7 +108,7 @@ export default function QsTab({ projectId }: { projectId: string }) {
               <tr key={r.id}>
                 <td>R{r.revisionNo}{cost.data?.boq?.id === r.id ? ' (contract)' : ''}</td><td>{r.fileName}{r.warnings.map((w) => <div key={w} className="text-xs text-warn">{w}</div>)}</td>
                 <td>{r.itemCount}</td><td>{r.currency} {money(r.total)}</td><td>{r.status}</td>
-                <td>{r.status === 'draft' && <button type="button" className="btn btn-secondary" onClick={async () => { if (await confirmDialog(`Approve BOQ revision ${r.revisionNo} as the contract BOQ?`)) approve.mutate(r.id); }}>Approve</button>}</td>
+                <td>{canManage && r.status === 'draft' && <button type="button" className="btn btn-secondary" onClick={async () => { if (await confirmDialog(`Approve BOQ revision ${r.revisionNo} as the contract BOQ?`)) approve.mutate(r.id); }}>Approve</button>}</td>
               </tr>
             ))}
           </Table>
@@ -134,7 +143,7 @@ export default function QsTab({ projectId }: { projectId: string }) {
                 <td>{a.itemNo}</td><td className="break-all">{a.ifcGuid}</td><td>{fmtNum(a.originalQty, 3)}</td><td>{fmtNum(a.adjustedQty, 3)}</td><td>{fmtNum(a.adjustedQty - a.originalQty, 3)}</td>
                 <td>{a.reason}</td><td>{a.createdByName}<div className="text-xs text-ink-500">{fmtDate(a.createdAt)}</div></td>
                 <td>{a.status}{a.reviewedByName && <div className="text-xs text-ink-500">{a.reviewedByName}</div>}</td>
-                <td>{a.status === 'pending' && (
+                <td>{canManage && a.status === 'pending' && (
                   <div className="flex gap-2">
                     <button type="button" className="btn btn-secondary" onClick={() => review.mutate({ id: a.id, ok: true })}>Approve</button>
                     <button type="button" className="btn btn-secondary" onClick={() => review.mutate({ id: a.id, ok: false })}>Reject</button>

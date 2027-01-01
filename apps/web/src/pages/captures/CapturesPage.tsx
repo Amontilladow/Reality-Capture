@@ -9,6 +9,7 @@ import { UploadIcon } from '../../components/ui/icons';
 import { getProject } from '../../lib/api/projects.api';
 import { projectKeys } from '../../lib/query-keys';
 import { REALITY_EYEBROW } from '../../lib/reality';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // Captures has two views: the library of site media (photos, 360s, video) and the camera map, where
 // camera positions are placed on floor plans. A link carrying drawingId or pinId opens the map.
@@ -19,6 +20,7 @@ export default function CapturesPage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const project = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
 
+  const can = useProjectAccess(projectId);
   if (!projectId) return null;
 
   return (
@@ -38,9 +40,11 @@ export default function CapturesPage() {
                 </button>
               ))}
             </div>
-            <button onClick={() => setUploadOpen(true)} className="btn-primary [&>svg]:shrink-0">
-              <UploadIcon /> {view === 'map' ? 'Upload plan' : 'Upload captures'}
-            </button>
+            {(view === 'map' ? can.floorPlansCreate : can.capturesCreate) && (
+              <button onClick={() => setUploadOpen(true)} className="btn-primary [&>svg]:shrink-0">
+                <UploadIcon /> {view === 'map' ? 'Upload plan' : 'Upload captures'}
+              </button>
+            )}
           </div>
         }
       />

@@ -19,6 +19,7 @@ import { dueDateTone, formatDueDate } from './riskDisplay';
 import { LevelBadge, TrendIndicator } from './RiskBadges';
 import { HumanAssessmentPanel } from './HumanAssessmentPanel';
 import { STATUS_LABELS } from './riskIntelLabels';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export function RiskDetailDrawer({ projectId, riskId, members, onClose, onChanged, onViewGraph }: {
   projectId: string; riskId: string; members: ProjectMember[];
@@ -42,6 +43,7 @@ export function RiskDetailDrawer({ projectId, riskId, members, onClose, onChange
     onChanged();
   };
 
+  const can = useProjectAccess(projectId);
   const overrideMutation = useMutation({
     mutationFn: () => overrideRisk(projectId, riskId, { score: overrideScore ? Number(overrideScore) : undefined, reason: overrideReason }),
     onSuccess: () => { invalidate(); setOverrideScore(''); setOverrideReason(''); },
@@ -91,7 +93,7 @@ export function RiskDetailDrawer({ projectId, riskId, members, onClose, onChange
               <Listbox aria-label="Risk owner"
                 value={risk.ownerId ?? ''}
                 onChange={(e) => ownerMutation.mutate(e.target.value || null)}
-                disabled={ownerMutation.isPending}
+                disabled={ownerMutation.isPending || !can.riskManage}
                 className="field-input !py-2 text-xs"
               >
                 <option value="">Unassigned</option>
@@ -105,26 +107,28 @@ export function RiskDetailDrawer({ projectId, riskId, members, onClose, onChange
                 <div className="field-label !mb-0">Due date</div>
                 {tone === 'overdue' && <span className="text-xs font-semibold text-danger">Overdue</span>}
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={dueDateInput || (risk.dueDate ? risk.dueDate.slice(0, 10) : '')}
-                  onChange={(e) => setDueDateInput(e.target.value)}
-                  className="field-input !py-2 text-xs flex-1"
-                />
-                <button
-                  onClick={() => dueDateMutation.mutate(dueDateInput ? new Date(dueDateInput).toISOString() : null)}
-                  disabled={dueDateMutation.isPending}
-                  className="btn-secondary !px-2 !py-2 shrink-0"
-                >
-                  Save
-                </button>
-                {risk.dueDate && (
-                  <button onClick={() => { setDueDateInput(''); dueDateMutation.mutate(null); }} disabled={dueDateMutation.isPending} className="btn-ghost !px-2 !py-2 shrink-0">
-                    Clear
+              {can.riskManage && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={dueDateInput || (risk.dueDate ? risk.dueDate.slice(0, 10) : '')}
+                    onChange={(e) => setDueDateInput(e.target.value)}
+                    className="field-input !py-2 text-xs flex-1"
+                  />
+                  <button
+                    onClick={() => dueDateMutation.mutate(dueDateInput ? new Date(dueDateInput).toISOString() : null)}
+                    disabled={dueDateMutation.isPending}
+                    className="btn-secondary !px-2 !py-2 shrink-0"
+                  >
+                    Save
                   </button>
-                )}
-              </div>
+                  {risk.dueDate && (
+                    <button onClick={() => { setDueDateInput(''); dueDateMutation.mutate(null); }} disabled={dueDateMutation.isPending} className="btn-ghost !px-2 !py-2 shrink-0">
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
               {risk.dueDate && <p className="text-xs text-ink-500 mt-2">Currently {formatDueDate(risk.dueDate)}</p>}
             </div>
           </div>
@@ -213,7 +217,7 @@ export function RiskDetailDrawer({ projectId, riskId, members, onClose, onChange
             <div className="flex items-center gap-2 flex-wrap">
               {(Object.keys(STATUS_LABELS) as RiskStatus[]).map((s) => (
                 <button
-                  key={s} onClick={() => statusMutation.mutate(s)} disabled={statusMutation.isPending}
+                  key={s} onClick={() => statusMutation.mutate(s)} disabled={statusMutation.isPending || !can.riskManage}
                   className={`btn-secondary !px-2 !py-2 ${risk.status === s ? '!bg-blueprint/20 !text-blueprint' : ''}`}
                 >
                   {STATUS_LABELS[s]}
@@ -222,39 +226,43 @@ export function RiskDetailDrawer({ projectId, riskId, members, onClose, onChange
             </div>
           </div>
 
-          <div>
-            <div className="field-label !mb-2">Override</div>
-            {risk.overrideScore !== undefined && risk.overrideScore !== null ? (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-ink-500">Override reason: {risk.overrideReason}</span>
-                <button onClick={() => clearOverrideMutation.mutate()} className="btn-secondary !px-2 !py-2 ">Clear override</button>
+          {can.riskManage && (
+            <>
+              <div>
+                <div className="field-label !mb-2">Override</div>
+                {risk.overrideScore !== undefined && risk.overrideScore !== null ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-ink-500">Override reason: {risk.overrideReason}</span>
+                    <button onClick={() => clearOverrideMutation.mutate()} className="btn-secondary !px-2 !py-2 ">Clear override</button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <input type="number" min={0} max={100} placeholder="Score" value={overrideScore} onChange={(e) => setOverrideScore(e.target.value)} className="field-input w-24 !py-2 text-xs" />
+                    <input type="text" placeholder="Reason (required)" value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} className="field-input flex-1 !py-2 text-xs" />
+                    <button
+                      onClick={() => overrideMutation.mutate()}
+                      disabled={overrideMutation.isPending || overrideReason.length < 3}
+                      className="btn-secondary !px-2 !py-2 "
+                    >
+                      Apply override
+                    </button>
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="flex items-center gap-2 flex-wrap">
-                <input type="number" min={0} max={100} placeholder="Score" value={overrideScore} onChange={(e) => setOverrideScore(e.target.value)} className="field-input w-24 !py-2 text-xs" />
-                <input type="text" placeholder="Reason (required)" value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} className="field-input flex-1 !py-2 text-xs" />
-                <button
-                  onClick={() => overrideMutation.mutate()}
-                  disabled={overrideMutation.isPending || overrideReason.length < 3}
-                  className="btn-secondary !px-2 !py-2 "
-                >
-                  Apply override
-                </button>
-              </div>
-            )}
-          </div>
 
-          <div>
-            <div className="field-label !mb-2 !text-danger">Danger zone</div>
-            <AnimatedButton animation={aTrash} interaction="hover"
-              onClick={async () => { if (await confirmDialog('Delete this risk and its entire graph/evidence trail? This cannot be undone.')) deleteMutation.mutate(); }}
-              disabled={deleteMutation.isPending}
-              className="btn-danger !px-4 !py-2 text-sm"
-            >
-              {deleteMutation.isPending ? 'Deleting…' : 'Delete risk'}
-            </AnimatedButton>
-            {deleteMutation.isError && <p className="field-error mt-2">{apiErrorMessage(deleteMutation.error)}</p>}
-          </div>
+              <div>
+                <div className="field-label !mb-2 !text-danger">Danger zone</div>
+                <AnimatedButton animation={aTrash} interaction="hover"
+                  onClick={async () => { if (await confirmDialog('Delete this risk and its entire graph/evidence trail? This cannot be undone.')) deleteMutation.mutate(); }}
+                  disabled={deleteMutation.isPending}
+                  className="btn-danger !px-4 !py-2 text-sm"
+                >
+                  {deleteMutation.isPending ? 'Deleting…' : 'Delete risk'}
+                </AnimatedButton>
+                {deleteMutation.isError && <p className="field-error mt-2">{apiErrorMessage(deleteMutation.error)}</p>}
+              </div>
+            </>
+          )}
 
           {(historyQuery.data?.length ?? 0) > 1 && (
             <div>
