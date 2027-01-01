@@ -127,3 +127,10 @@ describe('sessions', () => {
     expect((await renew(other.refreshToken)).status).toBe(401);
   });
 });
+
+it('asks for twelve characters when a password is set, not when one is used to sign in', async () => {
+  const reset = (newPassword: string) => client()('POST', '/auth/reset-password', { body: { token: 'no-such-token', newPassword } });
+  expect((await reset('Eleven-char')).body!.error!.message).toMatch(/12 characters/);
+  expect((await reset('Twelve-chars')).body!.error!.message).not.toMatch(/characters/);
+  expect((await client()('POST', '/auth/login', { body: { email: 'nobody-short@a.test', password: 'short1' } })).status).toBe(401);
+});
