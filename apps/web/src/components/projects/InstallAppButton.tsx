@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal } from '../ui/Modal';
+import { AppTile } from '../ui/AppTile';
 import {
   ANDROID_APP, canPromptInstall, checkInstalled, ensureAppWorker, isAndroidDevice, promptInstall, useInstallMode, type InstallMode,
 } from '../../lib/pwa-install';
@@ -150,18 +151,15 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
 
   return (
     <>
-      <button
-        type="button"
+      <AppTile
+        icon="/m4os-tile.png"
+        name="M4OS"
         onClick={onClick}
         disabled={busy}
-        className={`install-app-btn ${className}`}
+        className={className}
         data-testid="install-app-button"
         aria-label="Install the M4OS app on this device"
-      >
-        <DownloadGlyph />
-        <span className="sm:hidden">Install app</span>
-        <span className="hidden sm:inline">Install M4OS app</span>
-      </button>
+      />
       {help && (
         <Modal open={helpOpen} onClose={() => setHelpOpen(false)} title={help.title} eyebrow="Install">
           {androidApp ? (

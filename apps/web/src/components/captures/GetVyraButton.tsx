@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal } from '../ui/Modal';
+import { AppTile } from '../ui/AppTile';
 import { VYRA_APP } from '../../lib/vyra-app';
 import { isAndroidDevice } from '../../lib/pwa-install';
 
@@ -9,7 +10,7 @@ export function GetVyraButton({ className = '' }: { className?: string }) {
   const android = isAndroidDevice();
   return (
     <>
-      <button type="button" className={`btn-secondary !py-2 ${className}`} onClick={() => setOpen(true)}>Get VYRA 360° app</button>
+      <AppTile icon="/vyra-icon.png" name="VYRA" className={className} onClick={() => setOpen(true)} aria-label="Get VYRA 360° app" />
       <Modal open={open} onClose={() => setOpen(false)} title="VYRA by M4OS" eyebrow="360° reality capture">
         <div className="space-y-4 text-sm text-ink-300 leading-6">
           <p>Take a 360° photo of a room with your phone and send it straight into a project.</p>
