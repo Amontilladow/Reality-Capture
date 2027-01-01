@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.opengl.GLSurfaceView
 import android.widget.Toast
@@ -388,6 +389,14 @@ fun ViewerScreen(settings: Settings, uri: Uri, ownFile: Boolean, onClose: () -> 
 /** The M4OS Android app (apps/android-twa). */
 private const val M4OS_PACKAGE = "com.m4contracting.m4os"
 
+/** A web app Chrome installed from m4os.com. The name alone is not enough: any website can call its app "M4OS". */
+private fun isM4osWebApp(pm: PackageManager, packageName: String): Boolean {
+    if (!packageName.startsWith("org.chromium.webapk.")) return false
+    val meta = runCatching { pm.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData }.getOrNull()
+    val start = Uri.parse(meta?.getString("org.chromium.webapk.shell_apk.startUrl") ?: return false)
+    return start.scheme == "https" && (start.host == "www.m4os.com" || start.host == "m4os.com")
+}
+
 /** Hands the panorama to M4OS, which uploads it under the user's own sign-in. VYRA itself has no network access. */
 internal fun sendToM4os(context: Context, uri: Uri) {
     val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
@@ -398,7 +407,7 @@ internal fun sendToM4os(context: Context, uri: Uri) {
     // The M4OS app itself, otherwise M4OS installed from Chrome, which Android packages under a generated name.
     val m4os = targets.firstOrNull { it.activityInfo.packageName == M4OS_PACKAGE }
         ?: targets.firstOrNull {
-            it.activityInfo.packageName.startsWith("org.chromium.webapk.") && it.loadLabel(pm).startsWith("M4OS")
+            isM4osWebApp(pm, it.activityInfo.packageName)
         }
     if (m4os != null) {
         try {
