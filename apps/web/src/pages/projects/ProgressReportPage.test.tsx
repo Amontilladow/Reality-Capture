@@ -107,7 +107,7 @@ describe('ProgressReportPage', () => {
     vi.mocked(pr.createProgressReportShare).mockResolvedValue({ shareUrl: 'https://m4os.test/r/abc' } as never);
     vi.mocked(pr.revokeProgressReportShare).mockResolvedValue({} as never);
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Share' }));
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('Active')).toBeInTheDocument();
     expect(within(dialog).getByText('Expired')).toBeInTheDocument();

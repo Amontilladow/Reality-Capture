@@ -8,6 +8,8 @@ import * as rfisApi from '../../lib/api/rfis.api';
 import * as projectsApi from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
 import { confirmDialog } from '../../store/confirm.store';
+import { getProjectAccess } from '../../lib/api/project-access.api';
+import { PROJECT_CAPABILITIES, type ProjectCapabilities } from '@engineeringos/types';
 
 configure({ asyncUtilTimeout: 8000 });
 
@@ -140,6 +142,8 @@ describe('RfisPage', () => {
   });
 
   it('offers no selection to a plain member', async () => {
+    // The server says this member may change nothing here.
+    vi.mocked(getProjectAccess).mockResolvedValueOnce(Object.fromEntries(PROJECT_CAPABILITIES.map((c) => [c, false])) as ProjectCapabilities);
     useAuthStore.setState({ user: { id: 'me', companyRole: 'project_engineer' } as never, accessToken: 't', isHydrated: true });
     renderPage();
     await screen.findAllByText('Slab edge detail');

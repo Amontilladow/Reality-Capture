@@ -20,6 +20,7 @@ import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { EditIcon } from '../ui/icons';
 import { captureKeys, pinKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 type LinkedElement = { id: string; name: string; ifcType: string };
 
@@ -43,6 +44,7 @@ export function PinPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   useDialog(Boolean(pin), onClose, panelRef);
   const [uploading, setUploading] = useState(false);
+  const can = useProjectAccess(projectId);
   const [error, setError] = useState('');
   const [is360, setIs360] = useState(false);
 
@@ -392,7 +394,7 @@ export function PinPanel({
           {/* Two ways in: Upload picks an existing photo/video (gallery or
               files), Take photo opens the camera (phone camera app, or a
               webcam window on a computer); see TakePhotoButton. */}
-          <div>
+          <div hidden={!can.capturesCreate}>
             <input
               ref={fileInputRef}
               type="file"

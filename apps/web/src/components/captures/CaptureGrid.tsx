@@ -10,6 +10,7 @@ import { CAPTURE_STATUS_LABELS } from '../../lib/constants/capture-constants';
 import { bulkDeleteCaptures } from '../../lib/api/captures.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { captureKeys, viewerKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 const TYPE_LABEL: Record<string, string> = {
   photo_360: '360°',
@@ -113,6 +114,7 @@ export function CaptureGrid({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const queryClient = useQueryClient();
 
+  const can = useProjectAccess(projectId);
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteCaptures(projectId, [...selectedIds]),
     onSuccess: () => {
@@ -203,14 +205,16 @@ export function CaptureGrid({
 
   return (
     <>
-      <div className="flex items-center justify-end mb-4">
-        <button
-          onClick={() => { setSelecting((s) => !s); setSelectedIds(new Set()); }}
-          className="text-xs font-medium text-ink-500 hover:text-ink-100"
-        >
-          {selecting ? 'Cancel' : 'Select'}
-        </button>
-      </div>
+      {can.capturesManage && (
+        <div className="flex items-center justify-end mb-4">
+          <button
+            onClick={() => { setSelecting((s) => !s); setSelectedIds(new Set()); }}
+            className="text-xs font-medium text-ink-500 hover:text-ink-100"
+          >
+            {selecting ? 'Cancel' : 'Select'}
+          </button>
+        </div>
+      )}
 
       {groupByLocation ? (
         <div className="space-y-8">

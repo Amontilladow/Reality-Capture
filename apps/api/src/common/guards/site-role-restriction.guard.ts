@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
+import { SITE_RESTRICTED_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
 import { SiteRoleService } from '../authorization/site-role.service';
 import { projectRouteParam } from '../authorization/project-access.service';
 import { isPublicRoute } from '../decorators/public.decorator';
@@ -65,6 +65,27 @@ const DRAWING_BULK_DOWNLOAD_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/site-dr
 // a site engineer couldn't even tick off their own to-do list.
 const PERSONAL_PATH_PATTERN = apiPath(String.raw`\/me(\/|$)`);
 
+// Adding a capture: the upload link, its registration, and the mobile offline queue.
+const CAPTURE_ADD_PATH_PATTERN = apiPath(String.raw`(\/projects\/[^/]+\/captures(\/upload-url)?|\/captures\/sync)\/?$`);
+
+// Raising a QA/QC record, attaching to it and answering it (owner, 31 Dec 2026: the construction team raises WIRs and
+// MIRs and answers NCRs). Which record types a title may raise or answer is decided by qaqc-roles.ts; confirming and
+// deleting stay refused here.
+const QAQC_WRITE_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/qaqc(\/[^/]+\/(attachments(\/upload-url)?|captures|respond))?\/?$`);
+
+/** The writes a restricted user keeps. Shared with ProjectCapabilitiesService, so screens and guard agree. */
+export function restrictedRoleMayWrite(companyRole: CompanyRole, method: string, path: string): boolean {
+  const isCompanyRoleRestricted = SITE_RESTRICTED_COMPANY_ROLES.includes(companyRole);
+  const allowedPattern = isCompanyRoleRestricted ? COMPANY_ROLE_ALLOWED_PATH_PATTERN : ALLOWED_PATH_PATTERN;
+  if (allowedPattern.test(path)) return true;
+  // Site engineers and project engineers add site captures (owner, 31 Dec 2026); ROLES_REFUSED keeps the
+  // Construction Manager out.
+  if (method === 'POST' && CAPTURE_ADD_PATH_PATTERN.test(path)) return true;
+  if (isCompanyRoleRestricted && method === 'POST' && QAQC_WRITE_PATH_PATTERN.test(path)) return true;
+  if (isCompanyRoleRestricted && method === 'PATCH' && DRAWING_DETAILS_EDIT_PATH_PATTERN.test(path)) return true;
+  return isCompanyRoleRestricted && method === 'POST' && DRAWING_BULK_DOWNLOAD_PATH_PATTERN.test(path);
+}
+
 @Injectable()
 export class SiteRoleRestrictionGuard implements CanActivate {
   constructor(
@@ -90,12 +111,7 @@ export class SiteRoleRestrictionGuard implements CanActivate {
     const restricted = await this.siteRole.isRestricted(user, projectId);
     if (!restricted) return true;
 
-    const path = request.path ?? request.url;
-    const isCompanyRoleRestricted = SITE_RESTRICTED_COMPANY_ROLES.includes(user.companyRole);
-    const allowedPattern = isCompanyRoleRestricted ? COMPANY_ROLE_ALLOWED_PATH_PATTERN : ALLOWED_PATH_PATTERN;
-    if (allowedPattern.test(path)) return true;
-    if (isCompanyRoleRestricted && request.method === 'PATCH' && DRAWING_DETAILS_EDIT_PATH_PATTERN.test(path)) return true;
-    if (isCompanyRoleRestricted && request.method === 'POST' && DRAWING_BULK_DOWNLOAD_PATH_PATTERN.test(path)) return true;
+    if (restrictedRoleMayWrite(user.companyRole, request.method, request.path ?? request.url)) return true;
 
     throw new ForbiddenException({
       code: 'SITE_ROLE_RESTRICTED',

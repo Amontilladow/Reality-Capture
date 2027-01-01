@@ -32,6 +32,7 @@ import { RfiNoticeLetterSection } from './detail/RfiNoticeLetterSection';
 import { RfiStatusStrip } from './detail/RfiStatusStrip';
 import { RfiInformationSection } from './detail/RfiInformationSection';
 import { projectKeys, rfiKeys, auditKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export default function RfiDetailPage() {
   const { projectId, rfiId } = useParams<{ projectId: string; rfiId: string }>();
@@ -108,6 +109,7 @@ export default function RfiDetailPage() {
   // buttons; either one saves everything, since both live under the same
   // canEditQuery gate and there's no reason to force two separate saves
   // for what's conceptually one editable record.
+  const can = useProjectAccess(projectId);
   const saveDraftMutation = useMutation({
     mutationFn: () => updateRfi(projectId!, rfiId!, rfiImpactDraftToPayload(draft)),
     onSuccess: invalidateAll,
@@ -145,11 +147,20 @@ export default function RfiDetailPage() {
     );
   }
 
-  const {
-    isSubcontractor, canManageRfis, canDeleteRfi, canManageOrganizations, canEditQuery,
-    canSubmit, canRequestClarification, canRespond, canClose,
-    canSubmitForReview, canDecideReview, canManageExternalAccess,
-  } = rfiPermissions({ rfi, user: currentUser, members: membersQuery.data ?? [], grants: grantsQuery.data ?? [] });
+  // What the status and the record allow, narrowed to what the server will accept from this user.
+  const allowed = rfiPermissions({ rfi, user: currentUser, members: membersQuery.data ?? [], grants: grantsQuery.data ?? [] });
+  const { isSubcontractor } = allowed;
+  const canManageRfis = allowed.canManageRfis && can.rfisRespond;
+  const canDeleteRfi = can.rfisDelete;
+  const canManageOrganizations = can.teamManage;
+  const canEditQuery = allowed.canEditQuery && can.rfisEdit;
+  const canSubmit = allowed.canSubmit && can.rfisEdit;
+  const canRequestClarification = allowed.canRequestClarification && can.rfisRespond;
+  const canRespond = allowed.canRespond && can.rfisRespond;
+  const canClose = allowed.canClose && can.rfisClose;
+  const canSubmitForReview = allowed.canSubmitForReview && can.rfisReview;
+  const canDecideReview = allowed.canDecideReview && can.rfisReview;
+  const canManageExternalAccess = allowed.canManageExternalAccess && can.rfisRespond;
 
   const queryAttachments = (attachmentsQuery.data ?? []).filter((a) => (a.kind ?? 'query') === 'query');
   const responseAttachments = (attachmentsQuery.data ?? []).filter((a) => a.kind === 'response');
@@ -165,7 +176,7 @@ export default function RfiDetailPage() {
             {canManageRfis && (
               <button type="button" className="btn-secondary" onClick={() => setCorrectOpen(true)}>Correct details</button>
             )}
-            {!isSubcontractor && (
+            {can.emailSend && (
               <AnimatedButton animation={aMail} onClick={() => setComposeEmailOpen(true)} className="btn-secondary ">
                 Email
               </AnimatedButton>

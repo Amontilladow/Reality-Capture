@@ -163,7 +163,7 @@ describe('CapturesPage', () => {
   it('opens the upload modal', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole('button', { name: /Upload/ }));
+    await user.click(await screen.findByRole('button', { name: /Upload/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Upload plan');
   });
 

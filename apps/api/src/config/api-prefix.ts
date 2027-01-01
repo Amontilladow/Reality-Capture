@@ -9,3 +9,6 @@ export function apiPath(rest: string): RegExp {
   const prefix = API_PREFIX.split('/').map((part) => `\\/${part}`).join('');
   return new RegExp(`^${prefix}${rest}`);
 }
+
+/** A request path under the global prefix, in the form the path-matching guards see it. */
+export const apiUrl = (rest: string): string => `/${API_PREFIX}${rest}`;

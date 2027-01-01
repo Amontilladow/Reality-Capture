@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { NexusElementGroups, NexusStageActivity, NexusStageGroup, NexusStages } from '@engineeringos/types';
 import { nexus } from '../../lib/api/nexus.api';
 import { allMarked, STAGE_COLORS } from './stages';
-import { Note, Section, Table, useNexusAction } from './common';
+import { Note, Section, Table, useNexusAction, useCanManageNexus } from './common';
 
 const localToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
@@ -11,6 +11,7 @@ export default function StageMarker({ projectId, modelId, selected, data, groups
   projectId: string; modelId: string; selected: string[]; data: NexusStages | undefined;
   groups: NexusStageGroup[]; elements: NexusElementGroups | undefined; onMarked: (guids: string[]) => void;
 }) {
+  const canManage = useCanManageNexus(projectId);
   const [doneOn, setDoneOn] = useState(localToday);
   const [part, setPart] = useState('100');
   const [other, setOther] = useState('');
@@ -35,7 +36,7 @@ export default function StageMarker({ projectId, modelId, selected, data, groups
   }), () => 'Programme updated.');
 
   return (
-    <Section title="Mark progress" actions={pending > 0 && (
+    <Section title="Mark progress" actions={canManage && pending > 0 && (
       <button type="button" className="btn btn-secondary" disabled={verify.isPending} onClick={() => verify.mutate(undefined)}>Verify {pending} for payment</button>
     )}>
       <div className="space-y-4">
@@ -46,7 +47,7 @@ export default function StageMarker({ projectId, modelId, selected, data, groups
             {group.stages.map((s, i) => {
               const on = allMarked(marks, guids, s.key, partPct);
               return (
-                <button key={s.key} type="button" aria-pressed={on} disabled={mark.isPending}
+                <button key={s.key} type="button" aria-pressed={on} disabled={mark.isPending || !canManage}
                   className="btn btn-secondary flex items-center gap-2 aria-pressed:ring-2" onClick={() => mark.mutate({ guids, stage: s.key, groupKey: group.key, remove: on })}>
                   <span className="h-2 w-2 rounded-full" style={{ background: STAGE_COLORS[i % STAGE_COLORS.length] }} />{s.label}
                 </button>
@@ -71,7 +72,7 @@ export default function StageMarker({ projectId, modelId, selected, data, groups
             {data.activities.map((a) => (
               <tr key={a.code}>
                 <td>{a.code} · {a.name}</td><td>{a.marked} of {a.elements}</td><td>{a.pct}%</td>
-                <td>{a.pct > 0 && <button type="button" className="underline" disabled={update.isPending} onClick={() => update.mutate(a)}>Update programme</button>}</td>
+                <td>{canManage && a.pct > 0 && <button type="button" className="underline" disabled={update.isPending} onClick={() => update.mutate(a)}>Update programme</button>}</td>
               </tr>
             ))}
           </Table>

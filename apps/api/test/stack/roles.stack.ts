@@ -10,7 +10,7 @@ describe('what each role may do', () => {
   it.each([
     ['admin@a.test', 201, 201, 201, 201],
     ['lead@a.test', 201, 201, 201, 201],
-    ['control@a.test', 403, 403, 201, 201],
+    ['control@a.test', 201, 403, 201, 201],
     ['builder@a.test', 201, 403, 403, 403],
     ['client@a.test', 403, 403, 403, 403],
     ['member@a.test', 201, 403, 403, 403],
@@ -23,6 +23,30 @@ describe('what each role may do', () => {
       uploadModel: await post(s, '/bim/models/upload-url', { filename: 'a.ifc' }),
       read: (await s.call('GET', `${project}/issues`, { token: s.token })).status,
     }).toEqual({ raiseIssue, addDocument, uploadDrawing, uploadModel, read: 200 });
+    // What screens are told to offer is what the server then does.
+    expect((await s.call('GET', `${project}/my-access`, { token: s.token })).body!.data)
+      .toMatchObject({ issuesCreate: raiseIssue === 201, bimCreate: uploadModel === 201 });
+  });
+
+  it('holds a Project Manager and Construction Manager to their limits, Project Lead or not', async () => {
+    const rfi = { subject: 'Synthetic RFI', question: 'Synthetic question', discipline: 'structural' };
+    const capture = { filename: 'a.jpg', mimeType: 'image/jpeg', sizeBytes: 10, captureType: 'photo_standard' };
+    const wir = { recordType: 'wir', subject: 'Synthetic WIR', description: 'Synthetic work', discipline: 'structural' };
+    const [lead, builder] = [await signIn('lead@a.test'), await signIn('builder@a.test')];
+    expect(await post(lead, '/rfis', rfi)).toBe(403);
+    expect(await post(lead, '/qaqc', wir)).toBe(403);
+    expect(await post(builder, '/qaqc', wir)).toBe(201);
+    expect(await post(builder, '/qaqc', { ...wir, recordType: 'ncr' })).toBe(403);
+    expect(await post(builder, '/qaqc', { ...wir, recordType: 'mir' })).toBe(201);
+    expect(await post(lead, '/qaqc', { ...wir, recordType: 'mir' })).toBe(403);
+    // A site engineer may add a capture; the Construction Manager may not add a site one.
+    expect(await post(await signIn('member@a.test'), '/captures/upload-url', capture)).toBe(201);
+    const registered = { storageKey: 'x', originalSizeBytes: 10, originalMimeType: 'image/jpeg', captureType: 'photo_standard', capturedAt: '2030-01-01T00:00:00Z' };
+    for (const s of [lead, builder]) {
+      expect(await post(s, '/captures', registered)).toBe(403);
+      expect((await s.call('GET', `${project}/my-access`, { token: s.token })).body!.data)
+        .toMatchObject({ rfisCreate: false, capturesCreate: false });
+    }
   });
 
   // The web app shows a Documents Hub action only if my-permissions says so. Each answer is compared with what the

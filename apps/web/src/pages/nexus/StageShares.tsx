@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { NEXUS_DISCIPLINES, type NexusDiscipline, type NexusStageGroup } from '@engineeringos/types';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
-import { DISCIPLINE_LABELS, Note, Section, useNexusAction } from './common';
+import { DISCIPLINE_LABELS, Note, Section, useNexusAction, useCanManageNexus } from './common';
 
 function List({ projectId, group }: { projectId: string; group: NexusStageGroup }) {
+  const canManage = useCanManageNexus(projectId);
   const [rows, setRows] = useState(() => group.stages.map((s) => ({ key: s.key as string | undefined, label: s.label, share: String(s.share) })));
   const total = rows.reduce((n, r) => n + Number(r.share), 0);
   const valid = Math.abs(total - 100) <= 0.001 && rows.every((r) => r.label.trim());
@@ -24,7 +25,7 @@ function List({ projectId, group }: { projectId: string; group: NexusStageGroup 
       ))}
       <div className="flex gap-2">
         {rows.length < 8 && <button type="button" className="text-xs underline" onClick={() => setRows((all) => [...all, { key: undefined, label: '', share: '0' }])}>Add stage</button>}
-        {changed && <button type="button" className="btn btn-secondary" disabled={!valid || save.isPending} onClick={() => save.mutate(undefined)}>Save</button>}
+        {canManage && changed && <button type="button" className="btn btn-secondary" disabled={!valid || save.isPending} onClick={() => save.mutate(undefined)}>Save</button>}
       </div>
     </div>
   );

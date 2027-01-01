@@ -164,8 +164,15 @@ export class NexusQsService {
         const perUnit = gross > 0 ? Math.max(0, total) / gross : 0;
         return [i.itemNo, list.flatMap((e) =>
           credits({ ifcType: e.ifcType, name: e.elementName }, marks.get(`${e.seriesId}|${e.ifcGuid}`) ?? [], stageLists, rule?.stage)
-            .map((c) => ({ month: c.doneOn.slice(0, 7), quantity: e.measured * c.fraction * perUnit })))];
+            .map((c) => ({ seriesId: e.seriesId, month: c.doneOn.slice(0, 7), quantity: e.measured * c.fraction * perUnit })))];
       }));
+
+      const buildingOf = new Map((await this.bim.models(sql, projectId)).map((x) => [x.seriesId, x.buildingId]));
+      // The same item in several buildings is normal; two models of one building may draw the same work twice.
+      const twice = (seriesIds: string[]) => {
+        const buildings = [...new Set(seriesIds)].map((s) => buildingOf.get(s) ?? '');
+        return new Set(buildings).size < buildings.length;
+      };
 
       const lines: NexusCostLine[] = m.items.map((i) => {
         const rule = m.rules.get(i.itemNo);
@@ -182,7 +189,7 @@ export class NexusQsService {
           unitWarning: unitWarning(i.unit, elements.filter((e) => e.present && e.value !== null && e.quantityName !== 'Count').map((e) => e.unit), parsed.factor),
           rule: rule ? { quantityName: rule.quantityName, ...parsed, note: rule.note, stage: rule.stage } : null,
           stageQty,
-          modelsWarning: new Set(elements.map((e) => e.seriesId)).size > 1 ? 'Measured from more than one model: check nothing is drawn twice.' : null,
+          modelsWarning: twice(elements.map((e) => e.seriesId)) ? 'Measured from two models of the same building: check nothing is drawn twice.' : null,
         };
       });
 
@@ -195,8 +202,12 @@ export class NexusQsService {
       const byMonth = new Map<string, number>();
       const fromMarks = [...earned].flatMap(([itemNo, list]) => list.map((e) => ({ itemNo, ...e })));
       for (const e of [...executed, ...fromMarks]) if (rates.has(e.itemNo)) byMonth.set(e.month, (byMonth.get(e.month) ?? 0) + Number(e.quantity) * rates.get(e.itemNo)!);
+      // Value earned by verified marks, per model, for the summary by building.
+      const stageValueBySeries: Record<string, number> = {};
+      for (const e of fromMarks) stageValueBySeries[e.seriesId] = roundMoney((stageValueBySeries[e.seriesId] ?? 0) + e.quantity * (rates.get(e.itemNo) ?? 0));
       let cumulative = 0;
       return {
+        stageValueBySeries,
         boq: m.boq,
         lines,
         totals: {

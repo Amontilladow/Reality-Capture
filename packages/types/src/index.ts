@@ -4,6 +4,7 @@
 // NEVER import from individual type files; always import from this index.
 // ══════════════════════════════════════════════════════════════════════════
 
+export * from './project-capabilities.types';
 export * from './user.types';
 export * from './org-permission.types';
 export * from './project.types';

@@ -25,6 +25,7 @@ import { IssueBulkBar } from './IssueBulkBar';
 import { IssueListView } from './IssueListView';
 import { IssueDashboard } from './IssueDashboard';
 import { RemindersPanel } from './IssueRemindersPanel';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // Re-exported so existing imports from this module keep working.
 export { IssueDashboard } from './IssueDashboard';
@@ -35,6 +36,7 @@ export default function IssuesPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUser = useAuthStore((s) => s.user);
+  const can = useProjectAccess(projectId);
   const isManager = isIssueManager(currentUser?.companyRole);
 
   const [tab, setTab] = useState<Tab>('issues');
@@ -122,9 +124,11 @@ export default function IssuesPage() {
             <AnimatedButton animation={aDownload} onClick={handleExport} disabled={issuesWithLocation.length === 0} className="btn-secondary">
               Export to Excel
             </AnimatedButton>
-            <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
-              New issue
-            </AnimatedButton>
+            {can.issuesCreate && (
+              <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
+                New issue
+              </AnimatedButton>
+            )}
           </>
         }
       />

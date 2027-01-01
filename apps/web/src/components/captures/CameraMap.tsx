@@ -16,6 +16,7 @@ import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { DrawingGroupList } from '../drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { projectKeys, drawingKeys, pinKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // Camera map: floor plans chosen for Reality Capture, with camera-location pins. The plans are the same
 // files as under Issues > Floor plans and Drawings (nothing is copied); a plan appears here only when it was
@@ -44,6 +45,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
   const mapDrawings = useMemo(() => drawingsQuery.data?.filter((d) => d.cameraMap), [drawingsQuery.data]);
   const otherDrawings = (drawingsQuery.data ?? []).filter((d) => !d.cameraMap);
 
+  const can = useProjectAccess(projectId);
   const addToMapMutation = useMutation({
     mutationFn: (drawingId: string) => setCameraMap(projectId, drawingId, true),
     onSuccess: (_d, drawingId) => {
@@ -191,7 +193,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 px-4 sm:px-6 pt-4">
-        {(mapDrawings ?? []).length > 0 && (
+        {can.floorPlansDelete && (mapDrawings ?? []).length > 0 && (
           <button onClick={() => { setSelecting(!selecting); setSelectedIds(new Set()); }} className="btn-secondary !py-2">
             {selecting ? 'Cancel' : 'Select'}
           </button>
@@ -300,7 +302,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
                   </button>
                 </div>
               ) : !placingMode ? (
-                <button onClick={() => setPlacingMode(true)} className="btn-secondary !py-2">
+                can.floorPlansEdit && <button onClick={() => setPlacingMode(true)} className="btn-secondary !py-2">
                   Assign camera location
                 </button>
               ) : (

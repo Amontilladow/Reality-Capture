@@ -21,6 +21,7 @@ import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { invalidateIssue, invalidateProjectIssues } from '../../lib/issue-queries';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 import { captureKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export function IssueFormModal({
   open,
@@ -55,6 +56,7 @@ export function IssueFormModal({
     screenshotStorageKey?: string | null;
   };
 }) {
+  const can = useProjectAccess(projectId);
   const { enabled: reality } = useRealityCapture();
   const isEdit = Boolean(issue);
   const queryClient = useQueryClient();
@@ -159,6 +161,7 @@ export function IssueFormModal({
           for (const { file } of photos) {
             const capture = await uploadCapture(projectId, file, {
               captureType: 'photo_standard',
+              ...(can.capturesCreate ? {} : { origin: 'issue_evidence' as const }),
               locationId: place.locationId || undefined,
               // No origin here: linking marks it as evidence, so a failed link leaves it visible in the library.
               title: `Evidence: ${title.trim()}`,

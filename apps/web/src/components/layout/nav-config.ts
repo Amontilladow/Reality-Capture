@@ -10,6 +10,8 @@ import aTool from 'react-useanimations/lib/tool';
 import aTrending from 'react-useanimations/lib/trendingUp';
 import aZap from 'react-useanimations/lib/zap';
 import aSettings from 'react-useanimations/lib/settings';
+import { departmentOf, forDepartment, PHONE_TABS } from './nav-departments';
+import type { CompanyRole } from '@engineeringos/types';
 import { applyOwnerNav, applyRealityNav, withoutSuperAdminOnlyItems, type NavGroup, type NavItem } from './nav-visibility';
 import {
   IconCamera, IconCheckList, IconCog, IconConvert, IconDrawingStack, IconFlag, IconGauge, IconGlobe, IconGrid, IconKey, IconLayers, IconLibrary, IconMail, IconMeetings, IconPeditor, IconQaqc, IconQuestion, IconRemote, IconScan, IconScript, IconShare, IconShield, IconSpark, IconTag, IconTrending, IconVault,
@@ -170,6 +172,8 @@ export interface NavViewer {
   /** The company role may use the Toolbox (canUseToolboxByRole). */
   toolboxRole: boolean;
   isSuperAdmin: boolean;
+  /** Decides the order of the project sidebar (nav-departments.ts). */
+  companyRole?: CompanyRole;
 }
 
 // Owner-only Toolbox rows and the owner's own section, then the super-admin-only rows, for one viewer.
@@ -187,7 +191,7 @@ export function companyNav(viewer: NavViewer): NavGroup[] {
 export function projectNav(viewer: NavViewer, subcontractor: boolean): NavGroup[] {
   if (subcontractor) return SUBCONTRACTOR_NAV_GROUPS;
   const withReality = applyRealityNav(PROJECT_NAV_GROUPS, viewer.owner?.realityCapture === true);
-  return forViewer(withReality, viewer);
+  return forDepartment(forViewer(withReality, viewer), departmentOf(viewer.companyRole));
 }
 
 /** The Settings section pinned under the menu. Email intake is listed only while the API reports it on. */
@@ -202,8 +206,22 @@ export function settingsNavGroup(isSuperAdmin: boolean, emailIntakeOn: boolean):
   };
 }
 
+const DEPARTMENT_TABS: Record<string, NavItem> = {
+  '': { to: '', label: 'Overview', icon: IconLayers, end: true },
+  issues: { to: 'issues', label: 'Issues', icon: IconFlag },
+  snagging: { to: 'snagging', label: 'Snags', icon: IconTag },
+  qaqc: { to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
+  rfis: { to: 'rfis', label: 'RFIs', icon: IconQuestion },
+  risk: { to: 'risk', label: 'Risk', icon: IconShield },
+  nexus: { to: 'nexus', label: 'NEXUS', icon: IconLayers },
+  'progress-report': { to: 'progress-report', label: 'Reports', icon: IconTrending },
+};
+
 /** Phones: the four places a site team goes most, as a bottom tab bar (the drawer's "More" holds the rest). */
-export function phoneTabs(projectId: string | undefined, subcontractor: boolean, isSuperAdmin: boolean): NavItem[] {
+export function phoneTabs(projectId: string | undefined, subcontractor: boolean, isSuperAdmin: boolean, companyRole?: CompanyRole): NavItem[] {
+  const department = departmentOf(companyRole);
+  const own = department && PHONE_TABS[department];
+  if (projectId && !subcontractor && own) return own.map((to) => DEPARTMENT_TABS[to]);
   if (projectId) {
     return subcontractor
       ? [{ to: 'rfis', label: 'RFIs', icon: IconQuestion }, { to: 'qaqc', label: 'NCRs', icon: IconQaqc }]

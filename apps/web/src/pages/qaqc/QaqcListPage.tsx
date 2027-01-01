@@ -22,6 +22,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 import { projectKeys, qaqcKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 // One shared list implementation for all four record types, parameterized
 // by the :recordType path segment (/projects/:projectId/qaqc/ncr, /sor,
@@ -65,6 +66,7 @@ export default function QaqcListPage() {
     enabled: Boolean(projectId && recordType),
   });
 
+  const can = useProjectAccess(projectId);
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteQaqcRecords(projectId!, [...selectedIds]),
     onSuccess: () => {
@@ -87,7 +89,7 @@ export default function QaqcListPage() {
   // (not just disables) the create action for anyone outside this specific
   // record type's issuer role set; NCR/SOR issued by QAQC-in-charge,
   // WIR/MIR issued by the construction team (roles swapped per type).
-  const canCreate = Boolean(currentUser?.companyRole && QAQC_ISSUE_ROLES_BY_TYPE[recordType].includes(currentUser.companyRole));
+  const canCreate = can.qaqcWrite && Boolean(currentUser?.companyRole && QAQC_ISSUE_ROLES_BY_TYPE[recordType].includes(currentUser.companyRole));
 
   return (
     <>

@@ -85,7 +85,7 @@ describe('BimModelsPage', () => {
   it('opens the upload modal', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Upload IFC model' }));
+    await user.click(await screen.findByRole('button', { name: 'Upload IFC model' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Upload IFC');
   });
 

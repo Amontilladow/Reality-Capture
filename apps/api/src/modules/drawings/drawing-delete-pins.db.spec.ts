@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { IFC_JOB_ID_STOP_FOR_DELETE } from '@engineeringos/types';
 import { DrawingsService } from './drawings.service';
 import { BimService } from '../bim/bim.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
@@ -49,7 +50,7 @@ d('deleting a floor plan or BIM model that has pins on it (real database)', () =
   };
 
   beforeAll(async () => {
-    sql = postgres(URL!, { transform: postgres.camel, max: 5, onnotice: () => undefined });
+    sql = postgres(URL!, { transform: postgres.camel, max: 8, onnotice: () => undefined });
     await sql`INSERT INTO companies (id, name, slug) VALUES (${companyId}, ${'t-' + companyId}, ${'t-' + companyId})`;
     await sql`INSERT INTO users (id, company_id, email, first_name, last_name) VALUES (${userId}, ${companyId}, ${userId + '@t.co'}, 'T', 'T')`;
     await sql`INSERT INTO projects (id, company_id, name, created_by) VALUES (${projectId}, ${companyId}, ${'p-' + projectId}, ${userId})`;
@@ -122,5 +123,80 @@ d('deleting a floor plan or BIM model that has pins on it (real database)', () =
     expect(await sql`SELECT 1 FROM locations WHERE id = ${pinId}`).toHaveLength(0);
     const [issue] = await sql`SELECT location_id FROM issues WHERE id = ${issueId}`;
     expect(issue.locationId).toBeNull();
+  });
+
+  // Postgres looks these columns up once for every row the delete cascades through, tens of thousands on a large model.
+  it('has an index on every column that refers to the parts of a model', async () => {
+    const missing = await sql`
+      SELECT c.conrelid::regclass::text AS child, a.attname AS col
+      FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+      WHERE c.contype = 'f' AND c.confrelid IN ('bim_elements'::regclass, 'bim_materials'::regclass, 'bim_spatial_nodes'::regclass)
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1]
+            AND (i.indpred IS NULL OR pg_get_expr(i.indpred, i.indrelid) = format('(%I IS NOT NULL)', a.attname)))
+    `;
+    expect([...missing]).toEqual([]);
+  });
+
+  it('leaves the pins alone when the model is asked for through another project', async () => {
+    const [m] = await sql`INSERT INTO bim_models (company_id, project_id, name, uploaded_by) VALUES (${companyId}, ${projectId}, 'Arch', ${userId}) RETURNING id`;
+    const [e] = await sql`INSERT INTO bim_elements (company_id, model_id, project_id, ifc_guid, ifc_type) VALUES (${companyId}, ${m.id}, ${projectId}, '0123456789012345678901', 'IfcWall') RETURNING id`;
+    const pinId = await mkPin({ elementId: e.id as string });
+
+    await expect(bim.deleteModel(companyId, randomUUID(), m.id as string)).rejects.toBeInstanceOf(NotFoundException);
+    expect(await sql`SELECT 1 FROM locations WHERE id = ${pinId}`).toHaveLength(1);
+  });
+
+  // The production bug (28 Dec 2026): the import writes a model's elements in one transaction, 14 minutes on that
+  // file, and each element row locks the model's row. The delete waited for it and hit the 60 s statement timeout.
+  describe('a model that is still being imported', () => {
+    const startImport = async (obeys: boolean) => {
+      const [m] = await sql`INSERT INTO bim_models (company_id, project_id, name, uploaded_by, status, job_id)
+        VALUES (${companyId}, ${projectId}, 'Importing', ${userId}, 'processing', 'job-1') RETURNING id`;
+      const id = m.id as string;
+      let locked!: () => void; let release!: () => void;
+      const holdsLock = new Promise<void>(r => { locked = r; });
+      const released = new Promise<void>(r => { release = r; });
+      // What the IFC worker does: elements in an open transaction, and on its other connection a look at the row
+      // followed by a progress update, which must not get stuck behind the waiting delete.
+      const done = sql.begin(async (tx) => {
+        await tx`INSERT INTO bim_elements (company_id, model_id, project_id, ifc_guid, ifc_type) VALUES (${companyId}, ${id}, ${projectId}, 'E1', 'IfcWall')`;
+        locked();
+        if (!obeys) return released;
+        for (;;) {
+          const [row] = await sql`SELECT job_id FROM bim_models WHERE id = ${id}`;
+          if (row.jobId === IFC_JOB_ID_STOP_FOR_DELETE) throw new Error('stopped');
+          await sql`UPDATE bim_models SET processing_progress = processing_progress + 1 WHERE id = ${id}`;
+          await new Promise(r => setTimeout(r, 200));
+        }
+      }).catch((e: Error) => { if (e.message !== 'stopped') throw e; });
+      await holdsLock;
+      return { id, done, release };
+    };
+
+    it('is deleted: the import is told to stop and lets go of the row', async () => {
+      const { id, done } = await startImport(true);
+      const started = Date.now();
+      await expect(bim.deleteModel(companyId, projectId, id)).resolves.toBeUndefined();
+      await done;
+      expect(Date.now() - started).toBeLessThan(15_000);
+      expect(await sql`SELECT 1 FROM bim_models WHERE id = ${id}`).toHaveLength(0);
+      expect(await sql`SELECT 1 FROM bim_elements WHERE model_id = ${id}`).toHaveLength(0);
+    }, 30_000);
+
+    it('is refused in plain words, with nothing deleted, when the import does not stop in time', async () => {
+      const { id, done, release } = await startImport(false);
+      const real = Date.now;
+      const start = real();
+      // Ten times faster: the 40 s allowance runs out after 4.
+      const clock = jest.spyOn(Date, 'now').mockImplementation(() => start + (real() - start) * 10);
+      const err = await bim.deleteModel(companyId, projectId, id).catch((e: unknown) => e);
+      clock.mockRestore();
+      release();
+      await done;
+      expect(err).toBeInstanceOf(ConflictException);
+      expect((err as Error).message).toContain('Nothing was deleted. Try again in a minute.');
+      expect(await sql`SELECT 1 FROM bim_models WHERE id = ${id}`).toHaveLength(1);
+    }, 30_000);
   });
 });

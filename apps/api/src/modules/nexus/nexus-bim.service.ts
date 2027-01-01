@@ -20,15 +20,20 @@ export class NexusBimService {
     const rows = await sql`
       SELECT m.id, m.name, m.version, m.created_at, (m.fragments_storage_key IS NOT NULL) AS fragments_ready,
              COALESCE(s.series_id, m.root_model_id, m.id) AS series_id,
-             COALESCE(m.element_count, 0) AS element_count
+             COALESCE(m.element_count, 0) AS element_count, m.building_id, d.discipline
       FROM bim_models m LEFT JOIN nexus_model_series s ON s.model_id = m.id
+      LEFT JOIN nexus_model_disciplines d ON d.project_id = m.project_id AND d.series_id = COALESCE(s.series_id, m.root_model_id, m.id)
       WHERE m.project_id = ${projectId} AND m.status = 'ready'
       ORDER BY m.created_at DESC`;
+    const models = rows as unknown as Omit<NexusModel, 'isCurrent'>[];
+    // A new revision keeps the building of the model it replaces.
+    const building = new Map<string, string>();
+    for (const m of models) if (m.buildingId && !building.has(m.seriesId)) building.set(m.seriesId, m.buildingId);
     const seen = new Set<string>();
-    return (rows as unknown as Omit<NexusModel, 'isCurrent'>[]).map((m) => {
+    return models.map((m) => {
       const isCurrent = !seen.has(m.seriesId);
       seen.add(m.seriesId);
-      return { ...m, isCurrent };
+      return { ...m, buildingId: building.get(m.seriesId) ?? null, isCurrent };
     });
   }
 

@@ -21,8 +21,6 @@ import { getElementByGuid, getElementStatusMap, getModelViewerData, listBimModel
 import { getCapture, listCameraLocations, listCaptures } from '../../lib/api/captures.api';
 import { getAlignment, getIssueLinks, savePose } from '../../lib/api/reality.api';
 import { getAssignableMembers, getHierarchy, getProject } from '../../lib/api/projects.api';
-import { useAuthStore } from '../../store/auth.store';
-import { SECTION_7_VIEW_ONLY_COMPANY_ROLES } from '@engineeringos/types';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useScopedState } from '../../lib/hooks/use-scoped-state';
 import { projectKeys, bimModelKeys, captureKeys, bimKeys, captureLocationKeys, realityKeys } from '../../lib/query-keys';
@@ -31,6 +29,7 @@ import {
   REALITY_EYEBROW, SOURCE_LABEL, compareOffset, directionTo, disciplineOf, locateStation, modelHeading, nearestStation, panoLon, registrationFor, yawOffsetFromPlan,
   type DisciplineGroup, type Vec3,
 } from '../../lib/reality';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 const DATE = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const;
 const TYPE: Record<string, string> = { photo_360: '360°', photo_standard: 'Photo', video: 'Video' };
@@ -40,9 +39,9 @@ export default function RealityPage() {
   const { projectId = '' } = useParams<{ projectId: string }>();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  // Chairman, GM and Operations Manager view alignment but cannot change it (the API refuses them too).
-  const companyRole = useAuthStore((s) => s.user?.companyRole);
-  const canAlign = !companyRole || !SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(companyRole);
+  // Chairman, GM and Operations Manager, among others, view alignment but cannot change it.
+  const can = useProjectAccess(projectId);
+  const canAlign = can.alignReality;
   const setParam = useCallback((key: string, value: string | null) => {
     setParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -498,7 +497,7 @@ export default function RealityPage() {
                     <button className="btn-ghost !px-2 !py-2" onClick={() => { setGuid(null); setIsolated(null); }}>Close</button>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {element.data && <button className="btn-primary !py-2" disabled={!modelReady} onClick={() => void reportDeviation()}>Report deviation</button>}
+                    {element.data && can.issuesCreate && <button className="btn-primary !py-2" disabled={!modelReady} onClick={() => void reportDeviation()}>Report deviation</button>}
                     <button className="btn-secondary !py-2" onClick={() => setIsolated(isolated === guid ? null : guid)}>{isolated === guid ? 'End isolation' : 'Isolate'}</button>
                     <button className="btn-secondary !py-2" onClick={() => { setHiddenElements((h) => [...h, guid]); setGuid(null); }}>Hide</button>
                   </div>

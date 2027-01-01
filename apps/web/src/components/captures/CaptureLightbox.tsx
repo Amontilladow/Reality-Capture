@@ -14,6 +14,7 @@ import { ThreeJsViewer } from '../viewer/ThreeJsViewer';
 import { SiteVideo } from '../viewer/SiteVideo';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 import { captureKeys, captureLocationKeys, viewerKeys } from '../../lib/query-keys';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
 
 export function CaptureLightbox({
   projectId,
@@ -48,6 +49,7 @@ export function CaptureLightbox({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capture?.id]);
 
+  const can = useProjectAccess(projectId);
   const renameMutation = useMutation({
     mutationFn: () => updateCapture(projectId, capture!.id, { title: title.trim() || undefined }),
     onSuccess: () => {
@@ -119,9 +121,9 @@ export function CaptureLightbox({
               <button onClick={() => setEditingTitle(false)} className="btn-ghost !px-2 !py-2 shrink-0">Cancel</button>
             </div>
           ) : (
-            <button onClick={() => setEditingTitle(true)} className="text-sm font-medium truncate hover:text-blueprint text-left flex items-center gap-2 min-w-0">
+            <button disabled={!can.capturesManage} onClick={() => setEditingTitle(true)} className="text-sm font-medium truncate hover:text-blueprint text-left flex items-center gap-2 min-w-0">
               <span className="truncate">{capture.title || 'Untitled capture'}</span>
-              <EditIcon className="w-3.5 h-3.5 text-ink-500 shrink-0" />
+              {can.capturesManage && <EditIcon className="w-3.5 h-3.5 text-ink-500 shrink-0" />}
             </button>
           )}
           {(projectName || capture.buildingName || capture.levelName || capture.locationName) && (
@@ -155,7 +157,7 @@ export function CaptureLightbox({
           <div className="px-4 pt-4 border-t border-base-600 flex items-center gap-4 text-xs text-ink-500 shrink-0 flex-wrap">
             <label className="flex items-center gap-2 min-w-0">
               <span>Camera location</span>
-              <Listbox aria-label="Camera location" className="field-input !py-2 !text-xs w-auto max-w-[16rem]"
+              <Listbox aria-label="Camera location" disabled={!can.capturesManage} className="field-input !py-2 !text-xs w-auto max-w-[16rem]"
                 value={(saved?.id === capture.id && saved.locationId) || capture.locationId || ''}
                 onChange={(e) => { if (e.target.value) placeMutation.mutate({ locationId: e.target.value }); }}>
                 <option value="">Not assigned</option>
@@ -163,7 +165,7 @@ export function CaptureLightbox({
               </Listbox>
             </label>
             {!capture.locationId && !(saved?.id === capture.id && saved.locationId) && <span>{unassignedReason(capture)}</span>}
-            {capture.origin && capture.origin !== 'site' && !(saved?.id === capture.id && saved.inLibrary) && (
+            {can.capturesManage && capture.origin && capture.origin !== 'site' && !(saved?.id === capture.id && saved.inLibrary) && (
               <button onClick={() => placeMutation.mutate({ origin: 'site' })} disabled={placeMutation.isPending} className="btn-secondary !py-2">Add to Reality Capture</button>
             )}
             {placeMutation.isError && <span className="text-danger">{apiErrorMessage(placeMutation.error)}</span>}
@@ -194,9 +196,9 @@ export function CaptureLightbox({
               </button>
             </div>
           ) : (
-            <button onClick={() => setEditingPhase(true)} className="flex items-center gap-2 hover:text-blueprint">
+            <button disabled={!can.capturesManage} onClick={() => setEditingPhase(true)} className="flex items-center gap-2 hover:text-blueprint">
               <span>{phase ? PROJECT_PHASE_LABELS[phase] : 'Set phase'}</span>
-              <EditIcon className="w-3 h-3" />
+              {can.capturesManage && <EditIcon className="w-3 h-3" />}
             </button>
           )}
 

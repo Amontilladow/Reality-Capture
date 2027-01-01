@@ -89,6 +89,8 @@ export interface NexusModel {
   elementCount: number;
   fragmentsReady: boolean;
   createdAt: string;
+  buildingId: string | null;
+  discipline: NexusDiscipline | null;
 }
 
 export interface NexusElement {
@@ -147,6 +149,7 @@ export interface NexusCostLine {
 }
 
 export interface NexusCostSummary {
+  stageValueBySeries: Record<string, number>;
   boq: NexusBoqRevision | null;
   lines: NexusCostLine[];
   totals: { contractValue: number; modelValue: number; executedValue: number; costVariance: number; remainingValue: number };
@@ -181,3 +184,14 @@ export interface NexusElementGroups { discipline: NexusDiscipline; elements: Arr
 export interface NexusStageMark { ifcGuid: string; stage: string; groupKey: string; doneOn: string; partPct: number; verified: boolean }
 export interface NexusStageActivity { code: string; name: string; elements: number; marked: number; pct: number; startedOn: string | null; lastOn: string | null }
 export interface NexusStages { marks: NexusStageMark[]; activities: NexusStageActivity[] }
+
+export interface NexusBuildingProgress { buildingId: string | null; name: string; seriesIds: string[]; elements: number; plannedPct: number | null; actualPct: number | null }
+export interface NexusCopyResult {
+  activityLinks: number; boqLinks: number;
+  /** Elements of this model with nothing to copy. */
+  unmatchedElements: number;
+  /** Element types left out because the source model links them in more than one way. */
+  mixedTypes: number;
+  /** Activity IDs or BOQ items that do not exist after renaming. */
+  missing: string[]; applied: boolean;
+}

@@ -3,7 +3,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 -- ══════════════════════════════════════════════════════════════════════════
--- Migration 150: exact camera positions for 360° captures.
+-- Migration 151: exact camera positions for 360° captures.
 --
 --   * locations: camera height of one point, a position placed directly in a BIM model (floor point, viewer
 --     metres, held against the model's first upload) and optional survey coordinates.

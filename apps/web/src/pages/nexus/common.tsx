@@ -3,6 +3,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiErrorMessage } from '../../lib/api/client';
 import { nexusKeys } from '../../lib/api/nexus.api';
 import { showToast } from '../../store/toast.store';
+import { useProjectAccess } from '../../lib/hooks/use-project-access';
+
+/** Changing anything in NEXUS needs 'manage_project_records'; everyone else reads it. */
+export const useCanManageNexus = (projectId: string) => useProjectAccess(projectId).nexusManage;
+
+/** Entering quantities (BOQ, rules, mapping, adjustments, executed): quantity surveyors too. Approving is not. */
+export const useCanEditQuantities = (projectId: string) => useProjectAccess(projectId).nexusQuantities;
 
 /** A change to NEXUS data: reports the outcome and refreshes everything on the page that may depend on it. */
 export function useNexusAction<V, R>(projectId: string, run: (v: V) => Promise<R>, done?: (r: R, v: V) => string) {
