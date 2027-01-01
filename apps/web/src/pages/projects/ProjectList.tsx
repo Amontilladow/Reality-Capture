@@ -85,7 +85,7 @@ export default function ProjectList() {
 
           {projects.length > 0 && (
             <section aria-labelledby="your-projects" className="mb-8">
-              <h2 id="your-projects" className="eyebrow mb-4">Your projects · tap one to enter</h2>
+              <h2 id="your-projects" className="sr-only">Your projects</h2>
               {/* The apps sit right above the doors (Moe, 26 Dec 2026), each as its own icon; the M4OS one hides
                   itself once installed. VYRA is offered here only on Android, elsewhere on the Captures page. */}
               <div className="mb-6 flex gap-6 empty:hidden">
