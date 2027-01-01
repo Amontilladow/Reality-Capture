@@ -681,6 +681,10 @@ services:
       - path: /ocr/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
+      # The page-finding model for M4OS Scan (1.7 MB), versioned by folder like the above.
+      - path: /scan-model/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
       - path: /
         name: Cache-Control
         value: no-cache

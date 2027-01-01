@@ -27,7 +27,7 @@ import {
 const MAX_PAGES = 50;
 const PREVIEW_EDGE = 1100;
 const THUMB_EDGE = 160;
-const AUTO_INSET = 0.02; // trim the table edge off automatically detected pages
+const AUTO_INSET = 0.005; // trim the sliver of table left around automatically detected pages
 
 interface ScanPage {
   id: string;

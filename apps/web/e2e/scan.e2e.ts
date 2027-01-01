@@ -44,9 +44,11 @@ test('a scanned form becomes a searchable English and Arabic PDF and is filed in
 
   await openAs(page, 'control@a.test', scan);
   const photo = await photoOfForm(page);
+  const model = page.waitForResponse((r) => r.url().endsWith('/scan-model/v1/doccornernet_lean.bin'));
   const input = page.getByLabel('Upload photos to scan');
   await input.setInputFiles({ name: 'form.jpg', mimeType: 'image/jpeg', buffer: photo });
   const borders = page.getByRole('dialog', { name: 'Confirm borders' });
+  expect((await model).status()).toBe(200); // the neural page finder, not the fallback
   await borders.getByRole('button', { name: 'Use page' }).click();
   await expect(page.getByRole('button', { name: 'Page 1' })).toBeVisible();
   await expect(page.getByText('Page edges were not found')).toBeHidden();
