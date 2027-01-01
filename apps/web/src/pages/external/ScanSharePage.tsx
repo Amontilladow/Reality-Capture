@@ -4,6 +4,7 @@ import { TakePhotoButton } from '../../components/ui/TakePhotoButton';
 import { QrReaderModal } from '../../components/qr/QrReaderModal';
 import { LiveScanModal, type LiveCapture } from '../../components/scan/LiveScanModal';
 import { SCAN_FILTERS, type ScanFilter } from '../../lib/scanner/enhance';
+import { CornerConfirm } from '../../components/scan/CornerConfirm';
 import { PageStrip } from '../../components/scan/PageStrip';
 import { RegisterSiteDrawingModal } from '../../components/site-drawings/RegisterSiteDrawingModal';
 import { Listbox } from '../../components/ui/Listbox';
@@ -126,6 +127,8 @@ export default function ScanSharePage() {
   const [fileName, setFileName] = useState(defaultName);
   const [editingId, setEditingId] = useState<string | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  // New photos waiting for their borders to be confirmed, oldest first; `camera` ones offer Retake.
+  const [toConfirm, setToConfirm] = useState<{ id: string; camera: boolean }[]>([]);
   const [readerOpen, setReaderOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -133,7 +136,6 @@ export default function ScanSharePage() {
   const inFlightRef = useRef(0); // photos still being added, so quick captures respect the page limit
   const addFilesRef = useRef<(files: File[], live?: LiveCapture) => Promise<void>>(async () => undefined);
   const previewRef = useRef<HTMLCanvasElement>(null);
-  const editorRef = useRef<HTMLDivElement>(null);
 
   const selected = useMemo(() => pages.find((p) => p.id === selectedId) ?? null, [pages, selectedId]);
   const editing = useMemo(() => pages.find((p) => p.id === editingId) ?? null, [pages, editingId]);
@@ -150,7 +152,7 @@ export default function ScanSharePage() {
     });
   }, []);
 
-  const addFiles = useCallback(async (files: File[], live?: LiveCapture) => {
+  const addFiles = useCallback(async (files: File[], live?: LiveCapture, camera = Boolean(live)) => {
     setError('');
     setNotice('');
     const images = files.filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name));
@@ -166,14 +168,14 @@ export default function ScanSharePage() {
     const batch = images.slice(0, room);
     inFlightRef.current += batch.length;
     const added: ScanPage[] = [];
-    let missed = 0;
     try {
       for (let i = 0; i < batch.length; i++) {
         setWorking(`Straightening page ${i + 1} of ${batch.length}`);
         const source = await decodeToCanvas(batch[i]);
-        // A live capture already has the outline the person saw and locked; use it instead of looking again.
-        const detected = live?.corners ? { corners: scaleQuad(live.corners, source.width / live.frameWidth, source.height / live.frameHeight), found: true } : await detectPage(source);
-        const cropped = await cropToCanvas(source, detected.corners, detected.found && !live?.corners ? AUTO_INSET : 0);
+        let detected = await detectPage(source); // on the photo itself, which is sharper than the camera preview
+        const fromLive = !detected.found && !!live?.corners;
+        if (fromLive) detected = { corners: scaleQuad(live!.corners!, source.width / live!.frameWidth, source.height / live!.frameHeight), found: true };
+        const cropped = await cropToCanvas(source, detected.corners, detected.found && !fromLive ? AUTO_INSET : 0);
         const sourceBlob = await canvasToBlob(source);
         const croppedBlob = await canvasToBlob(cropped);
         const filter: ScanFilter = 'auto';
@@ -181,7 +183,6 @@ export default function ScanSharePage() {
           id: newId(), sourceBlob, corners: detected.corners, found: detected.found, croppedBlob, filter, turns: 0,
           thumb: await thumbFor(croppedBlob, filter, 0),
         });
-        if (!detected.found) missed++;
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not read that photo.');
@@ -193,10 +194,10 @@ export default function ScanSharePage() {
       pagesLenRef.current += added.length; // counted now; the next render sets it from the real list
       setPages((list) => [...list, ...added]);
       setSelectedId(added[added.length - 1].id);
+      setToConfirm((list) => [...list, ...added.map((p) => ({ id: p.id, camera }))]);
     }
     const parts: string[] = [];
     if (images.length > batch.length) parts.push(`Only the first ${batch.length} photos were added (limit ${MAX_PAGES} pages).`);
-    if (missed > 0) parts.push(`${missed} page${missed === 1 ? '' : 's'} had no clear edges, so the whole photo is used. Use Adjust corners to crop.`);
     if (parts.length > 0) setNotice(parts.join(' '));
   }, []);
 
@@ -219,53 +220,21 @@ export default function ScanSharePage() {
         if (!cancelled) setError('Could not show this page.');
       });
     return () => { cancelled = true; };
-  }, [selected, editingId]);
+  }, [selected]);
 
-  // Corner editor: drag the four corners over the original photo.
-  useEffect(() => {
-    const host = editorRef.current;
-    if (!editing || !host) return;
-    let cancelled = false;
-    let destroy: (() => void) | undefined;
-    (async () => {
-      const [{ createCornerEditor }, source] = await Promise.all([import('scanic'), decodeToCanvas(editing.sourceBlob)]);
-      if (cancelled) return;
-      // The whole page, its handles and the tick must fit on a phone screen at once.
-      host.style.maxWidth = `calc((100dvh - 16rem) * ${source.width / source.height})`;
-      host.style.marginInline = 'auto';
-      const editor = createCornerEditor({
-        container: host,
-        image: source,
-        corners: editing.corners,
-        magnifier: { enabled: true },
-        nudges: { enabled: true, steps: [1, 10] },
-        theme: { accent: '#C8102E' },
-        onCancel: () => setEditingId(null),
-        onConfirm: async (corners) => {
-          try {
-            setWorking('Applying corners');
-            const cropped = await cropToCanvas(source, corners);
-            const croppedBlob = await canvasToBlob(cropped);
-            update(editing.id, { corners, croppedBlob, found: true, thumb: await thumbFor(croppedBlob, editing.filter, editing.turns) });
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Could not apply those corners.');
-          } finally {
-            setWorking('');
-            setEditingId(null);
-          }
-        },
-      });
-      destroy = () => editor.destroy();
-      host.parentElement?.scrollIntoView?.({ block: 'start' });
-    })().catch(() => {
-      setError('Could not open the corner editor.');
-      setEditingId(null);
-    });
-    return () => {
-      cancelled = true;
-      destroy?.();
-    };
-  }, [editing, update]);
+  // Re-straighten a page along corners the person confirmed or dragged.
+  const applyCorners = async (page: ScanPage, corners: CornerPoints, source: HTMLCanvasElement) => {
+    if (JSON.stringify(corners) === JSON.stringify(page.corners)) return;
+    try {
+      setWorking('Applying borders');
+      const croppedBlob = await canvasToBlob(await cropToCanvas(source, corners));
+      update(page.id, { corners, croppedBlob, found: true, thumb: await thumbFor(croppedBlob, page.filter, page.turns) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not apply those corners.');
+    } finally {
+      setWorking('');
+    }
+  };
 
   const setFilter = (filter: ScanFilter) => {
     if (!selected) return;
@@ -294,13 +263,17 @@ export default function ScanSharePage() {
     reorder(from, from + delta);
   };
 
-  const remove = () => {
-    if (!selected) return;
-    const index = pages.findIndex((p) => p.id === selected.id);
-    const rest = pages.filter((p) => p.id !== selected.id);
+  const removePage = (id: string) => {
+    const index = pages.findIndex((p) => p.id === id);
+    const rest = pages.filter((p) => p.id !== id);
     setPages(rest);
-    setSelectedId(rest[Math.min(index, rest.length - 1)]?.id ?? null);
+    setSelectedId((current) => (current === id ? rest[Math.min(index, rest.length - 1)]?.id ?? null : current));
   };
+  const remove = () => { if (selected) removePage(selected.id); };
+
+  const pending = toConfirm[0];
+  const confirming = pending ? pages.find((p) => p.id === pending.id) ?? null : null;
+  const nextConfirm = () => setToConfirm((list) => list.slice(1));
 
   const applyFilterToAll = () => {
     if (!selected) return;
@@ -410,7 +383,7 @@ export default function ScanSharePage() {
             <button type="button" className={`${pages.length > 0 ? 'btn-secondary' : 'btn-primary'} col-span-2 !px-4 !py-2 min-h-11`} disabled={locked} onClick={() => setLiveOpen(true)}>
               Scan with camera
             </button>
-            <TakePhotoButton disabled={locked} onPhoto={(file) => void addFiles([file])} label="Take photo" />
+            <TakePhotoButton disabled={locked} onPhoto={(file) => void addFiles([file], undefined, true)} label="Take photo" />
             <button type="button" className={tool} disabled={locked} onClick={() => uploadRef.current?.click()}>Upload photos</button>
             <button type="button" className={`${tool} col-span-2`} disabled={locked} onClick={() => setReaderOpen(true)}>Read QR code</button>
             <input
@@ -446,17 +419,10 @@ export default function ScanSharePage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
             <div className="lg:col-span-2 space-y-4 min-w-0">
               <div className="panel p-4 space-y-4">
-                {editing ? (
-                  <div className="space-y-2 scroll-mt-16">
-                    <p className="text-sm text-ink-300">Drag the four corners to the corners of the page, then tap the tick to apply (the cross cancels).</p>
-                    <div ref={editorRef} className="w-full" />
-                  </div>
-                ) : (
-                  <div className="flex justify-center bg-base-900 p-2">
-                    <canvas ref={previewRef} className="max-w-full h-auto max-h-[45vh] sm:max-h-[60vh]" aria-label={`Page ${pages.indexOf(selected) + 1} preview`} />
-                  </div>
-                )}
-                {!selected.found && !editing && (
+                <div className="flex justify-center bg-base-900 p-2">
+                  <canvas ref={previewRef} className="max-w-full h-auto max-h-[45vh] sm:max-h-[60vh]" aria-label={`Page ${pages.indexOf(selected) + 1} preview`} />
+                </div>
+                {!selected.found && (
                   <p className="text-sm text-warn">Page edges were not found on this photo. Use Adjust corners to crop it.</p>
                 )}
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
@@ -490,7 +456,7 @@ export default function ScanSharePage() {
                 <p className="text-xs text-ink-500">
                   {pages.length} page{pages.length === 1 ? '' : 's'}. Tap a page to edit it{pages.length > 1 ? '; hold and drag to reorder' : ''}.
                 </p>
-                <PageStrip pages={pages} selectedId={selectedId} disabled={locked} onSelect={(id) => !editing && setSelectedId(id)} onReorder={reorder} />
+                <PageStrip pages={pages} selectedId={selectedId} disabled={locked} onSelect={setSelectedId} onReorder={reorder} />
                 {pages.length > 1 && (
                   <div className="flex gap-2">
                     <button type="button" className={tool} disabled={locked || pages[0]?.id === selected.id} onClick={() => move(-1)}>Move earlier</button>
@@ -550,8 +516,28 @@ export default function ScanSharePage() {
       </div>
       <LiveScanModal
         open={liveOpen} onClose={() => setLiveOpen(false)} pageCount={pages.length}
+        paused={busy || toConfirm.length > 0 || !!editing}
         onCapture={(shot) => { queue.current = queue.current.then(() => addFilesRef.current([shot.file], shot)).catch(() => undefined); }}
       />
+      {confirming && (
+        <CornerConfirm
+          key={confirming.id} photo={confirming.sourceBlob} corners={confirming.corners} found={confirming.found}
+          title={`Page ${pages.indexOf(confirming) + 1} of ${pages.length}`}
+          discardLabel={pending.camera ? 'Retake' : 'Remove'} applyLabel="Use page"
+          onDiscard={() => { removePage(confirming.id); nextConfirm(); }}
+          onApply={(corners, source) => { nextConfirm(); void applyCorners(confirming, corners, source); }}
+          onApplyAll={toConfirm.length > 1 ? () => setToConfirm([]) : undefined}
+          onClose={nextConfirm}
+        />
+      )}
+      {editing && (
+        <CornerConfirm
+          photo={editing.sourceBlob} corners={editing.corners} found={editing.found}
+          title={`Page ${pages.indexOf(editing) + 1} of ${pages.length}`} discardLabel="Cancel" applyLabel="Apply"
+          onDiscard={() => setEditingId(null)} onClose={() => setEditingId(null)}
+          onApply={(corners, source) => { setEditingId(null); void applyCorners(editing, corners, source); }}
+        />
+      )}
       <QrReaderModal open={readerOpen} onClose={() => setReaderOpen(false)} />
       {projectId && hubFile && (
         <RegisterSiteDrawingModal
