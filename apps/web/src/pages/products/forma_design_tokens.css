@@ -1,0 +1,17 @@
+/* FORMA by M4OS: the approved tokens from the brand package, with the type stacks. */
+:root {
+  --fm-navy-deep: #071A2B;
+  --fm-navy-surface: #0B263D;
+  --fm-navy-elevated: #0F314E;
+  --fm-teal-electric: #00B8D4;
+  --fm-teal-deep: #087E9B;
+  --fm-amber: #E9A51A;
+  --fm-white: #F4F7FA;
+  --fm-text-muted: rgba(244, 247, 250, 0.72);
+  --fm-border-subtle: rgba(0, 184, 212, 0.18);
+  --fm-border-strong: rgba(0, 184, 212, 0.38);
+
+  --fm-font-display: 'Space Grotesk', 'Exo 2', sans-serif;
+  --fm-font-sans: 'Inter', sans-serif;
+  --fm-font-mono: 'JetBrains Mono', monospace;
+}

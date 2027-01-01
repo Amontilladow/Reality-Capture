@@ -204,6 +204,12 @@ export class StorageService {
     await pipeline(result.Body as Readable, createWriteStream(filePath));
   }
 
+  // The object as a stream, for a download the API sends on without holding the whole file in memory.
+  async getStream(key: string): Promise<Readable> {
+    const result = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    return result.Body as Readable;
+  }
+
   async upload(key: string, body: Buffer, contentType = 'application/octet-stream'): Promise<void> {
     await this.s3.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }));
   }

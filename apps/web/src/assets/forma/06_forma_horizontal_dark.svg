@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 180" width="760" height="180" fill="none">
+  <defs>
+    <linearGradient id="fh-cyan-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00D8F6"/>
+      <stop offset="100%" stop-color="#00B8D4"/>
+    </linearGradient>
+    <linearGradient id="fh-teal-mid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#009BB5"/>
+      <stop offset="100%" stop-color="#087E9B"/>
+    </linearGradient>
+    <linearGradient id="fh-teal-deep" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06657D"/>
+      <stop offset="100%" stop-color="#044759"/>
+    </linearGradient>
+    <linearGradient id="fh-amber-seam" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E9A51A"/>
+      <stop offset="100%" stop-color="#F7BA3E"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(18, 12) scale(0.61)">
+    <polygon points="84,32 212,32 178,74 114,74" fill="url(#fh-cyan-top)"/>
+    <polygon points="56,74 84,32 114,74 88,124 56,144" fill="url(#fh-teal-mid)"/>
+    <polygon points="84,32 114,74 88,124" fill="url(#fh-teal-deep)"/>
+    <polygon points="102,102 184,102 156,136 88,136" fill="url(#fh-cyan-top)"/>
+    <polygon points="88,136 156,136 142,150 88,150" fill="url(#fh-teal-deep)"/>
+    <polygon points="56,144 128,84 136,92 56,158" fill="url(#fh-amber-seam)"/>
+    <polygon points="56,158 88,132 88,194 56,224" fill="url(#fh-teal-mid)"/>
+    <polygon points="88,132 104,150 104,178 88,194" fill="url(#fh-teal-deep)"/>
+  </g>
+
+  <line x1="176" y1="26" x2="176" y2="154" stroke="#F4F7FA" stroke-opacity="0.28" stroke-width="1.5"/>
+
+  <g transform="translate(204, 24)" fill="#F4F7FA">
+    <path d="M12 18H84V31H27V51H74V64H27V92H12V18Z"/>
+    <path d="M138 17C164 17 182 33 182 55C182 77 164 93 138 93C112 93 94 77 94 55C94 33 112 17 138 17ZM138 30C120 30 109 40 109 55C109 70 120 80 138 80C156 80 167 70 167 55C167 40 156 30 138 30Z"/>
+    <path d="M198 18H248C266 18 277 27 277 42C277 54 269 62 256 65L279 92H261L240 66H213V92H198V18ZM213 31V54H246C256 54 262 49 262 42C262 35 256 31 246 31H213Z"/>
+    <path d="M294 18H311L341 64L371 18H388V92H373V41L345 83H337L309 41V92H294V18Z"/>
+    <path d="M436 18H453L490 92H473L444.5 34L416 92H399L436 18Z"/>
+  </g>
+  <text x="482" y="146" fill="#F4F7FA" font-family="'Space Grotesk', 'Inter', 'Segoe UI', Arial, sans-serif" font-size="24" font-weight="500" letter-spacing="2">by <tspan font-weight="700" letter-spacing="3">M4<tspan fill="#E9A51A">O</tspan>S</tspan></text>
+</svg>

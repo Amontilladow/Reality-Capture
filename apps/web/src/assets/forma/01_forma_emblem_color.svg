@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="fm-cyan-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00D8F6"/>
+      <stop offset="100%" stop-color="#00B8D4"/>
+    </linearGradient>
+    <linearGradient id="fm-teal-mid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#009BB5"/>
+      <stop offset="100%" stop-color="#087E9B"/>
+    </linearGradient>
+    <linearGradient id="fm-teal-deep" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06657D"/>
+      <stop offset="100%" stop-color="#044759"/>
+    </linearGradient>
+    <linearGradient id="fm-amber-seam" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E9A51A"/>
+      <stop offset="100%" stop-color="#F7BA3E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Upper Cantilever Top Facet -->
+  <polygon points="84,32 212,32 178,74 114,74" fill="url(#fm-cyan-top)"/>
+  <!-- Left Upper Vertical Spine (Outer Facet) -->
+  <polygon points="56,74 84,32 114,74 88,124 56,144" fill="url(#fm-teal-mid)"/>
+  <!-- Left Upper Spine Inner Fold -->
+  <polygon points="84,32 114,74 88,124" fill="url(#fm-teal-deep)"/>
+
+  <!-- Middle Cantilever Top Facet -->
+  <polygon points="102,102 184,102 156,136 88,136" fill="url(#fm-cyan-top)"/>
+  <!-- Middle Cantilever Under-Bevel -->
+  <polygon points="88,136 156,136 142,150 88,150" fill="url(#fm-teal-deep)"/>
+
+  <!-- Restrained Amber Datum Seam -->
+  <polygon points="56,144 128,84 136,92 56,158" fill="url(#fm-amber-seam)"/>
+
+  <!-- Lower Vertical Stem (Outer Left Facet) -->
+  <polygon points="56,158 88,132 88,194 56,224" fill="url(#fm-teal-mid)"/>
+  <!-- Lower Vertical Stem (Inner Right Facet) -->
+  <polygon points="88,132 104,150 104,178 88,194" fill="url(#fm-teal-deep)"/>
+</svg>
