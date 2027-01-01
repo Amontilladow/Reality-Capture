@@ -81,17 +81,18 @@ fun HomeScreen(
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().background(Palette.Navy),
+        Modifier.fillMaxSize().background(ScreenBrush),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Row(Modifier.statusBarsPadding().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BrandLockup(Modifier.weight(1f))
+            Box(Modifier.statusBarsPadding().padding(top = 8.dp)) {
+                BrandHero()
+                val corner = Modifier.align(Alignment.TopStart)
                 if (picking) {
-                    RoundButton(Icons.Outlined.Close, stringResource(R.string.cancel), background = Color.Transparent) { onCancel() }
+                    RoundButton(Icons.Outlined.Close, stringResource(R.string.cancel), corner, background = Color.Transparent) { onCancel() }
                 } else {
-                    RoundButton(Icons.Outlined.Settings, stringResource(R.string.settings), background = Color.Transparent) { showSettings = true }
+                    RoundButton(Icons.Outlined.Settings, stringResource(R.string.settings), corner, background = Color.Transparent) { showSettings = true }
                 }
             }
         }
@@ -125,6 +126,7 @@ fun HomeScreen(
         if (list != null) {
             items(list, key = { it.uri.toString() }) { p -> PanoCard(p) { onOpen(p.uri, true) } }
         }
+        item { BrandTagline(Modifier.padding(top = 28.dp)) }
         item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
     }
 

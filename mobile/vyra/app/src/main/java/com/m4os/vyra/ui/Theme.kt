@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -55,21 +56,25 @@ import androidx.compose.ui.unit.sp
 
 /** VYRA by M4OS identity: deep navy ground, teal actions, amber as a rare precision accent. */
 object Palette {
-    val Navy = Color(0xFF071A2B)
-    val Teal = Color(0xFF00B8D4)
-    val DeepTeal = Color(0xFF087E9B)
-    val Amber = Color(0xFFE9A51A)
-    val White = Color(0xFFF4F7FA)
+    val Navy = Color(0xFF061629)
+    val Teal = Color(0xFF14C8F2)
+    val DeepTeal = Color(0xFF0690C6)
+    val Amber = Color(0xFFFFA200)
+    val White = Color(0xFFFFFFFF)
 
     val Ink = Navy
     val Panel = Navy
-    val PanelHigh = Color(0xFF0F2A40)
-    val Line = Color(0x8C087E9B)
+    val PanelHigh = Color(0xFF0D2745)
+    val Line = Color(0x8C0690C6)
     val Record = Color(0xFFFF3B47)
     val TextDim = Color(0xFFB8C7D2)
     val TextFaint = Color(0xFF7E95A8)
-    val Scrim = Color(0xB3071A2B)
+    val Scrim = Color(0xB3061629)
 }
+
+/** Screen ground and main action fill, as on the design board. */
+val ScreenBrush = Brush.verticalGradient(0f to Color(0xFF0B2748), 0.35f to Color(0xFF061629), 1f to Color(0xFF030B17))
+private val ActionBrush = Brush.horizontalGradient(listOf(Color(0xFF23DFFF), Color(0xFF0CB6E8), Color(0xFF0690C6)))
 
 private val scheme = darkColorScheme(
     primary = Palette.Teal,
@@ -186,7 +191,7 @@ fun PrimaryButton(text: String, icon: ImageVector?, modifier: Modifier = Modifie
             .pressable(text, enabled, onClick = onClick)
             .heightIn(min = 54.dp)
             .clip(RoundedCornerShape(50))
-            .background(Palette.Teal)
+            .background(ActionBrush)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,

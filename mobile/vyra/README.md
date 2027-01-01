@@ -15,8 +15,8 @@ Keep "Save as full 360° sphere" on: M4OS wraps 360° photos on a full sphere.
 
 ## Brand
 
-Official assets are in `artwork/`. The Android drawables are generated from that geometry.
-Navy `#071A2B`, teal `#00B8D4`, deep teal `#087E9B`, amber `#E9A51A` (accent only), white `#F4F7FA`.
+The visual master is `artwork/01_APPROVED_MASTER_BOARD.png`. The app's colour artwork is cut from it.
+Screen ground `#061629`, cyan `#14C8F2`, deep cyan `#0690C6`, amber `#FFA200` (accent only), white.
 
 ## Build
 

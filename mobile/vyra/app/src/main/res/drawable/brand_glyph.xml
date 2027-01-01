@@ -2,8 +2,11 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="460" android:viewportHeight="460">
-    <group android:scaleX="1.00000" android:scaleY="1.00000" android:translateX="-70.000" android:translateY="52.500">
-    <path android:pathData="M70,55H180L300,205L420,55H530L330,300H270Z" android:fillColor="#FFFFFF"/>
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.013873" android:scaleY="0.013873" android:translateX="-0.555" android:translateY="4.425">
+    <path android:pathData="M44,70L690,1040L1060,1040L950,898L505,350C470,308 430,268 380,240L180,148Z" android:fillColor="#FFFFFF"/>
+    <path android:pathData="M40,62L520,65Q578,66 610,100L1140,690L966,856L520,312C480,265 440,232 388,205L62,60Z" android:fillColor="#FFFFFF"/>
+    <path android:pathData="M938,442L1322,76Q1350,48 1395,48L1768,47L1100,640Z" android:fillColor="#FFFFFF"/>
+    <path android:pathData="M975,895L1165,715L1560,335L1770,60L1108,1040Q1098,1049 1088,1043Z" android:fillColor="#FFFFFF"/>
     </group>
 </vector>
