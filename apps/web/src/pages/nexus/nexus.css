@@ -1,0 +1,109 @@
+/* NEXUS by M4OS. Applies only while a NEXUS page is open (<html data-brand="nexus">, see brand.tsx),
+   so the shell, sidebar and shared components restyle here and stay M4OS everywhere else. */
+@import './nexus_design_tokens.css';
+
+@font-face { font-family: 'Space Grotesk'; font-weight: 300 700; font-display: swap; src: url('../../assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 100 800; font-display: swap; src: url('../../assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); }
+/* Figures only, so metrics and dates in tables read as technical readouts while words stay in Inter. */
+@font-face { font-family: 'NX Figures'; font-weight: 100 800; font-display: swap; src: url('../../assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0025, U+002B, U+0030-0039, U+003A; }
+
+/* The app's tokens are "R G B" channels; these are the NEXUS palette in that form. */
+:root[data-brand='nexus'] {
+  --rc-base-950: 7 26 43;     /* --nx-navy-deep */
+  --rc-base-900: 11 38 61;    /* --nx-navy-surface: sidebar and chrome */
+  --rc-base-800: 11 38 61;    /* --nx-navy-surface: cards and panels */
+  --rc-base-700: 15 49 78;    /* --nx-navy-elevated */
+  --rc-base-600: 9 64 88;     /* teal hairline at 18% over the surface */
+  --rc-base-500: 10 52 75;
+  --rc-ink-100: 244 247 250;  /* --nx-white */
+  --rc-ink-300: 206 214 222;
+  --rc-ink-500: 168 176 184;  /* --nx-text-muted: white at 68% */
+  --rc-signal: 0 184 212;     /* --nx-teal-electric */
+  --rc-signal-hover: 51 206 230;
+  --rc-signal-muted: 8 126 155;
+  --rc-on-signal: 7 26 43;
+  --rc-blueprint: 0 184 212;
+  --rc-blueprint-hover: 51 206 230;
+  --rc-blueprint-muted: 9 64 88;
+  --rc-teal: 0 184 212;
+  --rc-teal-hover: 51 206 230;
+  --rc-teal-muted: 9 64 88;
+  --rc-sun: 8 126 155;        /* --nx-teal-deep */
+  --rc-gold: 233 165 26;      /* --nx-amber: datum markers only */
+  --rc-warn: 233 165 26;
+  --rc-focus: 0 184 212;
+  --rc-noir: 4 18 32;
+  --rc-noir-hover: 15 49 78;
+  --rc-shadow: 4 14 24;
+  --rc-dash-from: 7 26 43;
+  --rc-dash-to: 7 26 43;
+  --rc-grid-line: rgba(0, 184, 212, 0.06);
+  --rc-radius-sm: 4px;
+  --rc-radius-md: 4px;
+  --rc-radius-lg: 6px;
+  --rc-radius-card: 6px;
+}
+
+:root[data-brand='nexus'][data-theme='light'] {
+  --rc-base-950: 244 247 250;
+  --rc-base-900: 234 240 245;
+  --rc-base-800: 255 255 255;
+  --rc-base-700: 225 235 242;
+  --rc-base-600: 190 214 224;
+  --rc-base-500: 211 227 234;
+  --rc-ink-100: 7 26 43;
+  --rc-ink-300: 45 66 84;
+  --rc-ink-500: 82 99 114;
+  --rc-signal: 7 110 137;
+  --rc-signal-hover: 6 92 115;
+  --rc-on-signal: 255 255 255;
+  --rc-blueprint: 6 103 128;
+  --rc-blueprint-hover: 5 81 102;
+  --rc-blueprint-muted: 214 240 246;
+  --rc-teal: 6 103 128;
+  --rc-teal-hover: 5 81 102;
+  --rc-teal-muted: 214 240 246;
+  --rc-gold: 150 100 8;
+  --rc-warn: 140 90 0;
+  --rc-focus: 8 126 155;
+  --rc-noir: 11 38 61;
+  --rc-noir-hover: 15 49 78;
+  --rc-dash-from: 244 247 250;
+  --rc-dash-to: 244 247 250;
+  --rc-grid-line: rgba(8, 126, 155, 0.07);
+}
+
+/* Typography. */
+:root[data-brand='nexus'] body,
+:root[data-brand='nexus'] .font-sans { font-family: var(--nx-font-sans); }
+:root[data-brand='nexus'] :is(h1, h2, h3, .font-display) { font-family: var(--nx-font-display); letter-spacing: -0.02em; }
+:root[data-brand='nexus'] .font-mono { font-family: var(--nx-font-mono); font-variant-numeric: tabular-nums; }
+:root[data-brand='nexus'] main :is(table, dl) { font-family: 'NX Figures', var(--nx-font-sans); font-variant-numeric: tabular-nums; }
+:root[data-brand='nexus'] .stat-grid .tabular-nums { font-family: var(--nx-font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+/* Flat architectural surfaces: hairlines, no shadows, blur or glow. */
+:root[data-brand='nexus'] body { background-image: none; }
+:root[data-brand='nexus'] .app-glow { display: none; }
+:root[data-brand='nexus'] * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+:root[data-brand='nexus'] :is(.shadow-sm, .shadow, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl) { box-shadow: none; }
+:root[data-brand='nexus'] .panel { border-color: var(--nx-border-subtle); background-color: rgb(var(--rc-base-800)); box-shadow: none; }
+:root[data-brand='nexus'] .beam-card::before { display: none; }
+:root[data-brand='nexus'] .panel thead tr { background-color: rgb(var(--rc-base-700)); }
+:root[data-brand='nexus'] .panel tbody tr:hover { background-color: rgb(var(--rc-base-700)); }
+:root[data-brand='nexus'] :is(aside, .field-input) { border-color: var(--nx-border-subtle); }
+:root[data-brand='nexus'] .field-input:focus { border-color: var(--nx-teal-electric); }
+:root[data-brand='nexus'] :is(.rounded-xl, .rounded-2xl) { border-radius: 6px; }
+
+/* Controls: square-cornered, still. */
+:root[data-brand='nexus'] :is(.btn, .chip-row a, .chip-row a [data-pill], .chip-row a > [aria-hidden], input[type='file']::file-selector-button) { border-radius: 4px; }
+:root[data-brand='nexus'] .btn:is(:hover, :active):not(:disabled) { transform: none; box-shadow: none; }
+:root[data-brand='nexus'] .btn > svg { transform: none; }
+:root[data-brand='nexus'] .btn-primary { box-shadow: none; }
+:root[data-brand='nexus'] .btn-primary::after,
+:root[data-brand='nexus'] .btn-ripple { display: none; }
+:root[data-brand='nexus'] .btn-secondary { border-color: var(--nx-border-strong); }
+/* The datum marker: one amber rule under the tab you are on. */
+:root[data-brand='nexus'] .chip-row a[aria-current='page'] { box-shadow: inset 0 -2px 0 var(--nx-amber); }
+@media (max-width: 639px) {
+  :root[data-brand='nexus'] .stat-grid .tabular-nums { font-size: 1.5rem; }
+}

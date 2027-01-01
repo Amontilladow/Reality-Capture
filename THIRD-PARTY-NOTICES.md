@@ -95,3 +95,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Space Grotesk and JetBrains Mono
+
+Self-hosted fonts for the Nexus pages, under the SIL Open Font License 1.1. Licence texts:
+`apps/web/src/assets/fonts/OFL-SpaceGrotesk.txt` and `OFL-JetBrainsMono.txt`.
