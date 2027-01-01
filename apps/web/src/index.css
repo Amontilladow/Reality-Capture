@@ -1489,24 +1489,35 @@
   .door-enter-arrow { transition: transform 200ms ease; }
   .project-door:hover .door-enter-arrow { transform: translateX(3px); }
 
-  /* "Install M4OS app" beside the project doors (Moe, 26 Dec 2026): a gold-edged pill that matches the doors'
-     "Enter" pill, easy to spot without competing with them. Blueprint is gold in dark, bronze in light. */
-  .install-app-btn {
-    @apply btn shrink-0 rounded-full text-sm font-semibold text-blueprint border border-blueprint/70 bg-blueprint/10;
-    min-height: 2.75rem;
-    padding: 0 1rem;
-    box-shadow: 0 0 0 0 rgb(var(--rc-gold) / 0.4), 0 6px 18px -10px rgb(var(--rc-gold) / 0.8);
+  /* Apps to get (M4OS, VYRA): icon tiles like a phone's home screen (components/ui/AppTile.tsx). */
+  .app-tile {
+    @apply flex w-20 flex-col items-center gap-2 rounded-2xl text-xs font-semibold text-ink-100;
   }
-  .install-app-btn:hover:not(:disabled) {
-    @apply bg-blueprint/20 border-blueprint;
-    box-shadow: 0 0 0 3px rgb(var(--rc-gold) / 0.18), 0 10px 24px -10px rgb(var(--rc-gold) / 0.9);
+  .app-tile-art {
+    @apply relative block h-16 w-16 transition-transform duration-150;
   }
-  .install-app-btn:focus-visible {
-    outline: 2px solid rgb(var(--rc-gold));
-    outline-offset: 2px;
+  .app-tile-art img {
+    @apply h-16 w-16 object-contain; /* each icon file carries its own frame and corners */
+  }
+  .app-tile:hover:not(:disabled) .app-tile-art { transform: translateY(-2px); }
+  .app-tile:active:not(:disabled) .app-tile-art { transform: scale(0.94); }
+  .app-tile:focus-visible { outline: 2px solid rgb(var(--rc-gold)); outline-offset: 4px; }
+  .app-tile-badge {
+    @apply absolute -bottom-2 -right-2 grid h-6 w-6 place-items-center overflow-hidden rounded-full border-2 border-base-950;
+    background: rgb(var(--rc-gold));
+    color: #101522;
+  }
+  .app-tile-badge svg { @apply h-4 w-4; }
+  .app-tile-arrow { animation: app-tile-drop 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+  @keyframes app-tile-drop {
+    0% { transform: translateY(-9px); opacity: 0; }
+    30% { opacity: 1; }
+    70% { transform: translateY(1px); opacity: 1; }
+    100% { transform: translateY(5px); opacity: 0; }
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .app-tile-arrow { animation: none; }
     .door-photo,
     .door-enter::before { animation: none; }
     .door-leaf,

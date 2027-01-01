@@ -85,15 +85,12 @@ export default function ProjectList() {
 
           {projects.length > 0 && (
             <section aria-labelledby="your-projects" className="mb-8">
-              {/* Install M4OS app sits on the doors' own heading row (Moe, 26 Dec 2026), so everyone sees it
-                  right beside the projects; it hides itself once M4OS is installed. */}
-              <div className="mb-4 flex items-center justify-between gap-4">
-                <h2 id="your-projects" className="eyebrow min-w-0">Your projects · tap one to enter</h2>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {/* Only where it can be installed; elsewhere it is offered on the Captures page. */}
-                  {isAndroidDevice() && <GetVyraButton />}
-                  <InstallAppButton />
-                </div>
+              <h2 id="your-projects" className="eyebrow mb-4">Your projects · tap one to enter</h2>
+              {/* The apps sit right above the doors (Moe, 26 Dec 2026), each as its own icon; the M4OS one hides
+                  itself once installed. VYRA is offered here only on Android, elsewhere on the Captures page. */}
+              <div className="mb-6 flex gap-6 empty:hidden">
+                <InstallAppButton />
+                {isAndroidDevice() && <GetVyraButton />}
               </div>
               <div className="enter-stagger grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {projects.map((p) => (
