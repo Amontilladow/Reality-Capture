@@ -44,6 +44,7 @@ import { ConvertModule } from './modules/convert/convert.module';
 import { QrLinksModule } from './modules/qr-links/qr-links.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
 import { PlatformOwnerModule } from './common/platform-owner/platform-owner.module';
+import { OwnerAlertsModule } from './common/alerts/owner-alerts.module';
 import { RealityModule } from './modules/reality/reality.module';
 import { TimelineModule } from './modules/timeline/timeline.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -165,6 +166,7 @@ import gmailConfig from './config/google-gmail.config';
     GisPrepModule,
     CadAgentsModule,
     PlatformOwnerModule,
+    OwnerAlertsModule,
     EngineeringLibraryModule,
     PrivateVaultModule,
     ShareModule,

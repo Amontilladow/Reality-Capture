@@ -1,4 +1,5 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { OwnerAlertsService } from '../../common/alerts/owner-alerts.service';
 import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { DomainGuardService } from './domain-guard.service';
@@ -199,6 +200,7 @@ export class AiService {
     private readonly aiConnections: AiConnectionsService,
     private readonly siteRole: SiteRoleService,
     private readonly config: ConfigService,
+    private readonly alerts?: OwnerAlertsService,
   ) {}
 
   // Spec sections 5-8: a user's own BYO AI connection, when present, answers
@@ -398,6 +400,16 @@ export class AiService {
       const providerName = provider.getModelInfo().provider;
       const info = describeAiProviderError(err, mode, providerName);
       if (mode === 'realitycapture') await this.usage.release(user.id);
+      // M4OS's own key (not a customer's BYO key) has run out: every free-allowance user is affected until it is
+      // topped up, so the owner hears about it, at most once every 6 hours.
+      if (mode === 'realitycapture' && info.kind === 'credit_exhausted') {
+        this.alerts?.notify('ai:credit_exhausted', {
+          title: 'M4OS AI is out of credit',
+          message: `The ${providerName} account behind M4OS AI has no credit left, so the assistant is failing for everyone on the free allowance. Top it up in the provider's billing page.`,
+          priority: 'high',
+          tags: ['money_with_wings'],
+        }, 6 * 60 * 60 * 1000);
+      }
       // A BYO key that ran out of credit or was rejected is recorded on the
       // connection, so Settings > AI provider stops saying "Connected".
       if (mode === 'byo' && (info.kind === 'credit_exhausted' || info.kind === 'key_rejected')) {
