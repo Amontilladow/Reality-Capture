@@ -127,7 +127,7 @@ describe('InstallAppButton', () => {
     const { event, prompt } = fireInstallPrompt('accepted');
     expect(event.defaultPrevented).toBe(true);
     const button = screen.getByTestId('install-app-button');
-    expect(button).toHaveTextContent('Install M4OS app');
+    expect(button).toHaveAccessibleName('Install the M4OS app on this device');
     await act(async () => { fireEvent.click(button); });
     expect(prompt).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByTestId('install-app-button')).not.toBeInTheDocument());
