@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ServiceUnavailableException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, ServiceUnavailableException, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
@@ -6,11 +6,12 @@ import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { IssuesService } from '../issues/issues.service';
 import type { PaginationQuery, IfcParseJobData, IfcEditJobData, IfcEditOperation } from '@engineeringos/types';
-import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME, IFC_EDIT_JOB_NAME, IFC_PROCESSING_STOPPED_MESSAGE, userFacingEditMessage, userFacingImportError, userFacingWarning } from '@engineeringos/types';
+import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME, IFC_EDIT_JOB_NAME, IFC_PROCESSING_STOPPED_MESSAGE, IFC_JOB_ID_STOP_FOR_DELETE, userFacingEditMessage, userFacingImportError, userFacingWarning } from '@engineeringos/types';
 import { validateEditSet } from './bim-edits.validation';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { releasePinsLosingTheirPlace, bulkDeleteFailure, type BulkDeleteFailure } from '../drawings/release-pins';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { pageWindow } from '../../database/page-window';
 import { fileExtensionOf } from '@engineeringos/types';
 import { assertCaptureInProject } from '../../database/assert-capture-in-project';
@@ -44,6 +45,14 @@ const UNFINISHED_GRACE_MS = 2 * 60 * 1000;
 // 'processing' means nothing is working on it.
 const PROCESSING_SILENCE_MS = 60 * 60 * 1000;
 const QUEUE_LOOKUP_TIMEOUT_MS = 2000;
+// How long one try at a delete waits for a lock, and how long to keep trying while the import stops.
+// The total stays under the page's 60 s request limit.
+const DELETE_LOCK_WAIT_MS = 2000;
+const DELETE_GIVE_UP_MS = 40_000;
+const DELETE_RETRY_PAUSE_MS = 500;
+
+/** Another transaction holds the row: lock_timeout ran out, or Postgres broke a deadlock. */
+const isLockConflict = (error: unknown) => ['55P03', '40P01'].includes((error as { code?: string } | null)?.code ?? '');
 
 /**
  * A bim_models row (`SELECT m.*`) with its uploader's name and element count.
@@ -199,23 +208,52 @@ export class BimService {
   // / issues.bim_model_id are both ON DELETE SET NULL, so an issue raised
   // against this model survives, just unlinked. Only the model's own IFC
   // file in storage needs separate cleanup.
+  // An import keeps the model's row locked while a stage runs, which can take many minutes. Waiting that out ends in
+  // a statement timeout, so when the row is locked the import is told to stop and the delete tries again. Short tries
+  // rather than one long wait: the import's own progress updates queue behind a waiting delete and could not go on.
   async deleteModel(companyId: string, projectId: string, modelId: string): Promise<void> {
-    const result = await this.db.withTenant(companyId, async (sql) => {
-      const [model] = await sql<{ storageKey: string | null }[]>`
-        SELECT storage_key FROM bim_models WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}
-      `;
-      // Pins raised from a 3D element only have that element as their place;
-      // the cascade below would leave them placeless (see release-pins.ts).
-      if (model) await releasePinsLosingTheirPlace(sql, companyId, { kind: 'model', modelId }, 'model');
-      const deleteResult = await sql`
-        DELETE FROM bim_models WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}
-      `;
-      return { model, deleteResult };
-    });
-    if (result.deleteResult.count === 0) throw new NotFoundException('BIM model not found.');
+    const giveUpAt = Date.now() + DELETE_GIVE_UP_MS;
+    let result = await this.tryDeleteModel(companyId, projectId, modelId);
+    if (result === 'locked') {
+      await this.db.withTenant(companyId, sql => sql`
+        UPDATE bim_models SET job_id = ${IFC_JOB_ID_STOP_FOR_DELETE}, updated_at = NOW()
+        WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId} AND status IN ('pending', 'processing')
+      `);
+    }
+    while (result === 'locked') {
+      if (Date.now() >= giveUpAt) {
+        throw new ConflictException({
+          code: 'MODEL_BUSY',
+          message: 'This model is still in use, most likely by an import that is stopping. Nothing was deleted. Try again in a minute.',
+        });
+      }
+      await new Promise(resolve => setTimeout(resolve, DELETE_RETRY_PAUSE_MS));
+      result = await this.tryDeleteModel(companyId, projectId, modelId);
+    }
+    if (!result) throw new NotFoundException('BIM model not found.');
 
-    if (result.model?.storageKey) {
-      this.storage.deleteIfExists(result.model.storageKey).catch(err => this.logger.error('Storage cleanup failed', err));
+    const keys = [result.storageKey, result.fragmentsStorageKey].filter((k): k is string => Boolean(k));
+    void deleteInBackground(keys, k => this.storage.deleteIfExists(k), this.logger);
+  }
+
+  private async tryDeleteModel(companyId: string, projectId: string, modelId: string) {
+    try {
+      return await this.db.withTenant(companyId, async (sql) => {
+        await sql`SELECT set_config('lock_timeout', ${String(DELETE_LOCK_WAIT_MS)}, true)`;
+        const [model] = await sql`SELECT 1 FROM bim_models WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}`;
+        if (!model) return undefined;
+        // Pins raised from a 3D element only have that element as their place;
+        // the cascade below would leave them placeless (see release-pins.ts).
+        await releasePinsLosingTheirPlace(sql, companyId, { kind: 'model', modelId }, 'model');
+        const [deleted] = await sql<{ storageKey: string | null; fragmentsStorageKey: string | null }[]>`
+          DELETE FROM bim_models WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}
+          RETURNING storage_key, fragments_storage_key
+        `;
+        return deleted;
+      });
+    } catch (error) {
+      if (isLockConflict(error)) return 'locked' as const;
+      throw error;
     }
   }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { siteDrawingKeys } from '../../lib/query-keys';
+import { useDocumentPermissions } from '../../lib/hooks/use-document-permissions';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRevisionConflicts, resolveRevisionConflict, type RevisionConflict } from '../../lib/api/site-drawings.api';
@@ -28,6 +29,7 @@ export function RevisionConflictsSection({ projectId }: { projectId: string }) {
 
 function ConflictRow({ projectId, conflict: c }: { projectId: string; conflict: RevisionConflict }) {
   const queryClient = useQueryClient();
+  const can = useDocumentPermissions(projectId);
   const [note, setNote] = useState('');
   const [label, setLabel] = useState('');
   const [mode, setMode] = useState<'KEEP_EXISTING' | 'ACCEPT_AS_REVISION'>('KEEP_EXISTING');
@@ -57,6 +59,7 @@ function ConflictRow({ projectId, conflict: c }: { projectId: string; conflict: 
           <div>Fingerprint: {short(c.incoming.contentHash)} · {c.incoming.fileSizeBytes ?? 'n/a'} bytes</div>
         </div>
       </div>
+      {!can.approve ? <p className="text-xs text-ink-500">Waiting for someone who may approve drawings to decide.</p> : <>
       <fieldset className="space-y-2">
         <legend className="field-label">Decision</legend>
         <label className="flex items-center gap-2 text-xs text-ink-300"><input type="radio" name={`mode-${c.id}`} checked={mode === 'KEEP_EXISTING'} onChange={() => setMode('KEEP_EXISTING')} /> Keep the stored file; the incoming file stays on record only</label>
@@ -74,6 +77,7 @@ function ConflictRow({ projectId, conflict: c }: { projectId: string; conflict: 
       </div>
       {error && <div role="alert" className="text-xs text-danger">{error}</div>}
       <button className="btn-primary" disabled={!ready || m.isPending} onClick={() => m.mutate()}>Record decision</button>
+      </>}
     </div>
   );
 }

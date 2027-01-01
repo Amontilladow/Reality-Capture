@@ -58,6 +58,7 @@ function setup(opts: {
     saveReport: jest.fn().mockResolvedValue(undefined),
     markFailed: jest.fn().mockResolvedValue(undefined),
     markFailedIfUnfinished: jest.fn().mockResolvedValue(undefined),
+    shouldStop: jest.fn().mockResolvedValue(false),
   };
 
   const api = { tag: 'api' };
@@ -257,6 +258,53 @@ describe('IfcProcessingProcessor.handle', () => {
   it('still rethrows the original error when saving the failure report fails', async () => {
     const t = setup({ openFails: true });
     t.repo.saveReport.mockRejectedValue(new Error('db down'));
+    await expect(t.processor.handle(t.job)).rejects.toThrow('bad IFC header');
+  });
+});
+
+describe('IfcProcessingProcessor.handle, when the model is being deleted', () => {
+  const expectQuietStop = (t: ReturnType<typeof setup>) => {
+    expect(t.repo.markFailedIfUnfinished).toHaveBeenCalledWith('c1', 'm1', 'stop-for-delete', expect.stringContaining('being deleted'));
+    expect(t.repo.markFailed).not.toHaveBeenCalled();
+    expect(t.repo.finalize).not.toHaveBeenCalled();
+    expect(t.repo.saveReport).not.toHaveBeenCalled();
+    expect(t.storage.upload).not.toHaveBeenCalled();
+  };
+
+  it('does not start a job whose model is already gone, and does not fail it either', async () => {
+    const t = setup();
+    t.repo.shouldStop.mockResolvedValue(true);
+    await expect(t.processor.handle(t.job)).resolves.toBeUndefined();
+    expect(t.storage.download).not.toHaveBeenCalled();
+    expectQuietStop(t);
+  });
+
+  it('leaves the element stage by an error, so that its transaction rolls back, without a retry', async () => {
+    const t = setup();
+    let stageError: unknown;
+    t.repo.runStage.mockImplementation(async (_c, _m, stage, fn) => {
+      if (stage === 'extracting_properties') t.repo.shouldStop.mockResolvedValue(true);
+      try { await fn(t.sql); } catch (e) { stageError = e; throw e; }
+    });
+    let now = 0;
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => (now += 3000));
+    await expect(t.processor.handle(t.job)).resolves.toBeUndefined();
+    clock.mockRestore();
+    expect(stageError).toBeInstanceOf(Error);
+    expect(t.parser.closeModel).toHaveBeenCalled();
+    expectQuietStop(t);
+  });
+
+  it('does not store a 3D view for a model deleted while the view was built', async () => {
+    const t = setup();
+    t.fragments.generate.mockImplementation(async () => { t.repo.shouldStop.mockResolvedValue(true); return new Uint8Array([1]); });
+    await t.processor.handle(t.job);
+    expectQuietStop(t);
+  });
+
+  it('still fails and retries on a real error when nobody is deleting', async () => {
+    const t = setup({ openFails: true });
+    t.repo.shouldStop.mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockRejectedValue(new Error('db down'));
     await expect(t.processor.handle(t.job)).rejects.toThrow('bad IFC header');
   });
 });

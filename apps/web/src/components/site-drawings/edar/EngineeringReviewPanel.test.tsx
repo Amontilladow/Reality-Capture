@@ -9,6 +9,8 @@ import { ConfirmHost } from '../../ui/ConfirmHost';
 // once every engineering action is closed.
 const api = vi.hoisted(() => ({ getDrawingReview: vi.fn(), getEdarPeople: vi.fn(), releaseDrawing: vi.fn() }));
 vi.mock('../../../lib/api/edar.api', async (orig) => ({ ...(await orig<typeof import('../../../lib/api/edar.api')>()), ...api }));
+const getDocumentPermissions = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../../lib/api/site-drawings.api')>()), getDocumentPermissions }));
 
 const settings = {
   codeALabel: 'Code A: Approved', codeADescription: '', codeBLabel: 'Code B: Approved with comments', codeBDescription: '',
@@ -40,6 +42,7 @@ function renderIt() {
 describe('EngineeringReviewPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getDocumentPermissions.mockResolvedValue({ add: true, edit: true, editDetails: true, changeContractor: true, approve: true, delete: true });
     api.getEdarPeople.mockResolvedValue({ reviewers: [], engineers: [] });
   });
 
@@ -49,6 +52,14 @@ describe('EngineeringReviewPanel', () => {
     expect(await screen.findByText(/Consultant: Code B: Approved with comments/)).toBeInTheDocument();
     expect(screen.getByText('Under Engineering Review')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Release for construction/i })).toBeDisabled();
+  });
+
+  it.each([[true], [false]])('offers consultant comments only to people who may add: %s', async (add) => {
+    getDocumentPermissions.mockResolvedValue({ add, edit: true, editDetails: true, changeContractor: true, approve: true, delete: true });
+    api.getDrawingReview.mockResolvedValue(review('OPEN'));
+    renderIt();
+    await screen.findByText('Under Engineering Review');
+    await vi.waitFor(() => expect(screen.queryAllByRole('button', { name: 'Add consultant comments' })).toHaveLength(add ? 1 : 0));
   });
 
   it('releases after the reviewer confirms, once every action is closed', async () => {

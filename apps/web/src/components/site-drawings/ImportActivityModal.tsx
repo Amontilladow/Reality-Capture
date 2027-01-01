@@ -2,6 +2,7 @@ import { RevisionConflictsSection } from './RevisionConflictsSection';
 import { siteDrawingKeys } from '../../lib/query-keys';
 import { AnimatedButton } from '../ui/AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
+import { useDocumentPermissions } from '../../lib/hooks/use-document-permissions';
 import { confirmDialog } from '../../store/confirm.store';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -95,6 +96,7 @@ export function ImportActivityModal({
 
 function BatchesTab({ projectId, batches, isLoading }: { projectId: string; batches: SiteDrawingImportBatch[]; isLoading: boolean }) {
   const queryClient = useQueryClient();
+  const can = useDocumentPermissions(projectId);
 
   // One-shot cleanup for the whole list at once, same non-destructive
   // "log entry only" guarantee as each row's own Delete (deleteImportBatch's
@@ -117,6 +119,7 @@ function BatchesTab({ projectId, batches, isLoading }: { projectId: string; batc
         {clearAllMutation.isError
           ? <p className="field-error">{apiErrorMessage(clearAllMutation.error)}</p>
           : <span />}
+        {can.delete && (
         <button
           onClick={async () => {
             if (await confirmDialog(`Remove all ${batches.length} import batches from the activity log? This does not delete any drawings they already created.`)) clearAllMutation.mutate();
@@ -126,6 +129,7 @@ function BatchesTab({ projectId, batches, isLoading }: { projectId: string; batc
         >
           {clearAllMutation.isPending ? 'Clearing…' : 'Clear all'}
         </button>
+        )}
       </div>
       <div className="panel tick-frame divide-y divide-base-700/60">
         {batches.map((b) => <BatchRow key={b.id} projectId={projectId} batch={b} />)}
@@ -136,6 +140,7 @@ function BatchesTab({ projectId, batches, isLoading }: { projectId: string; batc
 
 function BatchRow({ projectId, batch: b }: { projectId: string; batch: SiteDrawingImportBatch }) {
   const queryClient = useQueryClient();
+  const can = useDocumentPermissions(projectId);
 
   // Clears this row from the log only -- never the drawings/revisions the
   // batch actually created (deleteImportBatch's own comment on the API
@@ -160,6 +165,7 @@ function BatchRow({ projectId, batch: b }: { projectId: string; batch: SiteDrawi
         </div>
         <div className="flex items-center gap-2">
           <StatusBadge tone={IMPORT_BATCH_STATUS_TONE[b.status]} label={IMPORT_BATCH_STATUS_LABELS[b.status]} dot />
+          {can.delete && (
           <AnimatedButton animation={aTrash} interaction="hover"
             onClick={async () => { if (await confirmDialog('Remove this import batch from the activity log? This does not delete any drawings it already created.')) deleteMutation.mutate(); }}
             disabled={deleteMutation.isPending}
@@ -167,6 +173,7 @@ function BatchRow({ projectId, batch: b }: { projectId: string; batch: SiteDrawi
           >
             {deleteMutation.isPending ? 'Removing…' : 'Delete'}
           </AnimatedButton>
+          )}
         </div>
       </div>
       {b.status !== 'PENDING' && (
@@ -197,6 +204,7 @@ function ReviewQueueTab({ projectId, items, isLoading }: { projectId: string; it
 
 function ReviewQueueRow({ projectId, item }: { projectId: string; item: SiteDrawingReviewQueueItem }) {
   const queryClient = useQueryClient();
+  const can = useDocumentPermissions(projectId);
   const [drawingNumber, setDrawingNumber] = useState(item.drawingNumber);
   const [drawingTitle, setDrawingTitle] = useState(item.drawingTitle);
   const [revisionNumber, setRevisionNumber] = useState(item.revisionNumber);
@@ -277,6 +285,7 @@ function ReviewQueueRow({ projectId, item }: { projectId: string; item: SiteDraw
         </div>
         <div className="flex items-center gap-2">
           <StatusBadge tone={EXTRACTION_STATUS_TONE[item.extractionStatus]} label={EXTRACTION_STATUS_LABELS[item.extractionStatus]} dot />
+          {can.delete && (
           <AnimatedButton animation={aTrash} interaction="hover"
             onClick={async () => { if (await confirmDialog('Delete this drawing and its entire revision history? This cannot be undone.')) deleteMutation.mutate(); }}
             disabled={deleteMutation.isPending}
@@ -284,6 +293,7 @@ function ReviewQueueRow({ projectId, item }: { projectId: string; item: SiteDraw
           >
             {deleteMutation.isPending ? 'Deleting…' : 'Delete drawing'}
           </AnimatedButton>
+          )}
         </div>
       </div>
       {deleteMutation.isError && <p className="field-error">{apiErrorMessage(deleteMutation.error)}</p>}
@@ -315,6 +325,7 @@ function ReviewQueueRow({ projectId, item }: { projectId: string; item: SiteDraw
         </div>
       </div>
 
+      {!can.edit ? <p className="text-xs text-ink-500">Waiting for someone who may edit drawings to confirm it.</p> : <>
       {item.isPendingPromotion && (
         <div role="radiogroup" aria-label="Is this a new revision or a different drawing?" className="grid grid-cols-2 gap-2">
           <button
@@ -382,6 +393,7 @@ function ReviewQueueRow({ projectId, item }: { projectId: string; item: SiteDraw
               : 'Confirm'}
         </button>
       </div>
+      </>}
     </div>
   );
 }

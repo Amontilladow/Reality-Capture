@@ -45,14 +45,19 @@ describe('who may delete drawings in the Site Drawing Hub', () => {
   });
 });
 
-describe('who is offered the actions that add documents', () => {
-  it.each([
-    ['their role allows it', false, true, false, true],
-    ['they have a grant on the project', true, false, false, true],
-    ['neither', false, false, false, false],
-    ['a site role, even with a grant', true, true, true, false],
-  ])('%s', async (_who, grant, viaCategory, siteRestricted, canAdd) => {
-    expect((await make(grant, viaCategory, siteRestricted).ctrl.canAdd(user('civil_engineer'), 'p1')).data).toEqual({ canAdd });
+describe('what the web app is told a person may do', () => {
+  const allowed = async (role: CompanyRole, grant = false, viaCategory = false, siteRestricted = false) =>
+    Object.entries((await make(grant, viaCategory, siteRestricted).ctrl.myPermissions(user(role), 'p1')).data).filter(([, v]) => v).map(([k]) => k);
+  it.each<[string, CompanyRole, boolean, boolean, boolean, string[]]>([
+    ['a grant on the project allows everything', 'civil_engineer', true, false, false, ['add', 'edit', 'editDetails', 'changeContractor', 'approve', 'delete']],
+    ['a category that allows drawings, but not deleting', 'civil_engineer', false, true, false, ['add', 'edit', 'editDetails', 'changeContractor', 'approve']],
+    ['the Technical Coordinator may delete by role', 'technical_coordinator', false, true, false, ['add', 'edit', 'editDetails', 'changeContractor', 'approve', 'delete']],
+    ['a Project Manager only corrects details', 'project_manager', false, false, false, ['editDetails', 'changeContractor']],
+    ['a Construction Manager is site-restricted, except for correcting details', 'construction_manager', true, false, true, ['editDetails']],
+    ['a site engineer on this project gets nothing, even with a grant', 'civil_engineer', true, true, true, []],
+    ['no right at all', 'client_representative', false, false, false, []],
+  ])('%s', async (_who, role, grant, viaCategory, siteRestricted, expected) => {
+    expect(await allowed(role, grant, viaCategory, siteRestricted)).toEqual(expected);
   });
 });
 

@@ -6,6 +6,8 @@ import {
   IFC_PARSE_JOB_NAME,
   IFC_PROCESSING_STAGES,
   IFC_PROCESSING_STOPPED_MESSAGE,
+  IFC_JOB_ID_STOP_FOR_DELETE,
+  IFC_STOPPED_FOR_DELETE_MESSAGE,
 } from '@engineeringos/types';
 import type { IfcParseJobData, IfcProcessingStage } from '@engineeringos/types';
 import { StorageService } from '../storage/storage.service';
@@ -27,6 +29,9 @@ const ELEMENT_BATCH_SIZE = 200;
 // How often a long stage writes to the model row, which the page polls and the API uses to tell a live import from a dead one.
 const HEARTBEAT_MS = 2000;
 const percentAtStage = (stage: IfcProcessingStage) => Math.round(((IFC_PROCESSING_STAGES.indexOf(stage) + 1) / IFC_PROCESSING_STAGES.length) * 100);
+
+/** Thrown inside a stage so that its transaction rolls back and releases the model's row. */
+class StoppedForDelete extends Error {}
 
 @Processor(IFC_PROCESSING_QUEUE)
 export class IfcProcessingProcessor {
@@ -56,9 +61,20 @@ export class IfcProcessingProcessor {
     }
   }
 
+  // Changes nothing when the model is already gone, or has been queued again since.
+  private async stopForDelete(companyId: string, modelId: string): Promise<void> {
+    this.logger.log(`Model ${modelId} — being deleted, import stopped.`);
+    await this.repo.markFailedIfUnfinished(companyId, modelId, IFC_JOB_ID_STOP_FOR_DELETE, IFC_STOPPED_FOR_DELETE_MESSAGE);
+  }
+
   @Process(IFC_PARSE_JOB_NAME)
   async handle(job: Job<IfcParseJobData>): Promise<void> {
     const { modelId, companyId, projectId, storageKey } = job.data;
+    // Deleted while it waited in the queue: nothing to import, and nothing a retry could change.
+    if (await this.repo.shouldStop(companyId, modelId)) {
+      await this.stopForDelete(companyId, modelId);
+      return;
+    }
     const metrics = new JobMetrics(modelId);
     metrics.logJobStart();
 
@@ -66,7 +82,11 @@ export class IfcProcessingProcessor {
     await this.repo.markJobStarted(companyId, modelId);
 
     const stageDone = (stage: IfcProcessingStage) => this.repo.isStageComplete(model, stage);
+    const stopIfDeleting = async () => {
+      if (await this.repo.shouldStop(companyId, modelId)) throw new StoppedForDelete('The model is being deleted.');
+    };
     const reportProgress = async (stage: IfcProcessingStage) => {
+      await stopIfDeleting();
       currentStage = stage;
       const percent = percentAtStage(stage);
       await this.repo.updateProgress(companyId, modelId, stage, percent);
@@ -169,6 +189,7 @@ export class IfcProcessingProcessor {
         const beat = async (read: number) => {
           if (Date.now() - lastBeat < HEARTBEAT_MS) return;
           lastBeat = Date.now();
+          await stopIfDeleting();
           const percent = from + Math.floor((Math.min(read, total) / total) * (to - from));
           // Its own connection, so the page sees it while the extraction transaction is still open. Never fails the import.
           await this.repo.updateProgress(companyId, modelId, 'extracting_properties', percent).catch(() => undefined);
@@ -329,6 +350,11 @@ export class IfcProcessingProcessor {
       metrics.logJobEnd(metrics.elementsSkipped > 0 ? 'PARTIAL' : 'SUCCESS');
       this.logger.log(`Model ${modelId} — IFC processing complete.\n${text}`);
     } catch (error) {
+      // Any error counts once the model is gone: writing its elements then fails on the missing row.
+      if (error instanceof StoppedForDelete || await this.repo.shouldStop(companyId, modelId).catch(() => false)) {
+        await this.stopForDelete(companyId, modelId);
+        return; // not a failure: Bull must not retry it
+      }
       // The raw error goes to the log only; the model card, viewer and report get a readable message.
       this.logger.error(`Model ${modelId} — IFC processing failed at ${currentStage}: ${errorMessage(error)}`, error instanceof Error ? error.stack : undefined);
       const message = ifcUserMessage(error, currentStage, source);

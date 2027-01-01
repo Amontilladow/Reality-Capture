@@ -186,3 +186,10 @@ export interface IfcEditReport {
 export const IFC_PROCESSING_STOPPED_MESSAGE =
   'Processing stopped before it finished, most likely because the server ran out of memory on this model. ' +
   'Your file is safe. You can retry; if it fails again, split the model (for example by discipline or level) and upload the parts.';
+
+// Written to bim_models.job_id when someone deletes a model that is still being imported. The import holds a lock on
+// the model's row for as long as a stage runs (many minutes on a big file), so the delete has to ask it to stop.
+export const IFC_JOB_ID_STOP_FOR_DELETE = 'stop-for-delete';
+// Shown only if the model is still there afterwards.
+export const IFC_STOPPED_FOR_DELETE_MESSAGE =
+  'Processing was stopped because this model was being deleted. Delete it again, or retry to import it.';

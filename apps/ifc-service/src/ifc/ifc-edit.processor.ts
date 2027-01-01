@@ -43,6 +43,8 @@ export class IfcEditProcessor {
         return; // a user-facing outcome, not a crash: don't retry
       }
       await job.progress(60);
+      // Deleted meanwhile: do not store a file that nothing would point at.
+      if (await this.repo.shouldStop(companyId, modelId)) return;
       await this.storage.uploadParts(targetStorageKey, result.parts, result.size, 'application/octet-stream');
       await this.repo.saveEditResult(companyId, modelId, targetStorageKey, report);
       const parseJob = await this.queue.add(

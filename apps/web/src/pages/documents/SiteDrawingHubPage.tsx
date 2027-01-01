@@ -43,7 +43,7 @@ import { SubmitForReviewModal } from '../../components/site-drawings/edar/Submit
 import { M4ReleaseBadge, SlaCell } from '../../components/site-drawings/edar/edarDisplay';
 import { projectKeys } from '../../lib/query-keys';
 import { usePage } from '../../lib/hooks/use-page';
-import { useCanAddDocuments } from '../../lib/hooks/use-can-add-documents';
+import { useDocumentPermissions } from '../../lib/hooks/use-document-permissions';
 
 const PER_PAGE = 25;
 const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage' | 'documentCategory' | 'disciplineTab'> = {
@@ -161,7 +161,7 @@ export default function SiteDrawingHubPage() {
   const projectQuery = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
   const dashboardStatsQuery = useQuery({ queryKey: siteDrawingKeys.dashboardStats(projectId, category), queryFn: () => getSiteDrawingDashboardStats(projectId!, category), enabled: Boolean(projectId) });
   const filterOptionsQuery = useQuery({ queryKey: siteDrawingKeys.filterOptions(projectId, category), queryFn: () => getSiteDrawingFilterOptions(projectId!, category), enabled: Boolean(projectId) });
-  const canAdd = useCanAddDocuments(projectId);
+  const can = useDocumentPermissions(projectId);
   const hubCountsQuery = useQuery({ queryKey: siteDrawingKeys.hubCounts(projectId), queryFn: () => getDocumentHubCounts(projectId!), enabled: Boolean(projectId) });
   const contractorsQuery = useQuery({
     queryKey: projectKeys.contractors(projectId, rule.fixedPartyType),
@@ -293,6 +293,8 @@ export default function SiteDrawingHubPage() {
   // EDAR bulk decisions (reviewers): start review, release, hold or resume every selected drawing. Each drawing is
   // checked on its own on the server; the summary names the ones that could not move and why.
   const canReviewEdar = Boolean(user && canReviewEdarByRole(user.companyRole));
+  // Ticking rows is only useful to someone with at least one bulk action.
+  const canSelect = can.approve || can.delete || canBulkDownload || (isDrawings && (can.add || canReviewEdar));
   const [edarBulkSummary, setEdarBulkSummary] = useState<string | null>(null);
   const edarBulkMutation = useMutation({
     mutationFn: (v: { action: EdarBulkAction; reason?: string }) => bulkEngineeringReview(projectId!, [...selectedIds], v.action, v.reason),
@@ -384,20 +386,20 @@ export default function SiteDrawingHubPage() {
               buttonContent={<>More{(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length})` : ''} <span aria-hidden="true">▾</span></>}
               sections={[{
                 items: [
-                  ...(view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : `Select ${noun.many}`, onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
+                  ...(canSelect && view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : `Select ${noun.many}`, onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
                   // On the drawing register the red button imports a package; registering a single drawing sits here.
                   // On the other categories the red button uploads one document; a ZIP package imports from here.
-                  ...(canAdd ? [isDrawings ? { label: 'Register a drawing', onSelect: () => setPanel('register') } : { label: 'Import package', onSelect: () => setPanel('import') }] : []),
+                  ...(can.add ? [isDrawings ? { label: 'Register a drawing', onSelect: () => setPanel('register') } : { label: 'Import package', onSelect: () => setPanel('import') }] : []),
                   { label: `Import activity${(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length} to review)` : ''}`, onSelect: () => setPanel('activity') },
                   // Number-pattern organizations belong to the drawing register.
-                  ...(isDrawings ? [
+                  ...(isDrawings && can.edit ? [
                     { label: 'Organizations', onSelect: () => setPanel('orgMappings') },
                   ] : []),
                   { label: exportBusy ? 'Exporting…' : 'Export to Excel', onSelect: () => { void handleExport(); }, disabled: exportBusy },
                 ],
               }]}
             />
-            {canAdd && (isDrawings
+            {can.add && (isDrawings
               ? <button onClick={() => setPanel('import')} className="btn-primary">Import package</button>
               : <button onClick={() => setPanel('register')} className="btn-primary">Upload document</button>)}
           </div>
@@ -531,8 +533,8 @@ export default function SiteDrawingHubPage() {
           <>
             {selectedIds.size > 0 && (
               <div className="flex items-center gap-2 tick-frame panel px-4 py-2 flex-wrap">
-                <span className="text-sm font-medium">{selectedIds.size} selected</span>
-                <span className="text-xs text-ink-500 ml-auto">{isDrawings ? 'Consultant status:' : 'Set status:'}</span>
+                <span className="text-sm font-medium mr-auto">{selectedIds.size} selected</span>
+                {can.approve && <><span className="text-xs text-ink-500">{isDrawings ? 'Consultant status:' : 'Set status:'}</span>
                 <Listbox aria-label="Set status for selected drawings"
                   value=""
                   disabled={bulkStatusMutation.isPending}
@@ -547,7 +549,7 @@ export default function SiteDrawingHubPage() {
                 >
                   <option value="" hidden>{bulkStatusMutation.isPending ? 'Updating…' : 'Choose a status…'}</option>
                   {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
-                </Listbox>
+                </Listbox></>}
                 {isDrawings && canReviewEdar && (
                   <>
                     <span className="text-xs text-ink-500">M4 engineering:</span>
@@ -576,7 +578,7 @@ export default function SiteDrawingHubPage() {
                     </Listbox>
                   </>
                 )}
-                {isDrawings && canAdd && (
+                {isDrawings && can.add && (
                   <button type="button" onClick={() => setSubmitIds([...selectedIds])} className="btn-secondary !px-4 !py-2 text-sm" disabled={selectedIds.size > 200}>
                     Submit with consultant comments
                   </button>
@@ -591,6 +593,7 @@ export default function SiteDrawingHubPage() {
                     {bulkDownloadMutation.isPending ? 'Preparing ZIP…' : 'Download PDFs (ZIP)'}
                   </AnimatedButton>
                 )}
+                {can.delete && (
                 <AnimatedButton animation={aTrash} interaction="hover"
                   onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} ${noun.one}(s) and their entire revision history? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
                   disabled={bulkDeleteMutation.isPending}
@@ -598,6 +601,7 @@ export default function SiteDrawingHubPage() {
                 >
                   {bulkDeleteMutation.isPending ? 'Deleting…' : 'Delete selected'}
                 </AnimatedButton>
+                )}
                 {bulkDeleteMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkDeleteMutation.error)}</span>}
                 {bulkDownloadError && <span className="text-xs text-danger">{bulkDownloadError}</span>}
                 {bulkStatusMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkStatusMutation.error)}</span>}
@@ -606,7 +610,7 @@ export default function SiteDrawingHubPage() {
             )}
             {edarBulkSummary && <p role="status" className="text-xs text-ink-300 px-2">{edarBulkSummary}</p>}
             {/* Phones: selecting rows for a bulk change is one tap here, not hidden under More. */}
-            {view === 'flat' && drawings.length > 0 && (
+            {canSelect && view === 'flat' && drawings.length > 0 && (
               <div className="md:hidden flex justify-end">
                 <button type="button" className="btn-secondary !px-4 !py-2 text-sm" onClick={() => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); }}>
                   {mobileSelecting ? 'Done selecting' : `Select ${noun.many}`}
@@ -622,14 +626,14 @@ export default function SiteDrawingHubPage() {
               getRowId={(d) => d.id}
               onRowClick={(d) => setSelectedDrawingId(d.id)}
               rowFlagged={(d) => needsApprovalWarning(d.currentWorkflowStatus)}
-              selection={{ selectedIds, onChange: setSelectedIds }}
+              selection={canSelect ? { selectedIds, onChange: setSelectedIds } : undefined}
               // Search runs on the server, across the whole register; the
               // full register's Excel export sits under More.
               search={{ value: searchInput, onChange: setSearchInput, placeholder: isDrawings ? 'Search drawing number, title…' : 'Search document number, title…' }}
               exportable={false}
               emptyMessage={hasActiveFilters || disciplineTab
                 ? `No ${noun.many} match the current filters.`
-                : isDrawings ? 'No drawings registered yet.' : `No ${rule.label.toLowerCase()} uploaded yet.${canAdd ? ' Use Upload document to add the first one.' : ''}`}
+                : isDrawings ? 'No drawings registered yet.' : `No ${rule.label.toLowerCase()} uploaded yet.${can.add ? ' Use Upload document to add the first one.' : ''}`}
               columns={drawingColumns}
               mobileRow={(d, { selected, toggle }) => {
                 const f = drawingRegisterFields(d);
@@ -660,7 +664,7 @@ export default function SiteDrawingHubPage() {
         )}
       </div>
 
-      {panel === 'register' && canAdd && <RegisterSiteDrawingModal open onClose={() => closePanel('register')} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} party={party ?? 'main_contractor'} />}
+      {panel === 'register' && can.add && <RegisterSiteDrawingModal open onClose={() => closePanel('register')} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} party={party ?? 'main_contractor'} />}
       {panel === 'import' && (
         <ImportDrawingsModal
           open

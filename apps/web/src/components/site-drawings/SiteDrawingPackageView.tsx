@@ -3,6 +3,7 @@ import { usePage } from '../../lib/hooks/use-page';
 import { siteDrawingKeys } from '../../lib/query-keys';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { canDownloadDrawingPdfByRole, emptyPackageReason, type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import { useDocumentPermissions } from '../../lib/hooks/use-document-permissions';
 import { useAuthStore } from '../../store/auth.store';
 import { AnimatedButton } from '../ui/AnimatedIcon';
 import aDownload from 'react-useanimations/lib/download';
@@ -85,7 +86,8 @@ export function SiteDrawingPackageView({
   const total = list.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PACKAGES_PER_PAGE));
   const filtered = Boolean(Object.values(filters).some((v) => v));
-  const canEditDetails = list.data?.metadataAvailable === true;
+  const can = useDocumentPermissions(projectId);
+  const canEditDetails = can.edit && list.data?.metadataAvailable === true;
 
   const toggle = (key: string) => setExpanded((prev) => {
     const next = new Set(prev);
@@ -172,7 +174,7 @@ export function SiteDrawingPackageView({
                 onOpenDrawing={onOpenDrawing} onEdit={canEditDetails && pkg.importBatchId ? () => setEditing(pkg) : undefined}
                 packageSelected={selPackages.has(pkg.key)} onTogglePackage={() => setSelPackages((s) => flip(s, pkg.key))}
                 selectedDrawings={selDrawings} onToggleDrawing={(id) => setSelDrawings((s) => flip(s, id))}
-                canDownload={canDownload}
+                canDownload={canDownload} canSelect={can.approve}
               />
             ))}
           </div>
@@ -195,12 +197,14 @@ export function SiteDrawingPackageView({
 }
 
 function PackageCard({
-  projectId, pkg, filters, open, onToggle, onOpenDrawing, onEdit, packageSelected, onTogglePackage, selectedDrawings, onToggleDrawing, canDownload = false,
+  projectId, pkg, filters, open, onToggle, onOpenDrawing, onEdit, packageSelected, onTogglePackage, selectedDrawings, onToggleDrawing, canDownload = false, canSelect,
 }: {
   projectId: string; pkg: SiteDrawingPackageSummary; filters: PackageFilters; open: boolean;
   onToggle: () => void; onOpenDrawing: (id: string) => void; onEdit?: () => void;
   packageSelected: boolean; onTogglePackage: () => void; selectedDrawings: Set<string>; onToggleDrawing: (id: string) => void;
   canDownload?: boolean;
+  /** Selecting only serves the bulk status change, so it needs the right to approve. */
+  canSelect: boolean;
 }) {
   // One tap: the server merges every drawing of the package into a single PDF and the browser saves it.
   const merged = useMutation({ mutationFn: () => downloadMergedPackagePdf(projectId, pkg.key, pkg.name) });
@@ -215,7 +219,7 @@ function PackageCard({
           package was a tall card with its status shown twice). The status
           breakdown appears only when the drawings differ. */}
       <div className="flex items-center gap-2 pl-4 pr-2 py-2">
-        {pkg.drawingCount > 0 && (
+        {canSelect && pkg.drawingCount > 0 && (
           <input
             type="checkbox" className="shrink-0" checked={packageSelected} onChange={onTogglePackage}
             aria-label={`Select all ${pkg.drawingCount} drawings in package ${pkg.name}`}
@@ -263,7 +267,7 @@ function PackageCard({
       )}
       {open && (
         <div id={panelId} className="border-t border-base-600">
-          <PackageDrawings projectId={projectId} pkgKey={pkg.key} filters={filters} onOpenDrawing={onOpenDrawing} packageSelected={packageSelected} selectedDrawings={selectedDrawings} onToggleDrawing={onToggleDrawing} />
+          <PackageDrawings projectId={projectId} pkgKey={pkg.key} filters={filters} onOpenDrawing={onOpenDrawing} packageSelected={packageSelected} selectedDrawings={selectedDrawings} onToggleDrawing={canSelect ? onToggleDrawing : undefined} />
         </div>
       )}
     </section>
@@ -274,7 +278,7 @@ function PackageDrawings({
   projectId, pkgKey, filters, onOpenDrawing, packageSelected, selectedDrawings, onToggleDrawing,
 }: {
   projectId: string; pkgKey: string; filters: PackageFilters; onOpenDrawing: (id: string) => void;
-  packageSelected: boolean; selectedDrawings: Set<string>; onToggleDrawing: (id: string) => void;
+  packageSelected: boolean; selectedDrawings: Set<string>; onToggleDrawing?: (id: string) => void;
 }) {
   const [page, setPage] = usePage([filters]);
   const q = useQuery({
@@ -300,7 +304,7 @@ function PackageDrawings({
             <RegisterRow
               key={d.id} code={f.code} codeLabel={f.codeLabel} tone={f.tone} meta={f.meta}
               number={d.drawingNumber} title={d.drawingTitle} onOpen={() => onOpenDrawing(d.id)}
-              selection={{
+              selection={onToggleDrawing && {
                 checked: packageSelected || selectedDrawings.has(d.id), disabled: packageSelected,
                 onToggle: () => onToggleDrawing(d.id), label: `Select drawing ${d.drawingNumber}`,
                 title: packageSelected ? 'Included because the whole package is selected' : undefined,
