@@ -50,6 +50,14 @@ function multi(results: unknown[]) {
   };
 }
 
+// The processor reads each entry only when it gets to it; this wraps plain {filename, buffer} fixtures that way.
+const mockArchive = (open: unknown, listing: { entries: { filename: string; buffer: Buffer }[]; skippedNonPdf?: string[]; rejectedUnsafe?: string[] }) =>
+  (open as jest.Mock).mockResolvedValue({
+    ...listing,
+    entries: listing.entries.map((e) => ({ filename: e.filename, read: async () => e.buffer })),
+    close: async () => {},
+  });
+
 const companyId = 'company-1';
 const projectId = 'project-1';
 const batchId = 'batch-1';
@@ -65,6 +73,7 @@ function makeProcessor(withTenantSteps: ((callback: WithTenantCallback) => unkno
   const db = { withTenant } as unknown as DatabaseService;
   const storage = {
     download: jest.fn().mockResolvedValue(Buffer.from('zip-bytes')),
+    downloadToFile: jest.fn().mockResolvedValue(undefined),
     upload: jest.fn().mockResolvedValue(undefined),
     generateKey: jest.fn().mockReturnValue('company-1/documents/project-1/abc.pdf'),
     getReadUrl: jest.fn().mockResolvedValue('https://signed.example/abc.pdf'),
@@ -125,7 +134,7 @@ describe('SiteDrawingImportProcessor', () => {
   beforeEach(() => { (resolveIncomingRevision as jest.Mock).mockReset().mockImplementation(async () => resolverResult()); });
 
   it('extracts fields from the AI service\'s whole-page native text when no title-block region is detected', async () => {
-    (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({ entries: [{ filename: 'A-101.pdf', buffer: Buffer.from('x') }] });
+    mockArchive(zipExtraction.openPdfEntriesFromZip, { entries: [{ filename: 'A-101.pdf', buffer: Buffer.from('x') }] });
 
     const { processor, aiClient, withTenant } = makeProcessor([
       single(undefined), // markStarted
@@ -144,7 +153,7 @@ describe('SiteDrawingImportProcessor', () => {
   });
 
   it('uses the AI service\'s whole-page OCR text when native text was insufficient', async () => {
-    (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({ entries: [{ filename: 'scan.pdf', buffer: Buffer.from('x') }] });
+    mockArchive(zipExtraction.openPdfEntriesFromZip, { entries: [{ filename: 'scan.pdf', buffer: Buffer.from('x') }] });
 
     const { processor, aiClient, storage } = makeProcessor([
       single(undefined), // markStarted
@@ -161,7 +170,7 @@ describe('SiteDrawingImportProcessor', () => {
   });
 
   it('degrades to NEEDS_REVIEW (never throws, never fails the batch) when the AI service extraction call itself fails', async () => {
-    (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({ entries: [{ filename: 'scan.pdf', buffer: Buffer.from('x') }] });
+    mockArchive(zipExtraction.openPdfEntriesFromZip, { entries: [{ filename: 'scan.pdf', buffer: Buffer.from('x') }] });
 
     const { processor, aiClient, db } = makeProcessor([
       single(undefined), // markStarted
@@ -178,7 +187,7 @@ describe('SiteDrawingImportProcessor', () => {
   });
 
   it('sends one notification per batch (not per file), excluding the uploader, summarizing the outcome', async () => {
-    (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({ entries: [{ filename: 'A-101.pdf', buffer: Buffer.from('x') }] });
+    mockArchive(zipExtraction.openPdfEntriesFromZip, { entries: [{ filename: 'A-101.pdf', buffer: Buffer.from('x') }] });
 
     const { processor, aiClient, watchers } = makeProcessor([
       single(undefined), // markStarted
@@ -240,7 +249,7 @@ describe('SiteDrawingImportProcessor', () => {
     // insert-boundary guard (not the regex) is what actually stops the
     // crash: the postgres driver would throw serializing this value for
     // the `issue_date` DATE column if it ever reached the INSERT.
-    (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({ entries: [{ filename: 'A-101.pdf', buffer: Buffer.from('x') }] });
+    mockArchive(zipExtraction.openPdfEntriesFromZip, { entries: [{ filename: 'A-101.pdf', buffer: Buffer.from('x') }] });
     jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockResolvedValue({
       fields: { drawingNumber: 'A-101', confidence: 0.9, source: 'embedded_text', issueDate: 'not-a-real-calendar-date' },
       pageCount: 1,
@@ -382,7 +391,7 @@ describe('SiteDrawingImportProcessor', () => {
     const zipBatchRow = { ...batchRow, originalFilename: 'package.zip' };
 
     it('Test 1: a ZIP of four distinct drawings creates four independent drawing records, with no cross-contamination', async () => {
-      (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({
+      mockArchive(zipExtraction.openPdfEntriesFromZip, {
         entries: [
           { filename: 'A-101.pdf', buffer: Buffer.from('sheet 1') },
           { filename: 'A-102.pdf', buffer: Buffer.from('sheet 2') },
@@ -430,7 +439,7 @@ describe('SiteDrawingImportProcessor', () => {
     });
 
     it('Test 7: one unprocessable PDF among four does not block the other three, and the batch is accurately classified PARTIAL', async () => {
-      (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({
+      mockArchive(zipExtraction.openPdfEntriesFromZip, {
         entries: [
           { filename: 'A-101.pdf', buffer: Buffer.from('sheet 1') },
           { filename: 'corrupt.pdf', buffer: Buffer.from('not a real pdf') },
@@ -488,7 +497,7 @@ describe('SiteDrawingImportProcessor', () => {
     });
 
     it('Test 8: a file that fails after its PDF is already uploaded has its orphaned storage object cleaned up', async () => {
-      (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({
+      mockArchive(zipExtraction.openPdfEntriesFromZip, {
         entries: [{ filename: 'corrupt.pdf', buffer: Buffer.from('not a real pdf') }],
         skippedNonPdf: [], rejectedUnsafe: [],
       });
@@ -513,7 +522,7 @@ describe('SiteDrawingImportProcessor', () => {
     });
 
     it('Test 10: a multi-page PDF is never silently treated as a single confidently-read sheet', async () => {
-      (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({
+      mockArchive(zipExtraction.openPdfEntriesFromZip, {
         entries: [{ filename: 'multi-sheet.pdf', buffer: Buffer.from('x') }], skippedNonPdf: [], rejectedUnsafe: [],
       });
 
@@ -533,9 +542,9 @@ describe('SiteDrawingImportProcessor', () => {
     // RAR support: a .rar package of drawings must take the exact same
     // per-file pipeline as a .zip one -- the only difference is which
     // extractor the archive bytes go through first.
-    it('Test 11: a RAR package of distinct drawings is routed through extractPdfEntriesFromRar (never extractPdfEntriesFromZip) and creates independent drawing records', async () => {
+    it('Test 11: a RAR package of distinct drawings is routed through openPdfEntriesFromRar (never openPdfEntriesFromZip) and creates independent drawing records', async () => {
       const rarBatchRow = { ...batchRow, originalFilename: 'OneDrive_1_09-11-2026.rar' };
-      (rarExtraction.extractPdfEntriesFromRar as jest.Mock).mockResolvedValue({
+      mockArchive(rarExtraction.openPdfEntriesFromRar, {
         entries: [
           { filename: 'A-101.pdf', buffer: Buffer.from('sheet 1') },
           { filename: 'S-201.pdf', buffer: Buffer.from('sheet 2') },
@@ -572,7 +581,7 @@ describe('SiteDrawingImportProcessor', () => {
       // earlier zip-batch test's calls would still be on the tape. The
       // extractDrawingFields calls below, driven only by this test's RAR
       // entries, are what actually proves the .rar branch routed correctly.
-      expect(rarExtraction.extractPdfEntriesFromRar).toHaveBeenCalled();
+      expect(rarExtraction.openPdfEntriesFromRar).toHaveBeenCalled();
       const extractCalls = (extractDrawingFieldsModule.extractDrawingFields as jest.Mock).mock.calls;
       expect(extractCalls.map((c) => c[5])).toEqual(['A-101.pdf', 'S-201.pdf']);
     });

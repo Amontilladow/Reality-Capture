@@ -1,5 +1,8 @@
 import { ZipFile } from 'yazl';
-import { extractPdfEntriesFromZip, type ZipExtractionLimits } from './zip-extraction.util';
+import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { extractPdfEntriesFromZip, openPdfEntriesFromZip, type ZipExtractionLimits } from './zip-extraction.util';
 
 async function buildZip(entries: { name: string; content: string }[]): Promise<Buffer> {
   const zip = new ZipFile();
@@ -130,5 +133,24 @@ describe('extractPdfEntriesFromZip', () => {
   it('never throws on an empty archive -- just returns no entries', async () => {
     const zip = await buildZip([]);
     await expect(extractPdfEntriesFromZip(zip)).resolves.toEqual({ entries: [], skippedNonPdf: [], rejectedUnsafe: [] });
+  });
+});
+
+describe('openPdfEntriesFromZip', () => {
+  it('lists a package on disk and unpacks each drawing only when asked', async () => {
+    const zip = await buildZip([{ name: 'A-101.pdf', content: 'one' }, { name: 'notes.txt', content: 'x' }, { name: 'A-102.pdf', content: 'two' }]);
+    const dir = await mkdtemp(join(tmpdir(), 'zip-spec-'));
+    const file = join(dir, 'package.zip');
+    await writeFile(file, zip);
+    const listing = await openPdfEntriesFromZip(file);
+    try {
+      expect(listing.entries.map((e) => e.filename)).toEqual(['A-101.pdf', 'A-102.pdf']);
+      expect(listing.skippedNonPdf).toEqual(['notes.txt']);
+      expect((await listing.entries[1]!.read()).toString()).toBe('two');
+      expect((await listing.entries[0]!.read()).toString()).toBe('one');
+    } finally {
+      await listing.close();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,4 +1,7 @@
 import { createHash } from 'crypto';
+import { mkdtemp, mkdir, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import * as path from 'path';
 import { Process, Processor } from '@nestjs/bull';
 import type { Job } from 'bull';
 import { Logger } from '@nestjs/common';
@@ -9,8 +12,8 @@ import { AiClientService } from '../../ai-platform/ai-service-client/ai-client.s
 import { SiteDrawingsService } from '../site-drawings.service';
 import { SiteDrawingWatchersService } from '../site-drawing-watchers.service';
 import type { SiteDrawingImportJob } from './site-drawing-import.service';
-import { extractPdfEntriesFromZip, type ExtractedZipEntry } from '../extraction/zip-extraction.util';
-import { extractPdfEntriesFromRar } from '../extraction/rar-extraction.util';
+import { openPdfEntriesFromZip, type ExtractedZipEntry, type LazyArchiveEntry } from '../extraction/zip-extraction.util';
+import { openPdfEntriesFromRar } from '../extraction/rar-extraction.util';
 import { isConfidentExtraction } from '../extraction/title-block-extractor';
 import { extractDrawingFields } from '../extraction/extract-drawing-fields';
 import { revisionFromFilename } from '../extraction/filename-revision';
@@ -71,7 +74,7 @@ export class SiteDrawingImportProcessor {
 
   @Process('process-import-batch')
   async handleImportBatch(job: Job<SiteDrawingImportJob>): Promise<void> {
-    const { batchId, companyId, projectId } = job.data;
+    const { batchId, companyId } = job.data;
     await this.markStarted(companyId, batchId);
 
     let batch: ImportBatchDbRow;
@@ -82,24 +85,52 @@ export class SiteDrawingImportProcessor {
       throw err;
     }
 
-    let entries: ExtractedZipEntry[];
+    // The package is kept on disk and unpacked one file at a time: holding a large archive and all its drawings
+    // in memory would take the whole API down with it.
+    const workDir = await mkdtemp(path.join(tmpdir(), 'drawing-import-'));
+    let archive: { entries: LazyArchiveEntry[]; close: () => Promise<void> } | null = null;
+    try {
+      await this.importEntries(job, batch, workDir, (opened) => { archive = opened; });
+    } finally {
+      await (archive as { close: () => Promise<void> } | null)?.close();
+      await rm(workDir, { recursive: true, force: true });
+    }
+  }
+
+  private async importEntries(
+    job: Job<SiteDrawingImportJob>,
+    batch: ImportBatchDbRow,
+    workDir: string,
+    opened: (archive: { entries: LazyArchiveEntry[]; close: () => Promise<void> }) => void,
+  ): Promise<void> {
+    const { batchId, companyId, projectId } = job.data;
+    let entries: LazyArchiveEntry[];
     let unsupportedCount = 0;
     try {
-      const archiveBuffer = await this.storage.download(batch.storageKey);
       const lowerFilename = batch.originalFilename.toLowerCase();
-      if (lowerFilename.endsWith('.zip') || lowerFilename.endsWith('.rar')) {
-        const extracted = lowerFilename.endsWith('.zip')
-          ? await extractPdfEntriesFromZip(archiveBuffer)
-          : await extractPdfEntriesFromRar(archiveBuffer);
-        entries = extracted.entries;
+      const isZip = lowerFilename.endsWith('.zip');
+      if (isZip || lowerFilename.endsWith('.rar')) {
+        const archivePath = path.join(workDir, isZip ? 'package.zip' : 'package.rar');
+        await this.storage.downloadToFile(batch.storageKey, archivePath);
+        let listing;
+        if (isZip) {
+          listing = await openPdfEntriesFromZip(archivePath);
+        } else {
+          const unpacked = path.join(workDir, 'unpacked');
+          await mkdir(unpacked);
+          listing = await openPdfEntriesFromRar(archivePath, unpacked);
+        }
+        opened(listing);
+        entries = listing.entries;
         // A batch's own record should say how many entries the
         // archive actually held, not just how many PDFs were attempted --
         // skippedNonPdf/rejectedUnsafe were already computed by the
         // extractor but, before this, never surfaced past this function
         // at all.
-        unsupportedCount = (extracted.skippedNonPdf?.length ?? 0) + (extracted.rejectedUnsafe?.length ?? 0);
+        unsupportedCount = (listing.skippedNonPdf?.length ?? 0) + (listing.rejectedUnsafe?.length ?? 0);
       } else {
-        entries = [{ filename: batch.originalFilename, buffer: archiveBuffer }];
+        const buffer = await this.storage.download(batch.storageKey);
+        entries = [{ filename: batch.originalFilename, read: async () => buffer }];
       }
     } catch (err) {
       // The archive itself is unsafe/corrupt/unreadable; never a partial
@@ -116,7 +147,7 @@ export class SiteDrawingImportProcessor {
     for (const entry of entries) {
       const startedAt = Date.now();
       try {
-        const outcome = await this.processOneFile(companyId, projectId, batch, entry);
+        const outcome = await this.processOneFile(companyId, projectId, batch, { filename: entry.filename, buffer: await entry.read() });
         if (outcome === 'created') createdCount++;
         else if (outcome === 'revision_added' || outcome === 'historical_added') revisionCount++;
         else if (outcome === 'conflict') conflictCount++;

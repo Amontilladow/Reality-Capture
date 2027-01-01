@@ -51,31 +51,48 @@ export class AuthService {
     // we search globally so users with the same email at different companies get a clear error).
     // withSystemBypass required; there's no companyId to withTenant() by here, that's the
     // whole point of a global lookup. See DatabaseService.withSystemBypass() and migration 052.
-    const [user] = await this.db.withSystemBypass(sql => sql<SignInUserRow[]>`
+    // An address is unique within a company only (users UNIQUE(company_id, email)), so it can have an account in
+    // more than one. The password says which one is meant: taking the first row would let an account created under
+    // the same address elsewhere lock its owner out.
+    const accounts = await this.db.withSystemBypass(sql => sql<SignInUserRow[]>`
       SELECT u.*, c.is_active AS company_active
       FROM users u
       JOIN companies c ON c.id = u.company_id
       WHERE LOWER(u.email) = LOWER(${dto.email})
-      LIMIT 1
+      ORDER BY u.last_login_at DESC NULLS LAST, u.created_at
+      LIMIT ${MAX_ACCOUNTS_PER_EMAIL}
     `);
 
     // Sign-in failures are logged (reason only, never the password) so a refused sign-in can be traced.
-    if (!user) {
+    if (accounts.length === 0) {
+      // Same work as a wrong password, so the response time does not tell which addresses have accounts.
+      await argon2.verify(await decoyHash(), dto.password);
       this.logger.warn(`Sign-in refused: no account for this email (${maskEmail(dto.email)})`);
       throw new UnauthorizedException('Invalid email or password.');
     }
-    if (!user.isActive && !user.emailVerified && !user.passwordHash) {
-      throw new UnauthorizedException('Your invitation was cancelled. Ask your administrator to invite you again.');
-    }
-    if (!user.isActive) throw new UnauthorizedException('Your account has been deactivated. Contact your administrator.');
-    if (!user.companyActive) throw new UnauthorizedException('Your company account is inactive. Contact support.');
-    if (!user.passwordHash) throw new UnauthorizedException('This account uses social login. Use the SSO option.');
 
-    const passwordValid = await argon2.verify(user.passwordHash, dto.password);
-    if (!passwordValid) {
-      this.logger.warn(`Sign-in refused: wrong password for user ${user.id}`);
+    let user: SignInUserRow | undefined;
+    for (const account of accounts) {
+      if (!account.passwordHash || !(await argon2.verify(account.passwordHash, dto.password))) continue;
+      user = account;
+      if (account.isActive && account.companyActive) break;
+    }
+
+    if (!user) {
+      const [only] = accounts;
+      // No password to check against: say what to do instead.
+      if (accounts.length === 1 && !only.passwordHash) {
+        if (!only.isActive && !only.emailVerified) {
+          throw new UnauthorizedException('Your invitation was cancelled. Ask your administrator to invite you again.');
+        }
+        if (only.isActive) throw new UnauthorizedException('This account uses social login. Use the SSO option.');
+      }
+      this.logger.warn(`Sign-in refused: wrong password for user ${only.id}`);
       throw new UnauthorizedException('Invalid email or password.');
     }
+    // An account's state is only told to someone who knows its password.
+    if (!user.isActive) throw new UnauthorizedException('Your account has been deactivated. Contact your administrator.');
+    if (!user.companyActive) throw new UnauthorizedException('Your company account is inactive. Contact support.');
 
     // Update last login timestamp (fire-and-forget; don't block the response).
     this.db.withTenant(user.companyId, sql => sql`UPDATE users SET last_login_at = NOW() WHERE id = ${user.id} AND company_id = ${user.companyId}`).catch(e =>
@@ -340,14 +357,15 @@ export class AuthService {
   // UsersService.adminResetPassword() (the admin-assisted fallback, returns
   // the link directly for an admin to deliver by hand): same secure,
   // opaque, 1-hour-expiring, single-use token either way. Only the delivery
-  // mechanism differs between the two callers, never the token scheme.
+  // mechanism differs between the two callers, never the token scheme. Only
+  // its digest is stored, so a copy of the database cannot reset anyone.
   async generatePasswordResetToken(companyId: string, userId: string): Promise<{ token: string; expiresAt: Date }> {
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 3600 * 1000); // 1 hour
 
     await this.db.withTenant(companyId, sql => sql`
       UPDATE users SET
-        password_reset_token = ${token},
+        password_reset_token = ${this.hashToken(token)},
         password_reset_expires_at = ${expiresAt.toISOString()},
         updated_at = NOW()
       WHERE id = ${userId} AND company_id = ${companyId}
@@ -372,27 +390,20 @@ export class AuthService {
     // Deliberately global: email is unique platform-wide, and the caller doesn't know
     // (and shouldn't need to know) which company they're in yet. withSystemBypass required;
     //; see DatabaseService.withSystemBypass() and migration 052.
-    const [user] = await this.db.withSystemBypass(sql => sql`
+    const accounts = await this.db.withSystemBypass(sql => sql`
       SELECT id, company_id, email FROM users WHERE LOWER(email) = LOWER(${email}) AND is_active = true
+      ORDER BY last_login_at DESC NULLS LAST, created_at
+      LIMIT ${MAX_ACCOUNTS_PER_EMAIL}
     `);
 
     // Always return success: never reveal whether an email exists (enumeration attack prevention)
-    if (!user) return;
-
-    const { token } = await this.generatePasswordResetToken(user.companyId as string, user.id as string);
-    const resetLink = this.buildPasswordResetLink(token);
-
-    // Judgment call: SMTP being unconfigured, unreachable, or rejecting the
-    // send must never surface to the caller; that would both leak a 500
-    // where the enumeration-protected "always succeed" response is expected,
-    // and (worse) let response timing/shape reveal whether the email existed.
-    // Log it server-side and move on; the token is already stored either
-    // way, so the admin-assisted fallback (UsersService.adminResetPassword)
-    // still works for this user even if delivery silently failed here.
-    try {
-      await this.email.sendPasswordResetEmail(user.email as string, resetLink);
-    } catch (err) {
-      this.logger.error(`Failed to send password reset email to user ${user.id as string}: ${errorMessage(err)}`);
+    for (const user of accounts) {
+      const { token } = await this.generatePasswordResetToken(user.companyId as string, user.id as string);
+      // Not awaited: waiting for the mail server would make the response slower for addresses that exist.
+      // SMTP being unconfigured or refusing the send is logged only; an administrator can still reset the
+      // password (UsersService.adminResetPassword).
+      void Promise.resolve(this.email.sendPasswordResetEmail(user.email as string, this.buildPasswordResetLink(token)))
+        .catch((err) => this.logger.error(`Failed to send password reset email to user ${user.id as string}: ${errorMessage(err)}`));
     }
   }
 
@@ -403,7 +414,7 @@ export class AuthService {
     // withSystemBypass required; see DatabaseService.withSystemBypass() and migration 052.
     const [user] = await this.db.withSystemBypass(sql => sql`
       SELECT id, company_id FROM users
-      WHERE password_reset_token = ${dto.token}
+      WHERE password_reset_token = ${this.hashToken(dto.token)}
         AND password_reset_expires_at > NOW()
         AND is_active = true
     `);
@@ -499,6 +510,13 @@ export class AuthService {
     return createHash('sha256').update(token).digest('hex');
   }
 }
+
+/** The most accounts (one per company) one address can sign in to or reset. */
+const MAX_ACCOUNTS_PER_EMAIL = 5;
+
+// A hash of a random password, made once, for sign-ins to addresses with no account.
+let decoy: Promise<string> | undefined;
+const decoyHash = () => (decoy ??= argon2.hash(randomBytes(24).toString('hex'), { type: argon2.argon2id }));
 
 // Keeps sign-in logs useful without writing full email addresses: "mo***@proton.me".
 function maskEmail(email: string): string {

@@ -16,6 +16,14 @@ jest.mock('../drawing-identity', () => ({
   resolveIncomingRevision: jest.fn(async () => ({ outcome: 'created', drawingId: 'd', revisionId: 'r', uploadedFileUnused: false, reason: 'ok' })),
 }));
 
+// The processor reads each entry only when it gets to it; this wraps plain {filename, buffer} fixtures that way.
+const mockArchive = (open: unknown, listing: { entries: { filename: string; buffer: Buffer }[]; skippedNonPdf?: string[]; rejectedUnsafe?: string[] }) =>
+  (open as jest.Mock).mockResolvedValue({
+    ...listing,
+    entries: listing.entries.map((e) => ({ filename: e.filename, read: async () => e.buffer })),
+    close: async () => {},
+  });
+
 /**
  * Hybrid Drawing Intelligence Engine replacement -- the acceptance
  * criterion called out as "particularly important": a ZIP containing
@@ -73,6 +81,7 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
     const db = { withTenant } as unknown as DatabaseService;
     const storage = {
       download: jest.fn().mockResolvedValue(Buffer.from('zip-bytes')),
+      downloadToFile: jest.fn().mockResolvedValue(undefined),
       upload: jest.fn().mockResolvedValue(undefined),
       generateKey: jest.fn().mockImplementation((_c: string, _p: string, _kind: string, filename: string) => `company-1/documents/project-1/${filename}`),
       getReadUrl: jest.fn().mockImplementation((storageKey: string) => Promise.resolve(`https://signed.example/${storageKey}`)),
@@ -90,7 +99,7 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
   }
 
   it('processes four drawings from one ZIP independently, each with its own correctly-identified number/title/revision, and no field from one leaking into another', async () => {
-    (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({
+    mockArchive(zipExtraction.openPdfEntriesFromZip, {
       entries: [
         { filename: 'A-101.pdf', buffer: Buffer.from('sheet 1: native text, clean title block') },
         { filename: 'S-201.pdf', buffer: Buffer.from('sheet 2: native text, title block PLUS a separate revision-history table') },

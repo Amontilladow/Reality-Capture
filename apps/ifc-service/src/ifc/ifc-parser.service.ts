@@ -30,6 +30,13 @@ export interface WalkResult {
   containedInStructureRelationships: IfcRelationshipInput[];
 }
 
+// Element expressID -> the express ids of its property sets, type objects and materials.
+interface ElementRelations {
+  propertySets: Map<number, number[]>;
+  types: Map<number, number[]>;
+  materials: Map<number, number[]>;
+}
+
 interface TreeNode {
   expressID: number;
   type: string;
@@ -255,6 +262,50 @@ export class IfcParserService {
     return units;
   }
 
+  private readonly relationsByModel = new WeakMap<WebIFC.IfcAPI, Map<number, ElementRelations>>();
+
+  // web-ifc's per-element helpers (getPropertySets and the like) search every relationship in the file for each
+  // element, so a model with twice the elements took about five times as long. The relationships are read once.
+  private elementRelations(api: WebIFC.IfcAPI, modelId: number): ElementRelations {
+    const models = this.relationsByModel.get(api) ?? new Map<number, ElementRelations>();
+    this.relationsByModel.set(api, models);
+    let relations = models.get(modelId);
+    if (relations) return relations;
+
+    const index = (relTypes: number[], relating: string): Map<number, number[]> => {
+      const byElement = new Map<number, number[]>();
+      const relIds: number[] = [];
+      for (const type of relTypes) {
+        const ids = api.GetLineIDsWithType(modelId, type);
+        for (let i = 0; i < ids.size(); i++) relIds.push(ids.get(i));
+      }
+      for (const relId of relIds.sort((a, b) => a - b)) {
+        try {
+          const rel = api.GetLine(modelId, relId, false) as Record<string, unknown>;
+          const targets = unwrapIfcRefList(rel[relating]);
+          const single = unwrapIfcRef(rel[relating]);
+          if (targets.length === 0 && single !== null) targets.push(single);
+          for (const elementId of unwrapIfcRefList(rel.RelatedObjects)) {
+            const list = byElement.get(elementId);
+            if (list) list.push(...targets);
+            else byElement.set(elementId, [...targets]);
+          }
+        } catch (error) {
+          this.logger.warn(`Failed to read relationship ${relId}: ${errorMessage(error)}`);
+        }
+      }
+      return byElement;
+    };
+
+    relations = {
+      propertySets: index([WebIFC.IFCRELDEFINESBYPROPERTIES, WebIFC.IFCRELOVERRIDESPROPERTIES], 'RelatingPropertyDefinition'),
+      types: index([WebIFC.IFCRELDEFINESBYTYPE], 'RelatingType'),
+      materials: index([WebIFC.IFCRELASSOCIATESMATERIAL], 'RelatingMaterial'),
+    };
+    models.set(modelId, relations);
+    return relations;
+  }
+
   // Extracts everything for ONE element: basic attrs, property sets,
   // quantities, and materials. Called per-element inside the batch loop;
   // never accumulated for the whole model at once.
@@ -281,7 +332,8 @@ export class IfcParserService {
     }
 
     try {
-      const psetLike = await api.properties.getPropertySets(modelId, expressId, true);
+      const psetLike = (this.elementRelations(api, modelId).propertySets.get(expressId) ?? [])
+        .map((id) => api.GetLine(modelId, id, true));
       for (const set of psetLike as Array<Record<string, unknown>>) {
         const setName = (unwrapIfcValue(set.Name) as string) ?? 'Unnamed';
         if (Array.isArray(set.Quantities)) {
@@ -318,7 +370,7 @@ export class IfcParserService {
     // names come from the type, so edits there can say they affect every
     // element of that type).
     try {
-      const types = await api.properties.getTypeProperties(modelId, expressId, true);
+      const types = (this.elementRelations(api, modelId).types.get(expressId) ?? []).map((id) => api.GetLine(modelId, id, true));
       const typePsets: string[] = [];
       for (const t of types as Array<Record<string, unknown>>) {
         if (!properties.__type) {
@@ -343,7 +395,7 @@ export class IfcParserService {
     }
 
     try {
-      const matResults = await api.properties.getMaterialsProperties(modelId, expressId, true);
+      const matResults = (this.elementRelations(api, modelId).materials.get(expressId) ?? []).map((id) => api.GetLine(modelId, id, true));
       for (const mat of matResults as Array<Record<string, unknown>>) {
         collectMaterialNames(mat).forEach((name) => {
           materials.push({ name, category: undefined });
