@@ -346,7 +346,7 @@ export function IssueFormModal({
                 {photos.map(({ file, previewUrl }, i) => (
                   <div key={`${file.name}-${i}`} className="relative w-16 h-16 rounded overflow-hidden border border-base-600 shrink-0">
                     {file.type.startsWith('image/')
-                      ? <img src={previewUrl} alt={file.name} className="w-full h-full object-cover" />
+                      ? <img src={encodeURI(previewUrl)} alt={file.name} className="w-full h-full object-cover" />
                       : <span className="w-full h-full flex items-center justify-center text-xs uppercase text-ink-300">{file.name.split('.').pop()}</span>}
                     <button
                       type="button"
