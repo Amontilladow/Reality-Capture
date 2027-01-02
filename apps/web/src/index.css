@@ -1482,13 +1482,17 @@
 
   /* Apps to get (M4OS, VYRA): icon tiles like a phone's home screen (components/ui/AppTile.tsx). */
   .app-tile {
-    @apply flex w-20 flex-col items-center gap-2 rounded-2xl text-xs font-semibold text-ink-100;
+    /* Phones: the tiles share one row and shrink to fit it (owner, 2 Jan 2027); from sm up, the usual 80px tiles. */
+    @apply flex min-w-0 max-w-20 flex-1 flex-col items-center gap-2 rounded-2xl text-xs font-semibold text-ink-100 sm:w-20 sm:flex-none;
   }
   .app-tile-art {
-    @apply relative block h-16 w-16 transition-transform duration-150;
+    @apply relative block aspect-square w-full max-w-16 transition-transform duration-150 sm:h-16 sm:w-16;
+  }
+  .app-tile-name {
+    @apply block w-full text-center leading-none; /* the name shrinks with its tile instead of running into the next */
   }
   .app-tile-art img {
-    @apply h-16 w-16 object-contain; /* each icon file carries its own frame and corners */
+    @apply h-full w-full object-contain; /* each icon file carries its own frame and corners */
   }
   .app-tile:hover:not(:disabled) .app-tile-art { transform: translateY(-2px); }
   .app-tile:active:not(:disabled) .app-tile-art { transform: scale(0.94); }

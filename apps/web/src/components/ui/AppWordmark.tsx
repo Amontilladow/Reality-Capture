@@ -6,5 +6,6 @@ export function AppWordmark({ name, height = 12 }: { name: string; height?: numb
   const mark = APP_WORDMARKS[name];
   if (!mark) return <>{name}</>;
   const mask = `url("${mark.src}") center / contain no-repeat`;
-  return <span role="img" aria-label={name} className="inline-block bg-current align-middle" style={{ height, width: height * mark.ratio, mask, WebkitMask: mask }} />;
+  // Shrinks with its tile on a narrow phone, keeping its proportions.
+  return <span role="img" aria-label={name} className="inline-block bg-current align-middle" style={{ width: height * mark.ratio, maxWidth: '100%', aspectRatio: String(mark.ratio), mask, WebkitMask: mask }} />;
 }
