@@ -73,6 +73,14 @@ function MarketingHeader() {
   // Close after any navigation, including in-page anchor jumps.
   useEffect(() => setMenuOpen(false), [pathname, hash]);
 
+  // The browser cannot jump to a section React has not drawn yet (a fresh load,
+  // or a /#contact link from another page), so jump once the page has settled.
+  useEffect(() => {
+    if (!hash) return;
+    const timer = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView(), 100);
+    return () => clearTimeout(timer);
+  }, [pathname, hash]);
+
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {

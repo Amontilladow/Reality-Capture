@@ -1,0 +1,46 @@
+/* One custom property, --p (scroll progress, 0 to 1), drives everything here.
+   Its fallback is 1, so the drawing is complete whenever nothing sets it. */
+.story-card { display: grid; gap: 24px; }
+.story-steps { display: grid; gap: 16px; }
+.story-figure { min-height: 0; align-self: center; }
+.story-plan { width: 100%; height: auto; }
+.story-bar { display: none; }
+
+.story[data-live] { height: 360vh; height: 360svh; }
+.story[data-live] .story-pin { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; align-items: center; }
+.story[data-live] .story-card { width: 100%; max-height: 100%; position: relative; overflow: hidden; gap: 16px; }
+.story[data-live] li:not([data-active]) h3 { color: rgb(var(--rc-ink-500)); }
+.story[data-live] li[data-active] { border-color: rgb(var(--rc-blueprint)); }
+.story[data-live] .story-bar { display: block; position: absolute; inset: auto 0 0; height: 4px; background: rgb(var(--rc-base-600)); }
+.story-bar span { display: block; height: 100%; background: rgb(var(--rc-blueprint)); transform-origin: left; transform: scaleX(var(--p, 1)); }
+
+/* Phone: drawing on top, only the current step under it. */
+@media (max-width: 1023px) {
+  .story[data-live] .story-figure { order: -1; }
+  .story[data-live] .story-plan { max-height: 40svh; }
+  .story[data-live] .story-steps > li { grid-area: 1 / 1; }
+  .story[data-live] .story-steps > li:not([data-active]) { opacity: 0; }
+}
+@media (min-width: 1024px) {
+  .story-card { grid-template-columns: 2fr 3fr; column-gap: 48px; }
+  .story[data-live] .story-plan { max-height: 70svh; }
+}
+
+.story-plan { fill: rgb(var(--rc-ink-300)); font-size: 20px; font-weight: 600; }
+.plan-walls path, .plan-ghost path { fill: none; stroke: rgb(var(--rc-ink-500)); stroke-width: 4; stroke-linecap: round; }
+.plan-ghost path { opacity: 0.2; }
+.plan-walls path { stroke-dasharray: 1; stroke-dashoffset: calc(1 - clamp(0, calc(var(--p, 1) * 10), 1)); }
+.plan-names { opacity: clamp(0, calc((var(--p, 1) - 0.04) * 16), 1); }
+.beat { opacity: clamp(0, calc((var(--p, 1) - var(--at)) * 14), 1);
+  transform: translateY(calc((1 - clamp(0, calc((var(--p, 1) - var(--at)) * 14), 1)) * 16px)); }
+.plan-halo { fill: rgb(var(--rc-blueprint) / 0.18); }
+.plan-pin, .plan-flag { fill: rgb(var(--rc-blueprint)); }
+.plan-pin-text { fill: rgb(var(--rc-base-800)); font-size: 14px; font-weight: 800; }
+.plan-leader { fill: none; stroke: rgb(var(--rc-blueprint)); stroke-width: 2; }
+.plan-card { fill: rgb(var(--rc-base-700)); stroke: rgb(var(--rc-base-600)); }
+.plan-strong { fill: rgb(var(--rc-ink-100)); font-weight: 800; }
+.plan-tick, .plan-closed-tick, .plan-bars { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.plan-tick { stroke: rgb(var(--rc-ok)); stroke-width: 5; }
+.plan-closed { fill: rgb(var(--rc-ok)); }
+.plan-closed-tick { stroke: rgb(var(--rc-base-800)); stroke-width: 4; }
+.plan-bars { stroke: rgb(var(--rc-blueprint)); stroke-width: 16; stroke-linecap: butt; }
