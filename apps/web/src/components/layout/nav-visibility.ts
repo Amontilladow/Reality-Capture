@@ -27,13 +27,6 @@ export function applyOwnerNav(groups: NavGroup[], status: { isOwner: boolean; en
 }
 
 
-// Without Reality Capture the sidebar keeps the earlier "Site capture" row.
-export function applyRealityNav(groups: NavGroup[], enabled: boolean): NavGroup[] {
-  if (enabled) return groups;
-  return groups.map((g) => (g.id === 'reality-capture'
-    ? { ...g, items: g.items.map((i) => ({ ...i, to: 'captures', label: 'Site capture', alsoActive: ['bim', 'buildlens'] })) }
-    : g));
-}
 
 // Tabs only a super admin sees: Workforce, Company settings and SharePoint integration. Presentation only; the
 // routes redirect everyone else and the API re-authorises every request.

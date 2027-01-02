@@ -23,10 +23,11 @@ function cssUrl(url: string): string {
   return `url("${url.replace(/"/g, '%22')}")`;
 }
 
-export function ProjectDoorCard({ project, canSetPhoto = false }: { project: Project; canSetPhoto?: boolean }) {
+/** section: a page of the project to open instead of its overview, e.g. 'reality' from the Reality Capture icon. */
+export function ProjectDoorCard({ project, canSetPhoto = false, section }: { project: Project; canSetPhoto?: boolean; section?: string }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const href = `/projects/${project.id}`;
+  const href = section ? `/projects/${project.id}/${section}` : `/projects/${project.id}`;
   const photo = cssUrl(project.coverImageUrl || FALLBACK_PHOTO);
   const openIssues = Number(project.openIssueCount ?? 0);
   const members = Number(project.memberCount ?? 0);

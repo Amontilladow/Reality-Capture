@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProjectList from './ProjectList';
 import { useAuthStore } from '../../store/auth.store';
 
-vi.mock('../../lib/api/projects.api', () => ({ listProjects: vi.fn(async () => ({ data: [], meta: {} })) }));
+const projectRows = vi.hoisted(() => ({ data: [] as unknown[] }));
+vi.mock('../../lib/api/projects.api', () => ({ listProjects: vi.fn(async () => ({ data: projectRows.data, meta: {} })) }));
 const owner = vi.hoisted(() => ({ isOwner: false }));
 const getSubscription = vi.hoisted(() => vi.fn(async () => ({ plan: { tier: 'enterprise' }, usage: {} })));
 vi.mock('../../lib/api/subscription.api', () => ({ getSubscription }));
@@ -14,10 +15,10 @@ vi.mock('../../components/billing/SubscriptionBanner', () => ({ SubscriptionBann
 vi.mock('../../components/overview/CompanyExecutiveBriefing', () => ({ CompanyExecutiveBriefing: () => null }));
 vi.mock('../../components/projects/CreateProjectModal', () => ({ CreateProjectModal: () => null }));
 
-function renderPage() {
+function renderPage(path = '/projects') {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter><ProjectList /></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><ProjectList /></MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -55,5 +56,41 @@ describe('ProjectList: plan and usage card', () => {
     await screen.findByText('No projects yet');
     expect(screen.queryByText('Plan card')).toBeNull();
     expect(getSubscription).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProjectList: the Reality Capture icon', () => {
+  beforeEach(() => { setRole('super_admin'); projectRows.data = []; });
+
+  it('sits with the other app icons, with its tooltip, and opens the project list to pick a project', async () => {
+    renderPage();
+    const icon = await screen.findByRole('link', { name: 'Reality Capture' });
+    expect(icon).toHaveAttribute('title', 'Reality Capture');
+    expect(icon).toHaveAttribute('href', '/projects?open=reality');
+    expect(icon.querySelector('img')).toHaveAttribute('src', '/reality-tile.png');
+    expect(icon.querySelector('[role=img][aria-label=REALITY]')).not.toBeNull(); // the REALITY lettering, like NEXUS
+  });
+
+  it('is not offered to outside parties', async () => {
+    setRole('client_representative');
+    renderPage();
+    await screen.findByText(/not been added to a project yet/i);
+    expect(screen.queryByRole('link', { name: 'Reality Capture' })).toBeNull();
+  });
+
+  it('opened from the icon, each project opens at its Reality Capture page, and New project stays', async () => {
+    projectRows.data = [{ id: 'p1', name: 'YBV', status: 'active' }];
+    renderPage('/projects?open=reality');
+    const door = await screen.findByRole('link', { name: /enter project ybv/i });
+    expect(door).toHaveAttribute('href', '/projects/p1/reality');
+    expect(screen.getByText('Open a project to start capturing, or create a new one.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /new project/i }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
+  });
+
+  it('on the normal list, each project opens at its overview', async () => {
+    projectRows.data = [{ id: 'p1', name: 'YBV', status: 'active' }];
+    renderPage();
+    expect(await screen.findByRole('link', { name: /enter project ybv/i })).toHaveAttribute('href', '/projects/p1');
   });
 });

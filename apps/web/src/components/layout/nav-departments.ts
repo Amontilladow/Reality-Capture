@@ -24,11 +24,11 @@ export function departmentOf(role: CompanyRole | undefined): Department | undefi
 type Row = string | { page: string } | { quality: string[] };
 
 const WORK: Record<Department, Row[]> = {
-  engineering: ['overview', 'drawings', { page: 'rfis' }, 'reality-capture', 'issues', { quality: ['qaqc', 'snagging'] }, 'reporting'],
-  construction: ['overview', 'issues', { quality: ['snagging', 'qaqc'] }, 'drawings', { page: 'rfis' }, 'reality-capture', 'reporting'],
-  management: ['overview', 'reporting', 'reality-capture', 'issues', { quality: ['snagging', 'qaqc', 'rfis'] }, 'drawings'],
-  qaqc: ['overview', { quality: ['qaqc', 'snagging'] }, 'issues', 'drawings', 'reality-capture', { page: 'rfis' }, 'reporting'],
-  qs: ['overview', 'drawings', { page: 'rfis' }, 'reality-capture', 'reporting', 'issues', { quality: ['snagging', 'qaqc'] }],
+  engineering: ['overview', 'drawings', { page: 'rfis' }, 'issues', { quality: ['qaqc', 'snagging'] }, 'reporting'],
+  construction: ['overview', 'issues', { quality: ['snagging', 'qaqc'] }, 'drawings', { page: 'rfis' }, 'reporting'],
+  management: ['overview', 'reporting', 'issues', { quality: ['snagging', 'qaqc', 'rfis'] }, 'drawings'],
+  qaqc: ['overview', { quality: ['qaqc', 'snagging'] }, 'issues', 'drawings', { page: 'rfis' }, 'reporting'],
+  qs: ['overview', 'drawings', { page: 'rfis' }, 'reporting', 'issues', { quality: ['snagging', 'qaqc'] }],
 };
 
 // Below the work rows, the same for everyone.
