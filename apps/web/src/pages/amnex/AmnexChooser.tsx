@@ -62,7 +62,7 @@ export default function AmnexChooser() {
     && (!term || [p.name, p.code, p.clientName, p.mainContractor, p.location].some((v) => v?.toLowerCase().includes(term))));
   return (
     <div className="amnex">
-      <PageHeader breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: 'AMNEX' }]} title="AMNEX" subtitle="Health, safety and environment" />
+      <PageHeader breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: 'AMNEX' }]} title="AMNEX" subtitle="Safety · Compliance · Wellbeing" />
       <div className="p-4 sm:p-6 space-y-6">
         <AmnexHero />
         <div className="flex flex-wrap items-end gap-4">
