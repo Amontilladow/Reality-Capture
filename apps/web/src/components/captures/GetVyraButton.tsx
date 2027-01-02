@@ -3,6 +3,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { useState, type ReactNode } from 'react';
 import { Modal } from '../ui/Modal';
 import { AppTile } from '../ui/AppTile';
+import { AppWordmark } from '../ui/AppWordmark';
 import { VYRA_APP } from '../../lib/vyra-app';
 import { isAndroidDevice } from '../../lib/pwa-install';
 
@@ -18,7 +19,7 @@ export function GetVyraButton({ className = '', trigger }: { className?: string;
       {trigger ? trigger(() => setOpen(true)) : (
         <AppTile icon="/vyra-icon.png" name="VYRA" className={className} onClick={() => setOpen(true)} aria-label="Get VYRA 360° app" />
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title="VYRA by M4OS" eyebrow="360° reality capture">
+      <Modal open={open} onClose={() => setOpen(false)} title="VYRA by M4OS" brand={<><AppWordmark name="VYRA" height={16} /> <span className="text-xs">by <AppWordmark name="M4OS" /></span></>} eyebrow="360° reality capture">
         <div className="space-y-4 text-sm text-ink-300 leading-6">
           <p>Take a 360° photo of a room with your phone and send it straight into a project.</p>
           <a href={VYRA_APP.url} download="VYRA.apk" type="application/vnd.android.package-archive" className="btn-primary w-full justify-center">

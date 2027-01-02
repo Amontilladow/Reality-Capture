@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FormaLogo } from './brand';
 import { useQuery } from '@tanstack/react-query';
 import { fetchFormaPackage, getFormaRelease, type FormaRelease } from '../../lib/api/forma.api';
 import { blobErrorMessage, saveBlob } from '../../lib/api/blob';
@@ -82,7 +83,7 @@ function DownloadModule({ release }: { release: FormaRelease }) {
 export function FormaDownloadDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const release = useQuery({ queryKey: ['forma-release'], queryFn: getFormaRelease, enabled: open });
   return (
-    <Modal open={open} onClose={onClose} title="Download FORMA" eyebrow="FORMA by M4OS">
+    <Modal open={open} onClose={onClose} title="Download FORMA" brand={<FormaLogo />} eyebrow="Download">
       <div className="overflow-y-auto p-4 sm:p-6">
         {release.isLoading && <p className="text-sm text-ink-500">Loading release…</p>}
         {release.isError && (
