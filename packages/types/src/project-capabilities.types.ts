@@ -39,4 +39,4 @@ export const isRoleRefused = (role: CompanyRole, capability: ProjectCapability):
  * 31 Dec 2026): BOQ import, measurement rules, BOQ mapping, adjustments and executed quantities. Approving and
  * verifying stay with whoever manages project records.
  */
-export const QUANTITY_EDITOR_ROLES: readonly CompanyRole[] = ['quantity_surveyor', 'senior_quantity_surveyor', 'commercial_manager'];
+export const QUANTITY_EDITOR_ROLES: readonly CompanyRole[] = ['project_quantity_surveyor', 'senior_project_quantity_surveyor', 'quantity_surveyor', 'senior_quantity_surveyor', 'commercial_manager'];

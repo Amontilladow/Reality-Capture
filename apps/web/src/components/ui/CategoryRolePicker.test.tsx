@@ -23,7 +23,7 @@ describe('CategoryRolePicker', () => {
     expect(screen.getByRole('combobox', { name: 'Team' })).toHaveTextContent('Construction Team');
     await user.click(screen.getByRole('combobox', { name: 'Role' }));
     const names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['Project Director', 'Project Manager', 'Construction Manager', 'Planning Manager', 'Sr. Planning Engineer', 'Planning Engineer', 'Sr. Project Engineer', 'Project Engineer', 'Sr. NOC / Stakeholder Engineer', 'NOC / Stakeholder Engineer']);
+    expect(names).toEqual(['Project Director', 'Project Manager', 'Construction Manager', 'Planning Manager', 'Sr. Planning Engineer', 'Planning Engineer', 'Sr. Project Engineer', 'Project Engineer', 'Sr. NOC / Stakeholder Engineer', 'NOC / Stakeholder Engineer', 'Sr. Project Quantity Surveyor', 'Project Quantity Surveyor']);
   });
 
   it('picks the first role of a newly chosen category', async () => {

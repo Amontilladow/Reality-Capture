@@ -188,6 +188,8 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   cost_consultant_director: 'Cost Consultant Director',
   cost_manager: 'Cost Manager',
   senior_quantity_surveyor: 'Sr. Quantity Surveyor',
+  project_quantity_surveyor: 'Project Quantity Surveyor',
+  senior_project_quantity_surveyor: 'Sr. Project Quantity Surveyor',
   quantity_surveyor: 'Quantity Surveyor',
   cost_consultant_planning_manager: 'Cost Consultant Planning Manager',
   senior_cost_consultant_planning_engineer: 'Sr. Cost Consultant Planning Engineer',

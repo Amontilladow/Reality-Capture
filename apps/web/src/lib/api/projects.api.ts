@@ -1,4 +1,4 @@
-import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole, ProjectHierarchy, ProjectMember } from '@engineeringos/types';
+import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole, ModuleAccess, ProjectHierarchy, ProjectMember } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiPut, apiDelete, type MessageResponse } from './client';
 import { presignedUpload, putToStorage } from './storage-upload';
 
@@ -132,12 +132,18 @@ export interface ProjectOrganization {
   contactEmail?: string;
   logoStorageKey?: string;
   logoUrl?: string;
+  /** Null until the super admin chooses; the defaults apply. */
+  moduleAccess?: ModuleAccess | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export function getOrganizations(projectId: string) {
   return apiGet<ProjectOrganization[]>(`/projects/${projectId}/organizations`);
+}
+
+export function setModuleAccess(projectId: string, slot: ProjectOrganizationSlot, modules: ModuleAccess) {
+  return apiPut<ProjectOrganization>(`/projects/${projectId}/organizations/${slot}/access`, { modules });
 }
 
 export interface UpsertOrganizationPayload {

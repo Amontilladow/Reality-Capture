@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
-  PROJECT_CAPABILITIES, QUANTITY_EDITOR_ROLES, isRoleRefused, type AuthenticatedUser, type CompanyRole, type OrgAction, type OrgModule, type ProjectCapabilities,
+  PROJECT_CAPABILITIES, QUANTITY_EDITOR_ROLES, accessAllows, isRoleRefused, type AuthenticatedUser, type CompanyRole, type OrgAction, type OrgModule, type ProjectCapabilities,
   type ProjectCapability, type ProjectPermission,
 } from '@engineeringos/types';
 import { apiUrl } from '../../config/api-prefix';
 import { restrictedRoleMayWrite } from '../guards/site-role-restriction.guard';
 import { sectionSevenBlocksWrite } from '../guards/section-seven-view-only.guard';
+import { ExternalAccessService } from './external-access.service';
 import { OrgCategoryPermissionService } from './org-category-permission.service';
 import { ProjectAuthorizationService } from './project-authorization.service';
 import { SiteRoleService } from './site-role.service';
@@ -75,11 +76,13 @@ export class ProjectCapabilitiesService {
     private readonly orgPerm: OrgCategoryPermissionService,
     private readonly projectAuth: ProjectAuthorizationService,
     private readonly subcontractorAccess: SubcontractorRfiAccessService,
+    private readonly external: ExternalAccessService,
   ) {}
 
   async forProject(user: AuthenticatedUser, projectId: string): Promise<ProjectCapabilities> {
     const restricted = await this.siteRole.isRestricted(user, projectId);
     const subcontractor = await this.subcontractorAccess.isSubcontractor(user, projectId);
+    const outside = await this.external.forUser(user, projectId);
     // Several rules ask the same question; ask the database once.
     const asked = new Map<string, Promise<boolean>>();
     const once = (key: string, ask: () => Promise<boolean>) => asked.get(key) ?? asked.set(key, ask()).get(key)!;
@@ -97,7 +100,7 @@ export class ProjectCapabilitiesService {
     };
 
     const result = {} as ProjectCapabilities;
-    for (const name of PROJECT_CAPABILITIES) result[name] = !isRoleRefused(user.companyRole, name) && (!subcontractor || SUBCONTRACTOR_MAY.has(name)) && await allowed(CAPABILITY_RULES[name]);
+    for (const name of PROJECT_CAPABILITIES) result[name] = !isRoleRefused(user.companyRole, name) && (!subcontractor || SUBCONTRACTOR_MAY.has(name)) && (!outside || accessAllows(outside.modules, CAPABILITY_RULES[name].method, CAPABILITY_RULES[name].path)) && await allowed(CAPABILITY_RULES[name]);
     return result;
   }
 }

@@ -1,3 +1,5 @@
+import { ModuleAccessPicker } from './ModuleAccessPicker';
+import { useAuthStore } from '../../store/auth.store';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS, type ProjectOrganizationSlot } from '@engineeringos/types';
@@ -6,15 +8,17 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { projectKeys } from '../../lib/query-keys';
 import type { ManageMembers } from './useManageMembers';
 
-// The five stakeholder slots (name, reference, contact, logo) shown on RFIs.
+// The companies on a project (name, reference, contact, logo) and, for outside ones, what they may reach.
 export function ProjectOrganizationsSection({ mm, projectId }: { mm: ManageMembers; projectId: string }) {
   const { canManageOrganizations, organizationsQuery, organizationsBySlot } = mm;
+  // The server takes the access choice from the super admin only.
+  const chooses = useAuthStore((s) => s.user?.companyRole === 'super_admin');
   return (
     <div className="pt-2 border-t border-base-600 space-y-4">
       <div className="field-label">Project organizations</div>
       <p className="text-xs text-ink-500">
-        Configure the 5 stakeholder slots shown on every RFI’s header and exported PDF: name, reference,
-        contact, and logo. Requires the 'Manage team' permission on this project.
+        Each company on this project: name, reference, contact and logo. Outside companies reach only the
+        modules chosen under Module access. Requires the 'Manage team' permission on this project.
       </p>
       {!canManageOrganizations && (
         <p className="text-sm text-ink-500">You don't have permission to view or edit this project's organizations.</p>
@@ -29,6 +33,7 @@ export function ProjectOrganizationsSection({ mm, projectId }: { mm: ManageMembe
               slot={slot}
               org={organizationsBySlot.get(slot)}
               canEdit={canManageOrganizations}
+              chooses={chooses}
             />
           ))}
         </div>
@@ -44,18 +49,20 @@ export function ProjectOrganizationsSection({ mm, projectId }: { mm: ManageMembe
 // autosaving on blur. The logo, however, uploads immediately on file pick
 // (EditProjectModal's pattern), independent of the row's Save button.
 function OrganizationRow({
-  projectId, slot, org, canEdit,
+  projectId, slot, org, canEdit, chooses,
 }: {
   projectId: string;
   slot: ProjectOrganizationSlot;
   org?: ProjectOrganization;
   canEdit: boolean;
+  chooses: boolean;
 }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(org?.name ?? '');
   const [orgRef, setOrgRef] = useState(org?.orgRef ?? '');
   const [contactName, setContactName] = useState(org?.contactName ?? '');
   const [contactEmail, setContactEmail] = useState(org?.contactEmail ?? '');
+  const [showAccess, setShowAccess] = useState(false);
 
   // Re-sync the local buffer whenever the server row changes (e.g. after a
   // save, or the modal re-fetches): same pattern RfiDetailPage uses to
@@ -78,7 +85,8 @@ function OrganizationRow({
       contactName: contactName || undefined,
       contactEmail: contactEmail || undefined,
     }),
-    onSuccess: invalidate,
+    // A company just added: ask straight away what it may reach.
+    onSuccess: () => { if (!org?.name) setShowAccess(true); invalidate(); },
   });
 
   const logoMutation = useMutation({
@@ -156,6 +164,14 @@ function OrganizationRow({
           </div>
           {saveMutation.isError && <p className="field-error">{apiErrorMessage(saveMutation.error)}</p>}
           {logoMutation.isError && <p className="field-error">{apiErrorMessage(logoMutation.error)}</p>}
+          {chooses && slot !== 'main_contractor' && (
+            <>
+              <button type="button" aria-expanded={showAccess} onClick={() => setShowAccess((v) => !v)} className="text-xs text-blueprint hover:text-blueprint-hover">
+                {showAccess ? 'Hide module access' : 'Module access'}
+              </button>
+              {showAccess && <ModuleAccessPicker projectId={projectId} slot={slot} saved={org?.moduleAccess} />}
+            </>
+          )}
         </div>
 
         {canEdit && dirty && (

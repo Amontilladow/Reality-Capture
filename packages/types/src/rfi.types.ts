@@ -105,9 +105,13 @@ export const PROJECT_ORGANIZATION_SLOTS = [
   'main_contractor',
   'subcontractor',
   'supervision',
+  'cost_consultant',
 ] as const;
 
 export type ProjectOrganizationSlot = typeof PROJECT_ORGANIZATION_SLOTS[number];
+
+/** The parties printed in an RFI's header; the cost consultant takes no part in RFIs. */
+export const RFI_HEADER_SLOTS: readonly ProjectOrganizationSlot[] = PROJECT_ORGANIZATION_SLOTS.filter((s) => s !== 'cost_consultant');
 
 export const PROJECT_ORGANIZATION_SLOT_LABELS: Record<ProjectOrganizationSlot, string> = {
   client: 'Client',
@@ -116,6 +120,7 @@ export const PROJECT_ORGANIZATION_SLOT_LABELS: Record<ProjectOrganizationSlot, s
   main_contractor: 'Main Contractor',
   subcontractor: 'Subcontractor',
   supervision: 'Supervision Consultant',
+  cost_consultant: 'Cost Consultant',
 };
 
 // rfi_attachments.kind; which side of the record the file belongs to.

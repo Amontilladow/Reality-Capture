@@ -19,6 +19,8 @@ Newest first. Add one entry here in the same change that raises the ceiling or r
 
 | No. | Migration | Change | Release |
 | --- | --- | --- | --- |
+| 153 | external_module_access | Additive: one nullable JSONB column on project_organizations; four slot CHECK constraints re-created with cost_consultant. | Applies only when the owner approves the merge. |
+| 152 | project_quantity_surveyor_titles | Additive: two new company_role_enum values. | With 153. |
 | 128 | site_drawing_packages | Additive: two new tables with forced tenant RLS, site_drawing_package_categories and site_drawing_packages (optional name and category per upload); no existing row, column or table changed. Rollback: `docs/security/rollback/128_down.sql`. | 1 Jan 2027, owner's word ("Release migration 128"); runs in the deploy that merges this change. |
 | 150 | model_delete_indexes | Additive: three indexes, on bim_element_materials, document_links and capture_element_links, so that deleting a BIM model no longer reads those tables in full for every element or material. No column or row changed. | The change that raised the ceiling to 150; runs in the deploy that merges it, so merging needs the owner's approval. |
 | 151 | camera_positioning | Additive: nullable columns on locations and captures, one new table survey_registrations with RLS. Rollback in the file header. | Pending the owner's approval: merging the branch is the release. |

@@ -12,6 +12,7 @@ export const projectKeys = {
   list: () => ['projects'] as const,
   picker: () => ['projects', 'picker'] as const,
   detail: (projectId: Id) => ['project', projectId] as const,
+  moduleAccess: (projectId: Id) => ['project-module-access', projectId] as const,
   myAccess: (projectId: Id) => ['project-my-access', projectId] as const,
   members: (projectId: Id) => ['members', projectId] as const,
   assignableMembers: (projectId: Id) => ['members', projectId, 'assignable'] as const,

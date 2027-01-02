@@ -1,3 +1,5 @@
+import type { ModuleAccess } from '@engineeringos/types';
+import { useOutsideAccess } from '../../lib/hooks/use-outside-access';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { GlobalSearch } from '../workspace/GlobalSearch';
@@ -93,6 +95,7 @@ export function AppShell() {
     enabled: !!menuProject.id,
   });
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
+  const outside = useOutsideAccess(menuProject.id);
   const ownerStatus = usePlatformOwnerStatus();
   const viewer: NavViewer = { owner: ownerStatus.data, toolboxRole: canUseToolboxByRole(user?.companyRole), isSuperAdmin, companyRole: user?.companyRole };
   const settingsGroup = settingsNavGroup(isSuperAdmin, intakeStatus.data?.enabled === true, ownerStatus.data?.isOwner === true);
@@ -169,7 +172,7 @@ export function AppShell() {
               {showProject ? (
                 <>
                   {!inProject && <p className="pl-2 mb-2 text-xs text-ink-500 truncate">Project pages open {menuProject.name}</p>}
-                  <NavTree groups={sidebarNav(viewer, isSubcontractor)} basePath={`/projects/${menuProject.id}`} />
+                  <NavTree groups={sidebarNav(viewer, isSubcontractor, outside)} basePath={`/projects/${menuProject.id}`} />
                 </>
               ) : (
                 <NavTree groups={companyNav(viewer)} basePath="/projects" />
@@ -213,6 +216,7 @@ export function AppShell() {
       <PhoneTabBar
         projectId={inProject ? params.projectId : undefined}
         subcontractor={isSubcontractor}
+        outside={outside}
         onMore={() => setMobileNavOpen(true)}
       />
 
@@ -254,11 +258,11 @@ export function HelpCard() {
 
 // Phones: the bottom tab bar (thumb reach, always visible; nav-config's
 // phoneTabs), plus "More" for the full menu drawer.
-function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string; subcontractor: boolean; onMore: () => void }) {
+function PhoneTabBar({ projectId, subcontractor, outside, onMore }: { projectId?: string; subcontractor: boolean; outside: ModuleAccess | null; onMore: () => void }) {
   const companyRole = useAuthStore((s) => s.user?.companyRole);
   const isSuperAdmin = companyRole === 'super_admin';
   const base = projectId ? `/projects/${projectId}` : '/projects';
-  const tabs = phoneTabs(projectId, subcontractor, isSuperAdmin, companyRole);
+  const tabs = phoneTabs(projectId, subcontractor, isSuperAdmin, companyRole, outside);
   const tabClass = (active: boolean) =>
     `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-ink-100 font-semibold [&>svg]:text-[rgb(var(--rc-nav-accent))]' : 'text-ink-500 hover:text-ink-100'}`;
   return (

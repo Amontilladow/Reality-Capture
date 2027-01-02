@@ -1,3 +1,4 @@
+import type { ExternalModule, ModuleAccess } from '@engineeringos/types';
 // The sidebar's destinations: which rows exist, in which sections and order, and which people see which of them.
 // Presentation only: every route checks access again and the API re-authorises every request.
 import aAperture from 'react-useanimations/lib/aperture';
@@ -194,11 +195,30 @@ export function projectNav(viewer: NavViewer, subcontractor: boolean): NavGroup[
   return forDepartment(forViewer(withReality, viewer), departmentOf(viewer.companyRole));
 }
 
+// An outside party (client, consultant, subcontractor) is offered only what the super admin gave their company.
+const OUTSIDE_ITEMS: Array<NavItem & { module: ExternalModule }> = [
+  { module: 'rfis', to: 'rfis', label: 'RFIs', icon: IconQuestion },
+  { module: 'drawings', to: 'drawings', label: 'Floor plans', icon: IconDrawingStack },
+  { module: 'documents', to: 'site-drawings', label: 'Projects Documents Hub', icon: IconDrawingStack },
+  { module: 'issues', to: 'issues', label: 'Issues', icon: IconFlag },
+  { module: 'issues', to: 'snagging', label: 'Snagging', icon: IconTag },
+  { module: 'qaqc', to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
+  { module: 'submittals', to: 'submittals', label: 'Submittals', icon: IconCheckList },
+  { module: 'transmittals', to: 'transmittals', label: 'Transmittals', icon: IconMail },
+  { module: 'bim', to: 'bim', label: 'BIM models', icon: IconLayers },
+  { module: 'reports', to: 'progress-report', label: 'Reports', icon: IconTrending },
+];
+
+export function outsideItems(access: ModuleAccess): NavItem[] {
+  return OUTSIDE_ITEMS.filter((i) => (access[i.module] ?? 'none') !== 'none');
+}
+
 // Back to the project list, at the top of the menu wherever it shows a project's pages.
 const PROJECTS_ROW: NavGroup = { id: 'workspace', items: [{ to: '', href: '/projects', label: 'Projects', icon: IconGrid, end: true, anim: aGrid }] };
 
 /** The one menu, on every page: the project list, then the pages of the project in view (or the last one opened). */
-export function sidebarNav(viewer: NavViewer, subcontractor: boolean): NavGroup[] {
+export function sidebarNav(viewer: NavViewer, subcontractor: boolean, outside: ModuleAccess | null = null): NavGroup[] {
+  if (outside) return [PROJECTS_ROW, { id: 'shared', items: outsideItems(outside) }];
   return [PROJECTS_ROW, ...projectNav(viewer, subcontractor)];
 }
 
@@ -227,7 +247,8 @@ const DEPARTMENT_TABS: Record<string, NavItem> = {
 };
 
 /** Phones: the four places a site team goes most, as a bottom tab bar (the drawer's "More" holds the rest). */
-export function phoneTabs(projectId: string | undefined, subcontractor: boolean, isSuperAdmin: boolean, companyRole?: CompanyRole): NavItem[] {
+export function phoneTabs(projectId: string | undefined, subcontractor: boolean, isSuperAdmin: boolean, companyRole?: CompanyRole, outside: ModuleAccess | null = null): NavItem[] {
+  if (projectId && outside) return outsideItems(outside).slice(0, 4);
   const department = departmentOf(companyRole);
   const own = department && PHONE_TABS[department];
   if (projectId && !subcontractor && own) return own.map((to) => DEPARTMENT_TABS[to]);

@@ -275,6 +275,9 @@ export const COMPANY_ROLES = [
   'senior_fm_planning_engineer',
   'fm_planning_engineer',
   'fm_document_controller',
+  // The main contractor's own quantity surveyors (owner, 2 Jan 2027); the cost consultant's titles are separate.
+  'project_quantity_surveyor',
+  'senior_project_quantity_surveyor',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -392,6 +395,8 @@ export type ProjectRole = typeof PROJECT_ROLES[number];
 
 // Permission hierarchy: higher index = more access
 export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
+  project_quantity_surveyor: 25,
+  senior_project_quantity_surveyor: 25,
   super_admin: 100,
   company_admin: 90,
   technical_director: 80,
@@ -710,6 +715,8 @@ export type OrgCategory = typeof ORG_CATEGORIES[number];
 //  - client_representative: no match anywhere, and is the signup default
 //    for every new self-registered user -> 'view_only'.
 export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
+  project_quantity_surveyor: 'construction_team',
+  senior_project_quantity_surveyor: 'construction_team',
   super_admin: 'management', // moot in practice: super_admin bypasses the category matrix entirely, see OrgCategoryPermissionService
   company_admin: 'management',
   technical_director: 'engineering_team',
@@ -1166,7 +1173,7 @@ export interface RegisterDto {
 export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; roles: readonly CompanyRole[] }[] = [
   { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager', 'company_admin', 'it_manager', 'commercial_manager', 'super_admin'] },
   { id: 'engineering_manager', label: 'Engineering Management', roles: ['engineering_manager'] },
-  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'planning_manager', 'senior_planning_engineer', 'planning_engineer', 'senior_project_engineer', 'project_engineer', 'senior_noc_engineer', 'noc_engineer'] },
+  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'planning_manager', 'senior_planning_engineer', 'planning_engineer', 'senior_project_engineer', 'project_engineer', 'senior_noc_engineer', 'noc_engineer', 'senior_project_quantity_surveyor', 'project_quantity_surveyor'] },
   { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['senior_architect', 'architect', 'architectural_draftsman'] },
   { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['senior_civil_engineer', 'civil_engineer', 'senior_structural_engineer', 'structural_engineer', 'senior_geotechnical_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_draftsman'] },
   { id: 'eng_mep', label: 'Engineering – MEP', roles: ['senior_mechanical_engineer', 'mechanical_engineer', 'senior_mechanical_engineer_general', 'mechanical_engineer_general', 'senior_electrical_engineer', 'electrical_engineer', 'senior_plumbing_engineer', 'plumbing_engineer', 'senior_fire_fighting_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman'] },
@@ -1205,12 +1212,12 @@ export const SUBCONTRACTOR_COMPANY_ROLES: readonly CompanyRole[] = COMPANY_ROLES
 );
 
 /**
- * Outside consultants (PMC, lead design, supervision, structural checker) and subcontractors. NEXUS, FORMA and VYRA
- * are the main contractor's own tools (owner, 2 Jan 2027). The client and cost consultant teams are not listed: the
- * owner has not decided for the client, and quantity surveyor titles are shared with the contractor's own.
+ * Outside consultants (PMC, lead design, supervision, structural checker), subcontractors
+ * and the cost consultant are outside parties, and so is the client ('view_only' picker group): NEXUS, FORMA and VYRA
+ * are the main contractor's own tools (owner, 2 Jan 2027).
  */
 export const OUTSIDE_PARTY_ROLES: readonly CompanyRole[] = COMPANY_ROLE_PICKER_GROUPS
-  .filter((g) => /^(pmc|ldc|supervision|structural_checker|sub_.+)$/.test(g.id))
+  .filter((g) => /^(pmc|ldc|supervision|structural_checker|cost_consultant|view_only|sub_.+)$/.test(g.id))
   .flatMap((g) => g.roles);
 
 export const isOutsideParty = (role: CompanyRole | null | undefined): boolean => !!role && OUTSIDE_PARTY_ROLES.includes(role);

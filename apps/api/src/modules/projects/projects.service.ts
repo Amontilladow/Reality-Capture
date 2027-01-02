@@ -13,7 +13,7 @@ import type { AddMemberDto } from './dto/add-member.dto';
 import type { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
 import type { UpsertOrganizationDto } from './dto/upsert-organization.dto';
 import type { PaginationQuery, Project, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
-import { PROJECT_ORGANIZATION_SLOTS, fileExtensionOf } from '@engineeringos/types';
+import { EXTERNAL_MODULES, offeredLevels, type AccessLevel, type ExternalModule, PROJECT_ORGANIZATION_SLOTS, fileExtensionOf } from '@engineeringos/types';
 import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { generateSignupCode } from '../tenancy/tenancy.service';
@@ -298,6 +298,25 @@ export class ProjectsService {
 
     const urls = await this.storage.resolveUrls([row.logoStorageKey as string]);
     return { ...row, logoUrl: row.logoStorageKey ? urls.get(row.logoStorageKey as string) : undefined };
+  }
+
+  async setModuleAccess(companyId: string, projectId: string, slot: string, modules: Record<string, string>) {
+    this.assertValidSlot(slot);
+    if (slot === 'main_contractor') throw new BadRequestException('The main contractor is not limited by module.');
+    for (const [module, level] of Object.entries(modules)) {
+      const known = EXTERNAL_MODULES.some((m) => m.key === module);
+      if (!known || !offeredLevels(slot, module as ExternalModule).includes(level as AccessLevel)) {
+        throw new BadRequestException(`'${module}' cannot be set to '${level}' for this company.`);
+      }
+    }
+    await this.findOne(companyId, projectId);
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      INSERT INTO project_organizations (project_id, company_id, slot, module_access)
+      VALUES (${projectId}, ${companyId}, ${slot}, ${sql.json(modules)})
+      ON CONFLICT (project_id, slot) DO UPDATE SET module_access = ${sql.json(modules)}, updated_at = NOW()
+      RETURNING *
+    `);
+    return row;
   }
 
   // Mirrors getBrandingUploadUrl() exactly (jpg/jpeg/png only, 2MB max);

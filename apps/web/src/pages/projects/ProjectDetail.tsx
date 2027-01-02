@@ -1,3 +1,5 @@
+import { useOutsideAccess } from '../../lib/hooks/use-outside-access';
+import { outsideItems } from '../../components/layout/nav-config';
 import { useRef, useState } from 'react';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useParams, Link, Navigate } from 'react-router-dom';
@@ -79,7 +81,8 @@ export default function ProjectDetail() {
   // one list of what needs attention. Everything else (activity, BIM,
   // buildings and captures, project details) is folded. Creating records,
   // the calendar and personal notes live on their own pages, never here.
-  const overviewEnabled = Boolean(projectId) && membersQuery.isSuccess && !isSubcontractor;
+  const outside = useOutsideAccess(projectId);
+  const overviewEnabled = Boolean(projectId) && membersQuery.isSuccess && !isSubcontractor && !outside;
   const brief = useProjectBriefing(projectId!, overviewEnabled);
   const activity = useRecentActivity(projectId!, overviewEnabled);
   // The figures and the attention list: one server-side aggregation.
@@ -106,7 +109,7 @@ export default function ProjectDetail() {
   const hierarchyQuery = useQuery({
     queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
-    enabled: Boolean(projectId) && !isSubcontractor,
+    enabled: Boolean(projectId) && !isSubcontractor && !outside,
   });
 
   const { enabled: reality } = useRealityCapture();
@@ -116,7 +119,7 @@ export default function ProjectDetail() {
     // Only fetch once something is actually selected; there is no
     // "browse everything" view here by design; an unfiltered fetch would
     // just be every capture in the project dumped on screen at once.
-    enabled: Boolean(projectId) && Boolean(selectedLocation) && !isSubcontractor,
+    enabled: Boolean(projectId) && Boolean(selectedLocation) && !isSubcontractor && !outside,
   });
 
   const allLocations = (hierarchyQuery.data ?? []).flatMap((b) =>
@@ -131,6 +134,12 @@ export default function ProjectDetail() {
 
   if (!projectId) return null;
   if (membersQuery.isLoading) return null;
+  if (outside) {
+    const [first] = outsideItems(outside);
+    return first
+      ? <Navigate to={`/projects/${projectId}/${first.to}`} replace />
+      : <p className="p-8 text-sm text-ink-500">Your company has not been given access to anything on this project yet. Ask the main contractor’s administrator.</p>;
+  }
   if (isSubcontractor) return <Navigate to={`/projects/${projectId}/rfis`} replace />;
 
   const project = projectQuery.data;

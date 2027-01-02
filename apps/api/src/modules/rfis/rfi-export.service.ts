@@ -9,7 +9,7 @@ import { downloadOptionalAsset } from '../storage/download-optional-asset';
 import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
 import { isThumbnailImage, resizeAttachmentThumbnail } from '../../common/pdf/attachment-thumbnail';
 import {
-  RFI_DISCIPLINE_LABELS, RFI_DOCUMENT_TYPE_LABELS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
+  RFI_DISCIPLINE_LABELS, RFI_DOCUMENT_TYPE_LABELS, RFI_HEADER_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type Project, type ProjectOrganizationSlot, type RfiDiscipline, type RfiDocumentType,
 } from '@engineeringos/types';
 import { errorMessage } from '../../common/exceptions/error-message';
@@ -266,7 +266,7 @@ export class RfiExportService {
     ]);
     const orgsBySlot = new Map(organizations.map(o => [o.slot, o]));
     const orgLogos = await Promise.all(
-      PROJECT_ORGANIZATION_SLOTS.map(async (slot) => {
+      RFI_HEADER_SLOTS.map(async (slot) => {
         const org = orgsBySlot.get(slot);
         const key = org?.logoStorageKey;
         return {
