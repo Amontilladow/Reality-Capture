@@ -1205,6 +1205,17 @@ export const SUBCONTRACTOR_COMPANY_ROLES: readonly CompanyRole[] = COMPANY_ROLES
 );
 
 /**
+ * Outside consultants (PMC, lead design, supervision, structural checker) and subcontractors. NEXUS, FORMA and VYRA
+ * are the main contractor's own tools (owner, 2 Jan 2027). The client and cost consultant teams are not listed: the
+ * owner has not decided for the client, and quantity surveyor titles are shared with the contractor's own.
+ */
+export const OUTSIDE_PARTY_ROLES: readonly CompanyRole[] = COMPANY_ROLE_PICKER_GROUPS
+  .filter((g) => /^(pmc|ldc|supervision|structural_checker|sub_.+)$/.test(g.id))
+  .flatMap((g) => g.roles);
+
+export const isOutsideParty = (role: CompanyRole | null | undefined): boolean => !!role && OUTSIDE_PARTY_ROLES.includes(role);
+
+/**
  * Task delegation: Draftsmen and BIM Modelers (every discipline, contractor or subcontractor side) receive tasks but
  * cannot assign them to other people. Every other position can.
  */

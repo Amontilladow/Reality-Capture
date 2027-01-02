@@ -1,4 +1,4 @@
-import type { CompanyRole } from './user.types';
+import { OUTSIDE_PARTY_ROLES, type CompanyRole } from './user.types';
 
 /**
  * The write actions a project screen can offer. GET /projects/:projectId/my-access answers which of them the server
@@ -24,11 +24,11 @@ export type ProjectCapabilities = Record<ProjectCapability, boolean>;
 /**
  * Company titles that may not do this, whatever their project role or grants say (owner, 31 Dec 2026): a Project
  * Manager or Project Director neither creates RFIs nor adds site captures, even as Project Lead. Evidence photos on
- * issues and QA/QC records are not site captures.
+ * issues and QA/QC records are not site captures. Outside parties add none: site capture is VYRA's work.
  */
 export const ROLES_REFUSED: Partial<Record<ProjectCapability, readonly CompanyRole[]>> = {
   rfisCreate: ['project_manager', 'project_director'],
-  capturesCreate: ['project_manager', 'project_director', 'construction_manager'],
+  capturesCreate: ['project_manager', 'project_director', 'construction_manager', ...OUTSIDE_PARTY_ROLES],
 };
 
 export const isRoleRefused = (role: CompanyRole, capability: ProjectCapability): boolean =>
