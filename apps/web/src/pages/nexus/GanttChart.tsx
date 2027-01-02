@@ -45,7 +45,7 @@ export default function GanttChart({ activities, relationships, dayWidth, dataDa
           </div>
         ))}
       </div>
-      <div className="min-w-0 flex-1 overflow-x-auto">
+      <div tabIndex={0} className="min-w-0 flex-1 overflow-x-auto">
         <svg width={width} height={height} role="img" aria-label="Gantt chart">
           {months.map((m, i) => (
             <g key={m.x}>

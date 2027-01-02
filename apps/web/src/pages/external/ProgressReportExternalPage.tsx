@@ -47,7 +47,7 @@ export default function ProgressReportExternalPage() {
   useDocumentTitle(report ? `Progress Report: ${report.project.name}` : undefined);
 
   return (
-    <div className="min-h-screen flex flex-col items-center px-4 py-10">
+    <main className="min-h-screen flex flex-col items-center px-4 py-10">
       <div className="fixed top-4 right-4 z-10">
         <ThemeToggle />
       </div>
@@ -62,7 +62,7 @@ export default function ProgressReportExternalPage() {
         )}
 
         {reportQuery.isError && (
-          <div className="panel tick-frame p-8 text-center text-sm text-danger">{apiErrorMessage(reportQuery.error)}</div>
+          <><h1 className="sr-only">This link does not work</h1><div className="panel tick-frame p-8 text-center text-sm text-danger">{apiErrorMessage(reportQuery.error)}</div></>
         )}
 
         {report && (
@@ -128,6 +128,6 @@ export default function ProgressReportExternalPage() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

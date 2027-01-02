@@ -53,44 +53,50 @@ export function MiniCalendar({
         </button>
       </div>
       <div role="grid" aria-label={title} className="grid grid-cols-7 gap-0 text-center">
-        {WEEKDAYS.map((d) => (
-          <div key={d} role="columnheader" className="pb-2 text-eyebrow font-medium uppercase text-ink-500">{d.slice(0, view === 'month' ? 2 : 3)}</div>
+        <div role="row" className="contents">
+          {WEEKDAYS.map((d) => (
+            <div key={d} role="columnheader" className="pb-2 text-eyebrow font-medium uppercase text-ink-500">{d.slice(0, view === 'month' ? 2 : 3)}</div>
+          ))}
+        </div>
+        {Array.from({ length: days.length / 7 }, (_, week) => (
+          <div key={week} role="row" className="contents">
+            {days.slice(week * 7, week * 7 + 7).map((date) => {
+              const inMonth = view === 'week' || Number(date.slice(5, 7)) === m;
+              const isToday = date === today;
+              const isSelected = date === selected;
+              const mark = marks.get(date);
+              return (
+                <button
+                  key={date}
+                  type="button"
+                  role="gridcell"
+                  aria-selected={isSelected}
+                  aria-current={isToday ? 'date' : undefined}
+                  aria-label={`${fmt(date, { weekday: 'long', day: 'numeric', month: 'long' })}${mark ? `, ${mark.open} open${mark.overdue ? ', overdue items' : ''}` : ''}`}
+                  onClick={() => onSelect(date)}
+                  className="group h-10 flex flex-col items-center justify-center gap-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint/60"
+                >
+                  <span
+                    className={`w-8 h-8 grid place-items-center rounded-full text-sm tabular-nums transition-colors ${
+                      isSelected
+                        ? 'bg-signal text-on-signal font-semibold'
+                        : isToday
+                          ? 'ring-2 ring-blueprint text-ink-100 font-semibold'
+                          : inMonth
+                            ? 'text-ink-100 group-hover:bg-ink-100/10'
+                            : 'text-ink-500/60 group-hover:bg-ink-100/5'
+                    }`}
+                  >
+                    {Number(date.slice(8))}
+                  </span>
+                  <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${
+                    !mark ? 'bg-transparent' : mark.open > 0 ? (mark.overdue ? 'bg-danger' : 'bg-ink-300') : mark.done > 0 ? 'bg-ok' : 'bg-transparent'
+                  }`} />
+                </button>
+              );
+            })}
+          </div>
         ))}
-        {days.map((date) => {
-          const inMonth = view === 'week' || Number(date.slice(5, 7)) === m;
-          const isToday = date === today;
-          const isSelected = date === selected;
-          const mark = marks.get(date);
-          return (
-            <button
-              key={date}
-              type="button"
-              role="gridcell"
-              aria-selected={isSelected}
-              aria-current={isToday ? 'date' : undefined}
-              aria-label={`${fmt(date, { weekday: 'long', day: 'numeric', month: 'long' })}${mark ? `, ${mark.open} open${mark.overdue ? ', overdue items' : ''}` : ''}`}
-              onClick={() => onSelect(date)}
-              className="group h-10 flex flex-col items-center justify-center gap-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint/60"
-            >
-              <span
-                className={`w-8 h-8 grid place-items-center rounded-full text-sm tabular-nums transition-colors ${
-                  isSelected
-                    ? 'bg-signal text-on-signal font-semibold'
-                    : isToday
-                      ? 'ring-2 ring-blueprint text-ink-100 font-semibold'
-                      : inMonth
-                        ? 'text-ink-100 group-hover:bg-ink-100/10'
-                        : 'text-ink-500/60 group-hover:bg-ink-100/5'
-                }`}
-              >
-                {Number(date.slice(8))}
-              </span>
-              <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${
-                !mark ? 'bg-transparent' : mark.open > 0 ? (mark.overdue ? 'bg-danger' : 'bg-ink-300') : mark.done > 0 ? 'bg-ok' : 'bg-transparent'
-              }`} />
-            </button>
-          );
-        })}
       </div>
     </div>
   );

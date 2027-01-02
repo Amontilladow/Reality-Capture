@@ -251,7 +251,6 @@ export default function BuildLensPage() {
 
       <div className="p-4 sm:p-6 space-y-4 max-w-3xl">
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-ink-500">See the project evolve.</p>
           {!isEmpty && !isLoading && (
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-xs text-ink-500 mr-2 font-medium">Sort</span>
@@ -301,7 +300,7 @@ export default function BuildLensPage() {
             {(hierarchyQuery.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </SelectField>
           <SelectField label="Floor" value={levelId} disabled={!buildingId} onChange={(e) => { setLevelId(e.target.value); setSelectedLocationIds(new Set()); }}>
-            <option value="">{buildingId ? 'All floors' : 'Pick a building first'}</option>
+            <option value="">{buildingId ? 'All floors' : 'Pick a building'}</option>
             {((hierarchyQuery.data ?? []).find((b) => b.id === buildingId)?.levels ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </SelectField>
           <Input label="From" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setSelectedLocationIds(new Set()); }} />

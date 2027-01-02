@@ -268,7 +268,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
                 onChange={(e) => setLevelFilter(e.target.value)}
                 disabled={!buildingFilter}
               >
-                <option value="">{buildingFilter ? 'All levels' : 'Pick a building first'}</option>
+                <option value="">{buildingFilter ? 'All levels' : 'Pick a building'}</option>
                 {levelOptionsForFilter.map((l) => (
                   <option key={l.id} value={l.id}>{l.name}</option>
                 ))}

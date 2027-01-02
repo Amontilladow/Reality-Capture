@@ -148,6 +148,7 @@ export function RiskRegisterTable({
                 <th className="px-4 py-2 font-medium w-8">
                   <input
                     type="checkbox"
+                    aria-label="Select all risks shown"
                     checked={pageRows.length > 0 && pageRows.every((r) => selectedIds.has(r.id))}
                     onChange={() => onToggleSelectAll(pageRows.map((r) => r.id))}
                   />
@@ -171,7 +172,7 @@ export function RiskRegisterTable({
                 return (
                   <tr key={r.id} onClick={() => onSelectRisk(r.id)} className="border-b border-base-700/60 last:border-0 cursor-pointer hover:bg-base-700">
                     <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" checked={selectedIds.has(r.id)} onChange={() => onToggleSelect(r.id)} />
+                      <input type="checkbox" aria-label={`Select ${riskRef(r)}`} checked={selectedIds.has(r.id)} onChange={() => onToggleSelect(r.id)} />
                     </td>
                     <td className="px-4 py-2 text-xs font-mono text-ink-500 whitespace-nowrap">{riskRef(r)}</td>
                     <td className="px-4 py-2 max-w-xs">

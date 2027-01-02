@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { StatTile } from '../../components/ui/StatTile';
 import { StatusBadge, Badge } from '../../components/ui/Badge';
-import { Tabs } from '../../components/ui/Tabs';
+import { TabPanel, Tabs } from '../../components/ui/Tabs';
 import { Alert } from '../../components/ui/Alert';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
@@ -352,7 +352,9 @@ export default function WebsiteAdminPage() {
           active={tab}
           onChange={(k) => setParams(k === 'status' ? { tab: 'status' } : {}, { replace: true })}
         />
-        {tab === 'demo' ? (demos.isLoading ? <p className="text-sm text-ink-500">Loading…</p> : <DemoRequestsTab items={items} focusId={focusId} />) : <StatusTab />}
+        <TabPanel tabKey={tab} active={tab}>
+          {tab === 'demo' ? (demos.isLoading ? <p className="text-sm text-ink-500">Loading…</p> : <DemoRequestsTab items={items} focusId={focusId} />) : <StatusTab />}
+        </TabPanel>
       </div>
     </div>
   );

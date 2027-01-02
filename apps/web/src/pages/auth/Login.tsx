@@ -64,7 +64,7 @@ export default function Login() {
           placeholder="••••••••"
           error={errors.password?.message}
           labelAddon={
-            <Link to="/forgot-password" className="inline-flex items-center min-h-6 text-xs text-blueprint hover:text-blueprint-hover">
+            <Link to="/forgot-password" className="inline-flex items-center min-h-8 -my-2 text-xs text-blueprint hover:text-blueprint-hover">
               Forgot password?
             </Link>
           }

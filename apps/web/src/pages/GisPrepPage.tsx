@@ -449,13 +449,13 @@ export default function GisPrepPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-ink-500 border-b border-base-600">
-                {selecting && <th className="px-4 py-2 font-medium w-8"></th>}
+                {selecting && <th className="px-4 py-2 font-medium w-8"><span className="sr-only">Select</span></th>}
                 <th className="px-4 py-2 font-medium">Drawing</th>
                 <th className="px-4 py-2 font-medium">Profile</th>
                 <th className="px-4 py-2 font-medium">Status</th>
                 <th className="px-4 py-2 font-medium">Errors / warnings / decisions</th>
                 <th className="px-4 py-2 font-medium">Created</th>
-                <th className="px-4 py-2 font-medium"></th>
+                <th className="px-4 py-2 font-medium"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>

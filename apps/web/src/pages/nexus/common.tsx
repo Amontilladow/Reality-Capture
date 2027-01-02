@@ -51,9 +51,9 @@ export const Note = ({ children }: { children: ReactNode }) => <p className="tex
 
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} className="overflow-x-auto">
       <table className="w-full text-sm tabular-nums">
-        <thead><tr>{head.map((h) => <th key={h} scope="col" className="px-2 py-2 text-left text-xs font-semibold text-ink-500 whitespace-nowrap">{h}</th>)}</tr></thead>
+        <thead><tr>{head.map((h) => <th key={h} scope="col" className="px-2 py-2 text-left text-xs font-semibold text-ink-500 whitespace-nowrap">{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
         <tbody className="[&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_tr]:border-t [&_tr]:border-base-600/60">{children}</tbody>
       </table>
     </div>

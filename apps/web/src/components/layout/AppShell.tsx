@@ -110,7 +110,7 @@ export function AppShell() {
 
       {/* Solid and layered above the page (no backdrop-blur: a filter would
           trap fixed-position descendants inside this 56px bar). */}
-      <div className="relative z-30 h-14 flex md:hidden items-center gap-2 px-4 border-b border-ink-100/10 bg-base-900 shrink-0">
+      <header className="relative z-30 h-14 flex md:hidden items-center gap-2 px-4 border-b border-ink-100/10 bg-base-900 shrink-0">
         <button
           onClick={() => setMobileNavOpen(true)}
           aria-label="Open navigation menu"
@@ -125,7 +125,7 @@ export function AppShell() {
         <NotificationBell />
         {!outsideAccount && <MessagesBell />}
         <ThemeToggle />
-      </div>
+      </header>
 
       {mobileNavOpen && (
         <div
@@ -172,7 +172,7 @@ export function AppShell() {
             <nav aria-label="Main" className="nav-scroll flex-1 min-h-64 overflow-y-auto -mx-2 px-2 pb-4">
               {showProject ? (
                 <>
-                  {!inProject && <p className="pl-2 mb-2 text-xs text-ink-500 truncate">Project pages open {menuProject.name}</p>}
+                  {!inProject && <p className="pl-2 mb-2 text-xs text-ink-500 break-words">Project pages open {menuProject.name}</p>}
                   <NavTree groups={sidebarNav(viewer, isSubcontractor, outside)} basePath={`/projects/${menuProject.id}`} />
                 </>
               ) : (
@@ -361,7 +361,7 @@ function NavTree({ groups, basePath }: { groups: NavGroup[]; basePath: string })
                     className={({ isActive }) => `nav-child ${isActive ? 'nav-pill-active' : ''}`}
                   >
                     <span aria-hidden="true" className="nav-dot" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="min-w-0 leading-tight">{item.label}</span>
                   </NavLink>
                 ))}
               </div>

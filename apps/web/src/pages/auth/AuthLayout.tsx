@@ -14,7 +14,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
   useDocumentTitle(title);
 
   return (
-    <div className="min-h-screen p-4 sm:p-6 lg:grid lg:grid-cols-2 lg:gap-6">
+    <main className="min-h-screen p-4 sm:p-6 lg:grid lg:grid-cols-2 lg:gap-6">
       <div className="min-h-[calc(100vh-1.5rem)] sm:min-h-[calc(100vh-2.5rem)] flex flex-col px-4 py-4 sm:px-8 sm:py-6">
         <div className="flex items-center justify-between">
           <BrandLockup />
@@ -35,6 +35,6 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
       </div>
 
       <BrandPanel className="hidden lg:block" />
-    </div>
+    </main>
   );
 }

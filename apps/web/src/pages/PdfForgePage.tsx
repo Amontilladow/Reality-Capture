@@ -209,7 +209,7 @@ export default function PdfForgePage() {
       />
       <div className="p-4 sm:p-6 flex flex-col items-center">
         <div className="w-full max-w-5xl flex flex-col gap-4">
-          {status.isError && <Alert tone="danger" title="Peditor could not be reached">{apiErrorMessage(status.error)}</Alert>}
+          {status.isError && <Alert tone="danger">{apiErrorMessage(status.error)}</Alert>}
           {unavailable && <Alert tone="warning" title="Peditor is not installed yet">It is being set up on the server. Please try again after the next update.</Alert>}
           {error && <Alert tone="danger" title="Not done" onDismiss={() => setError('')}>{error}</Alert>}
           {notice && !error && <Alert tone="success" onDismiss={() => setNotice('')}>{notice}</Alert>}

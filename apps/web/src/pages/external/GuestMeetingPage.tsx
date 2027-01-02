@@ -30,7 +30,7 @@ export default function GuestMeetingPage() {
   const valid = name.trim().length >= 2;
 
   return (
-    <div className="min-h-screen bg-base-950 flex flex-col items-center px-4 py-6">
+    <main className="min-h-screen bg-base-950 flex flex-col items-center px-4 py-6">
       <div className="fixed top-4 right-4 z-10"><ThemeToggle /></div>
       <div className={`w-full space-y-4 ${entered ? 'max-w-6xl' : 'max-w-lg pt-4'}`}>
         <div className="flex items-center gap-2 justify-center">
@@ -38,7 +38,7 @@ export default function GuestMeetingPage() {
           <div className="leading-tight"><div className="text-base font-semibold text-ink-100">Meeting invitation</div><div className="text-xs text-ink-500">by <Wordmark /></div></div>
         </div>
         {info.isLoading && <p className="text-sm text-ink-500 text-center">Opening…</p>}
-        {info.isError && <div className="panel p-4 text-sm text-danger" role="alert">{apiErrorMessage(info.error)}</div>}
+        {info.isError && <><h1 className="sr-only">This link does not work</h1><div className="panel p-4 text-sm text-danger" role="alert">{apiErrorMessage(info.error)}</div></>}
         {info.data && !info.data.available && <div className="panel p-4 text-sm text-warn" role="status">Video meetings are not available right now. Please try again later.</div>}
         {info.data && info.data.available && (
           <JoinPanel
@@ -62,6 +62,6 @@ export default function GuestMeetingPage() {
           </JoinPanel>
         )}
       </div>
-    </div>
+    </main>
   );
 }

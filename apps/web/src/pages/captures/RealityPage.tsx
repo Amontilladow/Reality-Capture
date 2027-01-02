@@ -453,7 +453,7 @@ export default function RealityPage() {
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-base-600 text-xs">
-                    <span className="font-semibold truncate">{capture.title || 'Untitled capture'}</span>
+                    <span className="font-semibold break-words min-w-0">{capture.title || 'Untitled capture'}</span>
                     <span className="text-ink-500">{TYPE[capture.captureType]} · {new Date(capture.capturedAt).toLocaleString('en-GB', DATE)}{capture.capturedByName ? ` · ${capture.capturedByName}` : ''}{capture.phase ? ` · ${capture.phase.replace(/_/g, ' ')}` : ''}</span>
                     {is360 && others.length > 0 && (
                       <Listbox aria-label="Compare with another date" className="field-input !py-2 !text-xs w-auto" value={other?.id ?? ''}

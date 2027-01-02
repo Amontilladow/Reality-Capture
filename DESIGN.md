@@ -23,7 +23,7 @@ Direction 1, "Futuristic Modern Bold", approved on 20 Dec 2026.
 2. **M4OS Red** `#C8102E` (`signal`) fills the one primary action on a screen.
 3. **M4OS Gold** `#F4B400` is the interactive accent in dark mode and the focus ring. In light mode the accent and ring use a deeper gold so they keep 3:1 contrast on white.
 4. Status colours (`ok`, `warn`, `danger`, `high`) mean state only. Amber `warn` stays visibly apart from brand gold.
-5. Always use a token (`bg-base-800`, `text-ink-300`, `text-signal`), never a literal hex value, so light and dark themes both work. The theme follows the device unless the user picks one; `data-theme` on `<html>` records the choice.
+5. Always use a token (`bg-base-800`, `text-ink-300`, `text-signal`), never a literal hex value, so light and dark themes both work. Dark is the default and light is the user's choice; `data-theme` on `<html>` records the choice.
 
 ## 3. Type
 

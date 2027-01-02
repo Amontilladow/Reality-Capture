@@ -159,6 +159,7 @@ export default function BimModelsPageClassic() {
               <div className="flex items-center gap-4 flex-1 min-w-0">
                 <input
                   type="checkbox"
+                  aria-label={`Select ${model.name}`}
                   checked={selectedIds.has(model.id)}
                   onChange={() => setSelectedIds((prev) => {
                     const next = new Set(prev);

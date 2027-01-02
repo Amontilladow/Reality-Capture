@@ -55,7 +55,7 @@ function ProfileName({ name, role }: { name: string; role?: string }) {
     <div className="flex flex-wrap items-center gap-x-2 min-w-0">
       <span className="max-w-full text-lg font-semibold text-ink-100 truncate">{name}</span>
       {role && (
-        <span className="shrink-0 px-2 rounded-md bg-blueprint/15 text-blueprint ring-1 ring-inset ring-blueprint/30 text-eyebrow leading-5 font-semibold uppercase tracking-wider">
+        <span className="shrink-0 px-2 rounded-md bg-blueprint/15 text-ink-100 ring-1 ring-inset ring-blueprint/30 text-eyebrow leading-5 font-semibold uppercase tracking-wider">
           {role}
         </span>
       )}

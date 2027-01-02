@@ -264,7 +264,7 @@ export function StickyNotes() {
             <ul className="mt-2 space-y-2">
               {done.slice(0, 20).map((n) => (
                 <li key={n.id} className="flex items-center justify-between gap-4 text-sm text-ink-500">
-                  <span className="line-through truncate">{n.title}</span>
+                  <span className="line-through break-words min-w-0">{n.title}</span>
                   <button type="button" onClick={() => patch.mutate({ id: n.id, body: { status: 'todo' } })} className="text-xs font-medium text-blueprint hover:text-blueprint-hover shrink-0" aria-label={`Restore ${n.title}`}>Restore</button>
                 </li>
               ))}

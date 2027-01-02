@@ -68,7 +68,7 @@ export function LiveActivityFeed({ projectId, limit = 6, className = '' }: { pro
           ))}
         </ul>
       )}
-      <Link to="/notifications" className="mt-4 inline-block text-sm font-medium text-blueprint hover:text-blueprint-hover">See all activity</Link>
+      <Link to="/notifications" className="mt-2 inline-block py-2 text-sm font-medium text-blueprint hover:text-blueprint-hover">See all activity</Link>
     </section>
   );
 }
