@@ -34,7 +34,7 @@ pnpm --filter api db:migrate
 ADMIN=postgres://postgres:postgres@localhost:55432/rc_test
 APP=postgres://app_user:postgres@localhost:55432/rc_test
 export DRAWING_DB_TEST_URL=$ADMIN
-for s in REQ MAIL INVITE AUTHZ SUB NEXUS; do export ${s}_PG_URL=$APP ${s}_PG_ADMIN_URL=$ADMIN; done
+for s in REQ MAIL INVITE AUTHZ SUB NEXUS AMNEX; do export ${s}_PG_URL=$APP ${s}_PG_ADMIN_URL=$ADMIN; done
 
 pnpm --filter api exec jest --runInBand --testPathPattern '\.(db|pg)\.spec\.ts$'
 pnpm --filter ifc-service exec jest --runInBand --testPathPattern '\.db\.spec\.ts$'
@@ -73,7 +73,7 @@ it('lets a member read the project', async () => {
 |---|---|
 | `auth`, `roles`, `project-access` | Sign-in, tokens, what each role may do, access changes during an open session |
 | `routes` | Every documented API route: needs a sign-in, refuses non-members, shows no records of another project or company, answers a bad id without a server error |
-| `documents-hub`, `ifc-import`, `nexus`, `issues-tasks` | One workflow each, from start to end |
+| `documents-hub`, `ifc-import`, `nexus`, `issues-tasks`, `amnex` | One workflow each, from start to end |
 
 `seed.sql` lists the people and projects. Pick the person whose role fits the case rather than adding one.
 

@@ -278,6 +278,11 @@ export const COMPANY_ROLES = [
   // The main contractor's own quantity surveyors (owner, 2 Jan 2027); the cost consultant's titles are separate.
   'project_quantity_surveyor',
   'senior_project_quantity_surveyor',
+  // The main contractor's own HSE team (AMNEX); the consultants' HSE titles are separate.
+  'hse_manager',
+  'senior_hse_engineer',
+  'hse_engineer',
+  'hse_officer',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -397,6 +402,10 @@ export type ProjectRole = typeof PROJECT_ROLES[number];
 export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   project_quantity_surveyor: 25,
   senior_project_quantity_surveyor: 25,
+  hse_manager: 25,
+  senior_hse_engineer: 25,
+  hse_engineer: 25,
+  hse_officer: 25,
   super_admin: 100,
   company_admin: 90,
   technical_director: 80,
@@ -717,6 +726,10 @@ export type OrgCategory = typeof ORG_CATEGORIES[number];
 export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   project_quantity_surveyor: 'construction_team',
   senior_project_quantity_surveyor: 'construction_team',
+  hse_manager: 'construction_team',
+  senior_hse_engineer: 'construction_team',
+  hse_engineer: 'construction_team',
+  hse_officer: 'construction_team',
   super_admin: 'management', // moot in practice: super_admin bypasses the category matrix entirely, see OrgCategoryPermissionService
   company_admin: 'management',
   technical_director: 'engineering_team',
@@ -1173,7 +1186,7 @@ export interface RegisterDto {
 export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; roles: readonly CompanyRole[] }[] = [
   { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager', 'company_admin', 'it_manager', 'commercial_manager', 'super_admin'] },
   { id: 'engineering_manager', label: 'Engineering Management', roles: ['engineering_manager'] },
-  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'planning_manager', 'senior_planning_engineer', 'planning_engineer', 'senior_project_engineer', 'project_engineer', 'senior_noc_engineer', 'noc_engineer', 'senior_project_quantity_surveyor', 'project_quantity_surveyor'] },
+  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'planning_manager', 'senior_planning_engineer', 'planning_engineer', 'senior_project_engineer', 'project_engineer', 'senior_noc_engineer', 'noc_engineer', 'senior_project_quantity_surveyor', 'project_quantity_surveyor', 'hse_manager', 'senior_hse_engineer', 'hse_engineer', 'hse_officer'] },
   { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['senior_architect', 'architect', 'architectural_draftsman'] },
   { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['senior_civil_engineer', 'civil_engineer', 'senior_structural_engineer', 'structural_engineer', 'senior_geotechnical_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_draftsman'] },
   { id: 'eng_mep', label: 'Engineering – MEP', roles: ['senior_mechanical_engineer', 'mechanical_engineer', 'senior_mechanical_engineer_general', 'mechanical_engineer_general', 'senior_electrical_engineer', 'electrical_engineer', 'senior_plumbing_engineer', 'plumbing_engineer', 'senior_fire_fighting_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman'] },

@@ -445,6 +445,18 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   quantity_surveyor: [
     'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
   ],
+  hse_manager: [
+    'creating-an-issue', 'understanding-qa-inspections', 'opening-a-floor-plan',
+  ],
+  senior_hse_engineer: [
+    'creating-an-issue', 'understanding-qa-inspections', 'opening-a-floor-plan',
+  ],
+  hse_engineer: [
+    'creating-an-issue', 'understanding-qa-inspections', 'opening-a-floor-plan',
+  ],
+  hse_officer: [
+    'creating-an-issue', 'understanding-qa-inspections', 'opening-a-floor-plan',
+  ],
   project_quantity_surveyor: [
     'inviting-users', 'creating-an-rfi', 'opening-reports',
     'understanding-the-project-dashboard', 'creating-a-transmittal',

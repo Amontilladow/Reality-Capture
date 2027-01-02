@@ -30,6 +30,12 @@ export function notificationRoute(resourceType: string, projectId: string, resou
     case 'meeting': return `/meetings/${resourceId}`;
     // A website demo request (Platform Owner only) opens Platform owner > Website on that request.
     case 'demo_request': return `/projects/website?id=${resourceId}`;
+    // AMNEX records open on their tab.
+    case 'amnex_hazard': return `/projects/${projectId}/amnex/hazards?id=${resourceId}`;
+    case 'amnex_assessment': return `/projects/${projectId}/amnex/assessments?id=${resourceId}`;
+    case 'amnex_inspection': return `/projects/${projectId}/amnex/inspections?id=${resourceId}`;
+    case 'amnex_incident': return `/projects/${projectId}/amnex/incidents?id=${resourceId}`;
+    case 'amnex_action': return `/projects/${projectId}/amnex/actions?id=${resourceId}`;
     default: return null;
   }
 }

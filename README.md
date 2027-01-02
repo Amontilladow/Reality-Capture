@@ -81,6 +81,7 @@ Full verification history is in `engineering-review/CURRENT_STATUS.md`.
 | `requests` | Company requests (leave, IT, custom types) and their approval chains | `requests` |
 | `rfis` | RFIs, external reviewer access and public RFI links | `projects/:projectId/rfis`, `public/rfis/external/:token` |
 | `nexus` | M4OS NEXUS: P6 and MS Project import, critical path, BIM element mapping, BOQ and quantity surveying, cost and 4D. See [docs/nexus.md](docs/nexus.md) | `projects/:projectId/nexus` |
+| `amnex` | AMNEX by M4OS: hazards, risk assessments and JSA, inspections, incidents, corrective actions and HSE indicators. See [docs/amnex.md](docs/amnex.md) | `amnex`, `projects/:projectId/amnex` |
 | `risk` | Project risk register and AI risk narratives | `projects/:projectId/risk` |
 | `share` | Live peer sharing relay and stored shares | `share` |
 | `site-drawings` | Revisioned drawing register: revisions, workflow status, EDAR engineering review, packages, SharePoint, bulk import (sibling of drawings) | `projects/:projectId/site-drawings`, `projects/:projectId/engineering-review`, `site-drawings/sharepoint-integration`, ... |

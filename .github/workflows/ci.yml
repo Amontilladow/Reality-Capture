@@ -252,6 +252,8 @@ jobs:
           SUB_PG_ADMIN_URL: ${{ env.ADMIN_URL }}
           NEXUS_PG_URL: ${{ env.APP_URL }}
           NEXUS_PG_ADMIN_URL: ${{ env.ADMIN_URL }}
+          AMNEX_PG_URL: ${{ env.APP_URL }}
+          AMNEX_PG_ADMIN_URL: ${{ env.ADMIN_URL }}
         # Fails if any suite skipped (a missing/misnamed *_URL would otherwise
         # pass vacuously); the opt-in benchmark is the one allowed skip.
         run: |

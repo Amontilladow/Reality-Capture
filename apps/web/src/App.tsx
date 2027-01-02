@@ -54,6 +54,8 @@ const PdfForgePage = lazy(() => import('./pages/PdfForgePage'));
 
 const ProjectList = lazy(() => import('./pages/projects/ProjectList'));
 const NexusChooser = lazy(() => import('./pages/nexus/NexusChooser'));
+const AmnexChooser = lazy(() => import('./pages/amnex/AmnexChooser'));
+const AmnexPage = lazy(() => import('./pages/amnex/AmnexPage'));
 const FormaPage = lazy(() => import('./pages/products/FormaPage'));
 const FormaStudio = lazy(() => import('./pages/products/studio/FormaStudio'));
 const ScaffoldStudio = lazy(() => import('./pages/products/studio/ScaffoldStudio'));
@@ -254,6 +256,7 @@ export default function App() {
             <Route path="/projects" element={<ProjectList />} />
             <Route path="/projects/products" element={<Navigate to="/projects" replace />} />
             <Route path="/projects/nexus" element={<NexusChooser />} />
+            <Route path="/projects/amnex" element={<AmnexChooser />} />
             <Route path="/projects/products/forma" element={<RequirePlatformOwner><FormaPage /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/design" element={<RequirePlatformOwner><FormaStudio /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/scaffold" element={<RequirePlatformOwner><ScaffoldStudio /></RequirePlatformOwner>} />
@@ -324,6 +327,8 @@ export default function App() {
             <Route path="/projects/:projectId/risk" element={<RiskPage />} />
             <Route path="/projects/:projectId/nexus" element={<NexusPage />} />
             <Route path="/projects/:projectId/nexus/:tab" element={<NexusPage />} />
+            <Route path="/projects/:projectId/amnex" element={<AmnexPage />} />
+            <Route path="/projects/:projectId/amnex/:tab" element={<AmnexPage />} />
             <Route path="/projects/:projectId/site-drawings" element={<SiteDrawingHubPage />} />
             <Route path="/projects/:projectId/gis-prep" element={<GisPrepPage />} />
             <Route path="/projects/:projectId/cad-workstations" element={<CadWorkstationsPage />} />

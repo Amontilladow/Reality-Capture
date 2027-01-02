@@ -35,6 +35,9 @@ import { apiPath } from '../../config/api-prefix';
 // requires for a given write; this guard's allowlist only means "don't
 // block this route outright," not "skip the normal permission check."
 
+// AMNEX (HSE) is writable here because site staff report hazards, incidents and inspections; the module then checks
+// what each role may do on the project.
+//
 // Matches the project-nested base paths for the three full-working modules;
 // see issues.controller.ts/snagging.controller.ts/drawings.controller.ts
 // for the exact @Controller() paths these mirror (snag-items, not snagging).
@@ -42,13 +45,13 @@ import { apiPath } from '../../config/api-prefix';
 // The full set applies to the 'site_engineer' PROJECT role, which is a
 // separate axis from the company-role categories (see OrgCategory in
 // user.types.ts).
-const ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items|drawings)(\/|$)`);
+const ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items|drawings|amnex)(\/|$)`);
 
 // Narrower allowlist for the company-role restriction (construction_manager/
 // project_engineer, the "Construction Team" category): the category matrix
 // gives that category view-only Drawings, so drawings writes are excluded;
 // issues and snag-items stay writable, as the matrix allows.
-const COMPANY_ROLE_ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items)(\/|$)`);
+const COMPANY_ROLE_ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items|amnex)(\/|$)`);
 
 // Correcting a drawing's register details (PATCH .../site-drawings/:id and nothing deeper). Owner decision: the
 // Construction Team may do this; the controller itself still checks the caller's role.
