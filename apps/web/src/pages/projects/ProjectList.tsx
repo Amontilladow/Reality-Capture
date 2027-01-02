@@ -99,10 +99,10 @@ export default function ProjectList() {
           <div className="mb-6 flex gap-2 sm:flex-wrap sm:gap-6">
               <InstallAppButton />
               {isAndroidDevice() && <GetVyraButton />}
-              {!outside && <AppLink icon="/reality-tile.png" name="REALITY" title="Reality Capture" to="/projects/reality" />}
-              {!outside && <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />}
-              {!outside && <AppLink icon="/amnex-tile.png" name="AMNEX" to="/projects/amnex" />}
-              {isPlatformOwner && <AppLink icon="/forma-tile.png" name="FORMA" to="/projects/products/forma" />}
+              {!outside && <AppLink icon="/nexus-tile.png?v=2" name="NEXUS" to="/projects/nexus" />}
+              {!outside && <AppLink icon="/reality-tile.png?v=2" name="REALITY" title="Reality Capture" to="/projects/reality" />}
+              {!outside && <AppLink icon="/amnex-tile.png?v=2" name="AMNEX" to="/projects/amnex" />}
+              {isPlatformOwner && <AppLink icon="/forma-tile.png?v=2" name="FORMA" to="/projects/products/forma" />}
           </div>
 
           {projects.length > 0 && (

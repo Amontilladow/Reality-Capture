@@ -67,7 +67,7 @@ describe('ProjectList: the Reality Capture icon', () => {
     const icon = await screen.findByRole('link', { name: 'Reality Capture' });
     expect(icon).toHaveAttribute('title', 'Reality Capture');
     expect(icon).toHaveAttribute('href', '/projects/reality');
-    expect(icon.querySelector('img')).toHaveAttribute('src', '/reality-tile.png');
+    expect(icon.querySelector('img')).toHaveAttribute('src', '/reality-tile.png?v=2');
     expect(icon.querySelector('[role=img][aria-label=REALITY]')).not.toBeNull(); // the REALITY lettering, like NEXUS
   });
 

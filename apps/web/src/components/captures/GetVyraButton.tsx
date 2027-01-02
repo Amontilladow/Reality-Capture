@@ -17,7 +17,7 @@ export function GetVyraButton({ className = '', trigger }: { className?: string;
   return (
     <>
       {trigger ? trigger(() => setOpen(true)) : (
-        <AppTile icon="/vyra-icon.png" name="VYRA" className={className} onClick={() => setOpen(true)} aria-label="Get VYRA 360° app" />
+        <AppTile icon="/vyra-icon.png?v=2" name="VYRA" className={className} onClick={() => setOpen(true)} aria-label="Get VYRA 360° app" />
       )}
       <Modal open={open} onClose={() => setOpen(false)} title="VYRA by M4OS" brand={<><AppWordmark name="VYRA" height={16} /> <span className="text-xs">by <AppWordmark name="M4OS" /></span></>} eyebrow="360° reality capture">
         <div className="space-y-4 text-sm text-ink-300 leading-6">
