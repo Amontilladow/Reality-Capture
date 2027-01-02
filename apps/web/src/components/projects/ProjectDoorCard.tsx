@@ -1,3 +1,5 @@
+import { isOutsideParty } from '@engineeringos/types';
+import { useAuthStore } from '../../store/auth.store';
 import { useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +30,8 @@ export function ProjectDoorCard({ project, canSetPhoto = false }: { project: Pro
   const photo = cssUrl(project.coverImageUrl || FALLBACK_PHOTO);
   const openIssues = Number(project.openIssueCount ?? 0);
   const members = Number(project.memberCount ?? 0);
+  // The totals are not sent to outside parties.
+  const outside = useAuthStore((s) => isOutsideParty(s.user?.companyRole));
   const place = [project.city, project.country].filter(Boolean).join(', ');
 
   function enter(e: MouseEvent<HTMLAnchorElement>) {
@@ -60,7 +64,7 @@ export function ProjectDoorCard({ project, canSetPhoto = false }: { project: Pro
           <span className="block text-xl md:text-2xl font-extrabold leading-tight text-ink-100 break-words">{project.name}</span>
           <span className="mt-2 flex items-end justify-between gap-4">
             <span className="min-w-0 text-xs text-ink-300 truncate">
-              {[place, `${openIssues} open issue${openIssues === 1 ? '' : 's'}`, `${members} member${members === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}
+              {[place, ...(outside ? [] : [`${openIssues} open issue${openIssues === 1 ? '' : 's'}`, `${members} member${members === 1 ? '' : 's'}`])].filter(Boolean).join(' · ')}
             </span>
             <span className="door-enter shrink-0 px-4 py-2 text-xs">
               <span className="md:hidden">Tap to enter</span>

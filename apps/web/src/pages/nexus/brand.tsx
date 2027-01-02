@@ -1,6 +1,9 @@
-// NEXUS by M4OS identity: its emblem and browser icons. Colours, type and controls are M4OS's own.
+// NEXUS by M4OS identity: its logo, emblem and browser icons. Colours, type and controls are M4OS's own.
 import { useLayoutEffect, type ReactNode } from 'react';
 import emblem from '../../assets/nexus/emblem.png';
+import horizontalDark from '../../assets/nexus/horizontal-dark.png';
+import horizontalLight from '../../assets/nexus/horizontal-light.png';
+import { useThemeStore } from '../../store/theme.store';
 
 const LINKS = [
   { rel: 'icon', type: 'image/png', href: '/nexus/favicon.png' },
@@ -23,7 +26,11 @@ export function useNexusIcons() {
   }, []);
 }
 
-export const NexusTitle = () => <span className="inline-flex items-center gap-2"><img src={emblem} alt="" className="h-6 w-6" />NEXUS</span>;
+/** The approved lockup, in the ink of the current theme. The name is always this artwork, never typed text. */
+export function NexusTitle() {
+  const theme = useThemeStore((s) => s.theme);
+  return <img src={theme === 'light' ? horizontalLight : horizontalDark} alt="NEXUS by M4OS" className="h-12 w-auto" />;
+}
 
 /** A loading or empty state under the emblem. */
 export function Blank({ children }: { children: ReactNode }) {

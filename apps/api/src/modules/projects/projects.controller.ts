@@ -25,6 +25,10 @@ import { PROJECT_PERMISSIONS, type AuthenticatedUser, type PaginationQuery, type
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
+import { isOutsideParty } from '@engineeringos/types';
+
+/** The totals cover modules an outside party may not have been given. */
+const withoutCounts = <T extends object>(project: T) => ({ ...project, openIssueCount: 0, captureCount: 0, memberCount: 0 });
 
 @ApiTags('projects')
 @ApiBearerAuth()
@@ -36,7 +40,7 @@ export class ProjectsController {
   @ApiOperation({ summary: 'List all projects for the company' })
   async findAll(@CurrentUser() u: AuthenticatedUser, @ListQuery() query: PaginationQuery) {
     const result = await this.projects.findAll(u.companyId, query, { userId: u.id, companyRole: u.companyRole });
-    return paginatedResponse(result);
+    return paginatedResponse(isOutsideParty(u.companyRole) ? { ...result, data: result.data.map(withoutCounts) } : result);
   }
 
   @Post()
@@ -49,7 +53,8 @@ export class ProjectsController {
   @Get(':id')
   @ApiOperation({ summary: 'Get project details' })
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return ok(await this.projects.findOne(u.companyId, id));
+    const project = await this.projects.findOne(u.companyId, id);
+    return ok(isOutsideParty(u.companyRole) ? withoutCounts(project) : project);
   }
 
   // This route previously had no @Roles/

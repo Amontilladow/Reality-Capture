@@ -1,3 +1,4 @@
+import { isOutsideParty } from '@engineeringos/types';
 import { Injectable, Logger, OnModuleInit, UsePipes, ValidationPipe } from '@nestjs/common';
 import {
   WebSocketGateway,
@@ -76,6 +77,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       const { user } = session;
       client.data.session = session;
       client.join(`user:${user.id}`); // lets invalidation target this user's sockets
+      // Chat is the main contractor's own; an outside party's socket hears nothing.
+      if (isOutsideParty(user.companyRole)) { client.disconnect(); return; }
 
       // Join every project room this user belongs to. Phase 2: the approved all-projects roles
       // (the same policy as canAccessChannel) join every project room of their own company.

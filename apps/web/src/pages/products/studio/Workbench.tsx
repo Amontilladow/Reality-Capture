@@ -5,7 +5,7 @@ import { PageHeader } from '../../../components/layout/PageHeader';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { StatTile } from '../../../components/ui/StatTile';
 import type { Check, Status } from '../../../lib/forma/types';
-import { FORMA_ART, useFormaFavicon } from '../brand';
+import { FormaLogo, useFormaFavicon } from '../brand';
 import { ChecksTable, Utilisation, byUrgency, toneOf } from './ChecksTable';
 import { Legend } from './Inputs';
 
@@ -69,7 +69,7 @@ export function Workbench({ tool, name, actions, message, outcome, errors, metri
       <PageHeader
         breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: 'FORMA', to: '/projects/products/forma' }, { label: title }]}
         title={`FORMA ${title}`}
-        brand={<span className="inline-flex items-center gap-2"><img src={FORMA_ART.emblem} alt="FORMA" className="h-6 w-6" />{title}</span>}
+        brand={<FormaLogo />}
         actions={actions}
         tabs={(
           <nav aria-label="FORMA tools" className="flex gap-2 overflow-x-auto">
