@@ -63,18 +63,18 @@ export function AgendaList({ items, today, hour12, empty = 'Nothing scheduled.',
             <div className="min-w-0 flex-1">
               {it.source === 'event' ? (
                 it.url ? (
-                  <a href={it.url} target="_blank" rel="noopener noreferrer" className="block text-sm font-medium truncate text-ink-100 hover:text-blueprint">
+                  <a href={it.url} target="_blank" rel="noopener noreferrer" className="block text-sm font-medium break-words text-ink-100 hover:text-blueprint">
                     {it.title}<span className="sr-only"> (opens your calendar in a new tab)</span>
                   </a>
-                ) : <span className="block text-sm font-medium truncate text-ink-100">{it.title}</span>
+                ) : <span className="block text-sm font-medium break-words text-ink-100">{it.title}</span>
               ) : href ? (
-                <Link to={href} className={`block text-sm font-medium truncate hover:text-blueprint ${it.done ? 'line-through text-ink-500' : 'text-ink-100'}`}>
+                <Link to={href} className={`block text-sm font-medium break-words hover:text-blueprint ${it.done ? 'line-through text-ink-500' : 'text-ink-100'}`}>
                   {it.reference ? `${it.reference} · ` : ''}{it.title}
                 </Link>
               ) : (
-                <span className={`block text-sm font-medium truncate ${it.done ? 'line-through text-ink-500' : 'text-ink-100'}`}>{it.title}</span>
+                <span className={`block text-sm font-medium break-words ${it.done ? 'line-through text-ink-500' : 'text-ink-100'}`}>{it.title}</span>
               )}
-              <span className="block text-xs text-ink-500 truncate">
+              <span className="block text-xs text-ink-500 break-words">
                 {it.source === 'event' && it.provider ? `Meeting · ${CALENDAR_PROVIDER_LABEL[it.provider]}` : RECORD_LABEL[it.source]}
                 {showDate && ` · ${new Date(`${it.date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}`}
                 {it.time ? ` · ${formatTime(it.time, hour12)}${it.endTime ? `–${formatTime(it.endTime, hour12)}` : ''}` : it.source === 'event' ? ' · All day' : ''}

@@ -248,7 +248,7 @@ export default function SiteDrawingHubPage() {
         cell: (d: SiteDrawingWithCurrentRevision) => <M4ReleaseBadge status={d.edar?.m4ReleaseStatus ?? d.currentRevision?.m4ReleaseStatus} short />,
       },
       {
-        id: 'pendingComments', header: 'Open comments', size: 120, value: (d: SiteDrawingWithCurrentRevision) => d.edar?.pendingCommentCount ?? 0,
+        id: 'pendingComments', header: 'Open comments', size: 152, value: (d: SiteDrawingWithCurrentRevision) => d.edar?.pendingCommentCount ?? 0,
         cell: (d: SiteDrawingWithCurrentRevision) => <span className={`tabular-nums ${(d.edar?.pendingCommentCount ?? 0) > 0 ? 'text-warn font-semibold' : 'text-ink-500'}`}>{d.edar?.pendingCommentCount ?? 0}</span>,
       },
       { id: 'reviewer', header: 'Reviewer', size: 160, value: (d: SiteDrawingWithCurrentRevision) => d.edar?.responsibleReviewerName ?? '', className: 'text-ink-300' },

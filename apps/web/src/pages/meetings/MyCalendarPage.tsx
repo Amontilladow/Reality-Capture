@@ -126,7 +126,7 @@ export default function MyCalendarPage() {
                     <div className={`text-xs font-semibold ${d === today ? 'text-blueprint' : 'text-ink-300'}`}>{fmt(d, { weekday: 'short', day: 'numeric' })}</div>
                     <ul className="mt-2 space-y-2">
                       {list.slice(0, 4).map((i) => (
-                        <li key={i.key} className={`text-xs truncate ${i.done ? 'line-through text-ink-500' : i.date < today ? 'text-danger' : 'text-ink-100'}`}>{i.reference ?? i.title}</li>
+                        <li key={i.key} className={`text-xs break-words ${i.done ? 'line-through text-ink-500' : i.date < today ? 'text-danger' : 'text-ink-100'}`}>{i.reference ?? i.title}</li>
                       ))}
                       {list.length > 4 && <li className="text-xs text-ink-500">+{list.length - 4} more</li>}
                     </ul>
