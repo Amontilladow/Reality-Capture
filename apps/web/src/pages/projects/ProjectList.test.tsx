@@ -83,9 +83,11 @@ describe('ProjectList: the Reality Capture icon', () => {
     renderPage('/projects?open=reality');
     const door = await screen.findByRole('link', { name: /enter project ybv/i });
     expect(door).toHaveAttribute('href', '/projects/p1/reality');
-    expect(screen.getByText('Open a project to start capturing, or create a new one.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Reality Capture' })).toBeInTheDocument();
+    expect(screen.getByText('Choose a project to start capturing, or create a new one.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'NEXUS' })).toBeNull(); // its own screen, not the app icons again
     expect(screen.getAllByRole('button', { name: /new project/i }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
+    expect(screen.getByRole('link', { name: 'Back to projects' })).toHaveAttribute('href', '/projects');
   });
 
   it('on the normal list, each project opens at its overview', async () => {

@@ -69,13 +69,13 @@ export default function ProjectList() {
   return (
     <>
       <PageHeader
-        eyebrow={realityMode ? 'Reality Capture' : 'Workspace'}
-        title="Projects"
-        subtitle={realityMode ? 'Open a project to start capturing, or create a new one.' : undefined}
+        eyebrow={realityMode ? 'Projects' : 'Workspace'}
+        title={realityMode ? 'Reality Capture' : 'Projects'}
+        subtitle={realityMode ? 'Choose a project to start capturing, or create a new one.' : undefined}
         actions={
           canCreateProject || realityMode ? (
             <>
-              {realityMode && <Link to="/projects" className="btn-secondary">All projects</Link>}
+              {realityMode && <Link to="/projects" className="btn-secondary">Back to projects</Link>}
               {canCreateProject && (
                 <button onClick={() => setCreateOpen(true)} className="btn-primary">
                   <PlusIcon /> New project
@@ -102,13 +102,15 @@ export default function ProjectList() {
           {/* The apps sit right above the doors (Moe, 26 Dec 2026), each as its own icon: NEXUS and FORMA open here
               instead of having menu rows; the M4OS one hides itself once installed. VYRA is offered here only on
               Android, elsewhere on the Captures page. FORMA is the platform owner's alone while it is tested. */}
-          <div className="mb-6 flex flex-wrap gap-2 sm:gap-6">
-            <InstallAppButton />
-            {isAndroidDevice() && <GetVyraButton />}
-            {!outside && <AppLink icon="/reality-tile.png" name="REALITY" title="Reality Capture" to="/projects?open=reality" />}
-            {!outside && <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />}
-            {isPlatformOwner && <AppLink icon="/forma-tile.png" name="FORMA" to="/projects/products/forma" />}
-          </div>
+          {!realityMode && (
+            <div className="mb-6 flex gap-2 sm:flex-wrap sm:gap-6">
+              <InstallAppButton />
+              {isAndroidDevice() && <GetVyraButton />}
+              {!outside && <AppLink icon="/reality-tile.png" name="REALITY" title="Reality Capture" to="/projects?open=reality" />}
+              {!outside && <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />}
+              {isPlatformOwner && <AppLink icon="/forma-tile.png" name="FORMA" to="/projects/products/forma" />}
+            </div>
+          )}
 
           {projects.length > 0 && (
             <section aria-labelledby="your-projects" className="mb-8">
