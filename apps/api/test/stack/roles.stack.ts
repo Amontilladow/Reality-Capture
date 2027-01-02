@@ -43,6 +43,17 @@ describe('what each role may do', () => {
     expect(await read()).toBe(403);
   });
 
+  it('keeps company-wide pages for the main contractor', async () => {
+    const [client, builder] = [await signIn('client@a.test'), await signIn('builder@a.test')];
+    const get = async (s: Session, path: string) => (await s.call('GET', path, { token: s.token })).status;
+    for (const path of ['/auth/me', '/projects', '/notifications', '/company', '/me/preferences']) {
+      expect({ path, status: await get(client, path) }).toEqual({ path, status: 200 });
+    }
+    for (const path of ['/library/documents', '/messages/inbox', '/chat/dm/threads', '/users', '/me/search?q=a', '/meetings', '/reports/company-summary']) {
+      expect({ path, client: await get(client, path), builder: (await get(builder, path)) === 403 }).toEqual({ path, client: 403, builder: false });
+    }
+  });
+
   it('holds a Project Manager and Construction Manager to their limits, Project Lead or not', async () => {
     const rfi = { subject: 'Synthetic RFI', question: 'Synthetic question', discipline: 'structural' };
     const capture = { filename: 'a.jpg', mimeType: 'image/jpeg', sizeBytes: 10, captureType: 'photo_standard' };
