@@ -1,5 +1,6 @@
 import { isOutsideParty } from '@engineeringos/types';
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { ProjectDoorCard } from '../../components/projects/ProjectDoorCard';
@@ -26,6 +27,11 @@ export default function ProjectList() {
   const canCreateProject = useAuthStore((s) => s.user?.companyRole === 'super_admin');
   // NEXUS and VYRA are the main contractor's own tools.
   const outside = useAuthStore((s) => isOutsideParty(s.user?.companyRole));
+
+  // The Reality Capture icon opens this same list (owner, 2 Jan 2027): pick or create a project, and entering it
+  // goes straight to its Reality Capture page (which shows Site capture to whoever doesn't have it yet).
+  const [searchParams] = useSearchParams();
+  const realityMode = !outside && searchParams.get('open') === 'reality';
 
   const projectsQuery = useQuery({
     queryKey: projectKeys.list(),
@@ -63,13 +69,19 @@ export default function ProjectList() {
   return (
     <>
       <PageHeader
-        eyebrow="Workspace"
+        eyebrow={realityMode ? 'Reality Capture' : 'Workspace'}
         title="Projects"
+        subtitle={realityMode ? 'Open a project to start capturing, or create a new one.' : undefined}
         actions={
-          canCreateProject ? (
-            <button onClick={() => setCreateOpen(true)} className="btn-primary">
-              <PlusIcon /> New project
-            </button>
+          canCreateProject || realityMode ? (
+            <>
+              {realityMode && <Link to="/projects" className="btn-secondary">All projects</Link>}
+              {canCreateProject && (
+                <button onClick={() => setCreateOpen(true)} className="btn-primary">
+                  <PlusIcon /> New project
+                </button>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -93,6 +105,7 @@ export default function ProjectList() {
           <div className="mb-6 flex flex-wrap gap-2 sm:gap-6">
             <InstallAppButton />
             {isAndroidDevice() && <GetVyraButton />}
+            {!outside && <AppLink icon="/reality-tile.png" name="Reality Capture" title="Reality Capture" to="/projects?open=reality" />}
             {!outside && <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />}
             {isPlatformOwner && <AppLink icon="/forma-tile.png" name="FORMA" to="/projects/products/forma" />}
           </div>
@@ -102,7 +115,7 @@ export default function ProjectList() {
               <h2 id="your-projects" className="sr-only">Your projects</h2>
               <div className="enter-stagger grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {projects.map((p) => (
-                  <ProjectDoorCard key={p.id} project={p} canSetPhoto={canCreateProject} />
+                  <ProjectDoorCard key={p.id} project={p} canSetPhoto={canCreateProject} section={realityMode ? 'reality' : undefined} />
                 ))}
               </div>
             </section>
@@ -110,7 +123,7 @@ export default function ProjectList() {
 
           {/* Live layer (24 Dec 2026): the hero band with the KPI tiles,
               then the briefing beside the Live activity feed. */}
-          {!outside && projectsQuery.isSuccess && projects.length > 0 && (
+          {!outside && !realityMode && projectsQuery.isSuccess && projects.length > 0 && (
             <LiveHero eyebrow="Workspace live" subtitle={`${kpis.active} active project${kpis.active === 1 ? '' : 's'} · ${kpis.openIssues} open issue${kpis.openIssues === 1 ? '' : 's'} · ${kpis.captures} capture${kpis.captures === 1 ? '' : 's'}`}>
               <div className="enter-stagger stat-grid">
                 <StatTile size="lg" label="Projects" value={kpis.total} />
@@ -121,7 +134,7 @@ export default function ProjectList() {
             </LiveHero>
           )}
 
-          {!outside && projectsQuery.isSuccess && projects.length > 0 && (
+          {!outside && !realityMode && projectsQuery.isSuccess && projects.length > 0 && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6 items-start">
               <div className="xl:col-span-2 min-w-0 [&>*]:mb-0"><CompanyExecutiveBriefing /></div>
               <LiveActivityFeed className="min-w-0" />

@@ -23,9 +23,10 @@ describe('sidebar configuration', () => {
     expect(targets(projectNav(owner, true))).toEqual(['rfis', 'qaqc']);
     expect(phoneTabs('p1', true, false).map((t) => t.to)).toEqual(['rfis', 'qaqc']);
   });
-  it('keeps the earlier Site capture row without Reality Capture', () => {
-    expect(targets(projectNav(member, false))).toContain('captures');
-    expect(targets(projectNav(owner, false))).toContain('reality');
+  it('has no Reality Capture or Site capture row: it opens from its icon above the project list', () => {
+    for (const viewer of [member, owner]) {
+      for (const page of ['reality', 'captures', 'buildlens', 'bim']) expect(targets(projectNav(viewer, false))).not.toContain(page);
+    }
   });
   it('lists the admin settings, and Email intake while it is on, for a super admin only', () => {
     expect(settingsNavGroup(false, true, false).items.map((i) => i.to)).toEqual(['ai-settings', 'email-settings', 'contact']);

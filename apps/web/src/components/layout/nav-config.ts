@@ -1,7 +1,6 @@
 import { isOutsideParty, type ExternalModule, type ModuleAccess } from '@engineeringos/types';
 // The sidebar's destinations: which rows exist, in which sections and order, and which people see which of them.
 // Presentation only: every route checks access again and the API re-authorises every request.
-import aAperture from 'react-useanimations/lib/aperture';
 import aBook from 'react-useanimations/lib/bookOpen';
 import aGrid from 'react-useanimations/lib/grid';
 import aLayers from 'react-useanimations/lib/layers';
@@ -13,9 +12,9 @@ import aZap from 'react-useanimations/lib/zap';
 import aSettings from 'react-useanimations/lib/settings';
 import { departmentOf, forDepartment, PHONE_TABS } from './nav-departments';
 import type { CompanyRole } from '@engineeringos/types';
-import { applyOwnerNav, applyRealityNav, withoutSuperAdminOnlyItems, type NavGroup, type NavItem } from './nav-visibility';
+import { applyOwnerNav, withoutSuperAdminOnlyItems, type NavGroup, type NavItem } from './nav-visibility';
 import {
-  IconCamera, IconCheckList, IconCog, IconConvert, IconDrawingStack, IconFlag, IconGauge, IconGlobe, IconGrid, IconKey, IconLayers, IconLibrary, IconMail, IconMeetings, IconPeditor, IconQaqc, IconQuestion, IconRemote, IconScan, IconScript, IconShare, IconShield, IconSpark, IconTag, IconTrending, IconVault,
+  IconCheckList, IconCog, IconConvert, IconDrawingStack, IconFlag, IconGauge, IconGlobe, IconGrid, IconKey, IconLayers, IconLibrary, IconMail, IconMeetings, IconPeditor, IconQaqc, IconQuestion, IconRemote, IconScan, IconScript, IconShare, IconShield, IconSpark, IconTag, IconTrending, IconVault,
 } from './nav-icons';
 
 // M4OS Share. Signed-in people open it inside the app (/projects/share),
@@ -115,11 +114,9 @@ export const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'rfis', label: 'RFIs', icon: IconQuestion },
     ],
   },
-  // NEXUS and FORMA have no rows: they open from their icons above the project list.
-  // "captures" is the plan-and-pin tool (camera-location pins on an
-  // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
-  // plays back each location's captures over time, "bim" holds the models.
-  { id: 'reality-capture', items: [{ to: 'reality', label: 'Reality Capture', icon: IconCamera, anim: aAperture, alsoActive: ['captures', 'bim', 'buildlens'] }] },
+  // NEXUS, FORMA and Reality Capture have no rows: they open from their icons above the project list. Reality
+  // Capture's icon opens the project list to pick a project (owner, 2 Jan 2027); its pages and routes (reality,
+  // captures, buildlens, bim) are unchanged.
   { id: 'reporting', items: [{ to: 'progress-report', label: 'Reports', icon: IconTrending, anim: aTrending, alsoActive: ['reports', 'risk'] }] },
   // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
@@ -192,8 +189,7 @@ export function companyNav(viewer: NavViewer): NavGroup[] {
 /** The sidebar inside a project; a subcontractor member gets only the pages their access allows. */
 export function projectNav(viewer: NavViewer, subcontractor: boolean): NavGroup[] {
   if (subcontractor) return SUBCONTRACTOR_NAV_GROUPS;
-  const withReality = applyRealityNav(PROJECT_NAV_GROUPS, viewer.owner?.realityCapture === true);
-  return forDepartment(forViewer(withReality, viewer), departmentOf(viewer.companyRole));
+  return forDepartment(forViewer(PROJECT_NAV_GROUPS, viewer), departmentOf(viewer.companyRole));
 }
 
 // An outside party (client, consultant, subcontractor) is offered only what the super admin gave their company.

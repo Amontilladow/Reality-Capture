@@ -5,9 +5,9 @@ import { AppWordmark } from './AppWordmark';
 const Art = ({ icon }: { icon: string }) => <img src={icon} alt="" width={64} height={64} />;
 
 /** An M4OS app to open, with its own icon in the same size and frame as the ones to get. */
-export function AppLink({ icon, name, to }: { icon: string; name: string; to: string }) {
+export function AppLink({ icon, name, to, title }: { icon: string; name: string; to: string; title?: string }) {
   return (
-    <Link to={to} className="app-tile">
+    <Link to={to} className="app-tile" title={title} aria-label={title}>
       <span className="app-tile-art"><Art icon={icon} /></span>
       <span className="app-tile-name"><AppWordmark name={name} /></span>
     </Link>
