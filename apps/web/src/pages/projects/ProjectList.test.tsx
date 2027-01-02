@@ -68,6 +68,7 @@ describe('ProjectList: the Reality Capture icon', () => {
     expect(icon).toHaveAttribute('title', 'Reality Capture');
     expect(icon).toHaveAttribute('href', '/projects?open=reality');
     expect(icon.querySelector('img')).toHaveAttribute('src', '/reality-tile.png');
+    expect(icon.querySelector('[role=img][aria-label=REALITY]')).not.toBeNull(); // the REALITY lettering, like NEXUS
   });
 
   it('is not offered to outside parties', async () => {
