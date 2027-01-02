@@ -58,3 +58,10 @@ export async function attachToIssue(s: Session, projectId: string, issueId: stri
   await fetch(uploadUrl, { method: 'PUT', body: Buffer.alloc(10, 1), headers: { 'Content-Type': type } });
   return (await s.call('POST', base, { token: s.token, body: { storageKey, filename, sizeBytes: 10 } })).status;
 }
+
+/** The super admin chooses what the client company may reach on project A; {} puts it back to nothing. */
+export async function shareWithClient(modules: Record<string, string>): Promise<void> {
+  const admin = await signIn('admin@a.test');
+  const res = await admin.call('PUT', `/projects/${PROJECT_A}/organizations/client/access`, { token: admin.token, body: { modules } });
+  if (res.status !== 200) throw new Error(`Access was not saved: ${res.status} ${JSON.stringify(res.body)}`);
+}

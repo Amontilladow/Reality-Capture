@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { PROJECT_A, PROJECT_B, signIn, upload, type Session } from './client';
+import { PROJECT_A, PROJECT_B, shareWithClient, signIn, upload, type Session } from './client';
 
 // Upload link -> storage -> registration -> Redis/Bull -> IFC worker -> PostgreSQL -> API, on a real IFC4 file.
 const models = `/projects/${PROJECT_A}/bim/models`;
@@ -59,10 +59,12 @@ describe('a valid model', () => {
   });
 
   it('cannot be deleted by someone who may only look, or through another project', async () => {
+    await shareWithClient({ bim: 'read' });
     const viewer = await signIn('client@a.test');
     expect((await as(viewer, 'GET', `/${id}/viewer-data`)).status).toBe(200);
     expect((await as(viewer, 'DELETE', `/${id}`)).status).toBe(403);
     expect((await admin.call('DELETE', `/projects/${PROJECT_B}/bim/models/${id}`, { token: admin.token })).status).toBe(404);
+    await shareWithClient({});
   });
 
   it('is gone with its elements once deleted', async () => {
