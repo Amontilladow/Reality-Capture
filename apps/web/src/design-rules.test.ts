@@ -46,4 +46,10 @@ describe('design rules', () => {
   it('uses only the tinted shadow scale', () => {
     expect(violations((s) => s.match(/\bshadow-\[[^\]]+\]|rgba?\(\s*0\s*,\s*0\s*,\s*0\b/g) ?? [])).toEqual([]);
   });
+
+  // The phone draws a native dropdown itself, oversized and unthemed (Moe, 2 Jan 2027). The public website keeps its own forms.
+  it('uses the M4OS dropdown, never a native select', () => {
+    const inApp = violations((s) => s.match(/^\s*(?:[^/\n]*\S)?<select[\s>]/gm) ?? []).filter((hit) => !hit.startsWith('marketing/'));
+    expect(inApp).toEqual([]);
+  });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useThemeStore } from '../../store/theme.store';
 
 const TOKEN_NAMES = [
@@ -35,9 +35,6 @@ function tripletToHex(triplet: string): string {
 //; see theme.store.ts's applyTheme().
 export function useThemeColors(): ThemeColors {
   const theme = useThemeStore((s) => s.theme);
-  // A section with its own palette (data-brand) can come or go after this first rendered.
-  const [brand, setBrand] = useState(() => document.documentElement.dataset.brand);
-  useEffect(() => setBrand(document.documentElement.dataset.brand));
   return useMemo(() => {
     const style = getComputedStyle(document.documentElement);
     const read = (name: string) => tripletToHex(style.getPropertyValue(`--rc-${name}`));
@@ -45,5 +42,5 @@ export function useThemeColors(): ThemeColors {
     // theme is read only to retrigger this memo when it changes; the
     // actual values always come from the DOM, never from the theme string.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme, brand]);
+  }, [theme]);
 }

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/render';
 import { AddAccountModal } from './AddAccountModal';
 import { addImapAccount, addOpenInboxAccount, getMailStatus, getMicrosoftAuthorizeUrl } from '../../lib/api/mail.api';
+import { pick } from '../../test/pick';
 
 vi.mock('../../lib/api/mail.api', async (orig) => ({
   ...(await orig<typeof import('../../lib/api/mail.api')>()),
@@ -68,7 +69,7 @@ describe('AddAccountModal', () => {
     await user.type(screen.getByLabelText('App password'), 'pw');
     await user.type(screen.getByLabelText('IMAP server'), 'imap.m4.test');
     await user.type(screen.getByLabelText('SMTP server'), 'smtp.m4.test');
-    await user.selectOptions(screen.getAllByLabelText('Port')[1], '587');
+    await pick(user, screen.getAllByLabelText('Port')[1], '587 (STARTTLS)');
     await user.click(screen.getByRole('button', { name: 'Connect account' }));
     await waitFor(() => expect(addImapAccount).toHaveBeenCalledWith({
       email: 'site@m4.test', password: 'pw', imapHost: 'imap.m4.test', imapPort: 993, smtpHost: 'smtp.m4.test', smtpPort: 587,

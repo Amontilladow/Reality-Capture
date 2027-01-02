@@ -1,10 +1,6 @@
-// NEXUS by M4OS identity: switches the theme and icons on while a NEXUS page is open, and draws the logos.
-import { useLayoutEffect, useState, type ReactNode } from 'react';
-import horizontalDark from '../../assets/nexus/horizontal-dark.png';
-import horizontalLight from '../../assets/nexus/horizontal-light.png';
+// NEXUS by M4OS identity: its emblem and browser icons. Colours, type and controls are M4OS's own.
+import { useLayoutEffect, type ReactNode } from 'react';
 import emblem from '../../assets/nexus/emblem.png';
-import { useThemeStore } from '../../store/theme.store';
-import './nexus.css';
 
 const LINKS = [
   { rel: 'icon', type: 'image/png', href: '/nexus/favicon.png' },
@@ -12,11 +8,9 @@ const LINKS = [
   { rel: 'manifest', href: '/nexus/manifest.webmanifest' },
 ];
 
-/** Returns true once the theme is on, so nothing inside reads the old colours. */
-export function useNexusBrand(): boolean {
-  const [ready, setReady] = useState(false);
+/** NEXUS's browser icons while a NEXUS page is open. */
+export function useNexusIcons() {
   useLayoutEffect(() => {
-    document.documentElement.dataset.brand = 'nexus';
     // Put M4OS's own icons aside and bring them back on leaving.
     const restore = LINKS.map((attrs) => {
       const old = [...document.head.querySelectorAll(`link[rel="${attrs.rel}"]`)];
@@ -25,22 +19,11 @@ export function useNexusBrand(): boolean {
       document.head.append(link);
       return () => { link.remove(); document.head.append(...old); };
     });
-    setReady(true);
-    return () => {
-      delete document.documentElement.dataset.brand;
-      restore.forEach((undo) => undo());
-    };
+    return () => restore.forEach((undo) => undo());
   }, []);
-  return ready;
 }
 
-// Cut from the brand board (the same pixels, background removed).
-const LOGOS = { dark: horizontalDark, light: horizontalLight };
-
-export function NexusLogo() {
-  const theme = useThemeStore((s) => s.theme);
-  return <img src={LOGOS[theme]} alt="NEXUS by M4OS" className="h-10 w-auto" />;
-}
+export const NexusTitle = () => <span className="inline-flex items-center gap-2"><img src={emblem} alt="" className="h-6 w-6" />NEXUS</span>;
 
 /** A loading or empty state under the emblem. */
 export function Blank({ children }: { children: ReactNode }) {

@@ -48,12 +48,13 @@ in light and dark mode, with an Arabic name in at least one field.
 
 ## 6. NEXUS by M4OS
 
-NEXUS has its own identity, on only while a NEXUS page is open (`<html data-brand="nexus">`):
+NEXUS is part of M4OS: its tokens, type, controls and light and dark modes. Its emblem and browser icons
+(`pages/nexus/brand.tsx`) are all that set it apart. Headline figures sit two across on a phone, and its five tabs
+fit one line, using short names where
+needed.
 
-1. Theme and tokens: `apps/web/src/pages/nexus/nexus.css` and `nexus_design_tokens.css` (Deep Navy `#071A2B`, surfaces `#0B263D`, Electric Teal `#00B8D4`, amber `#E9A51A` for datum markers and attention only).
-2. Logos and page icons: `brand.tsx`, `apps/web/src/assets/nexus/`, `apps/web/public/nexus/`.
-3. Type: Space Grotesk for headings, Inter for the interface, JetBrains Mono for figures.
-4. Flat surfaces: 4 to 6px corners, hairline borders, no shadows, blur or glow.
+Inside the app, a dropdown is `components/ui/Listbox`, never a native `<select>`: the phone draws that one itself,
+oversized and unthemed. The public website's forms are the exception.
 
 ## 7. Products and FORMA by M4OS
 

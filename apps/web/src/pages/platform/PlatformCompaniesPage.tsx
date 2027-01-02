@@ -10,6 +10,7 @@ import {
   createPlatformCompany, listPlatformCompanies, reactivatePlatformCompany, regeneratePlatformCompanyCode, reinvitePlatformSuperAdmin,
   suspendPlatformCompany, type CreatedPlatformCompany, type PlatformCompany,
 } from '../../lib/api/platform-companies.api';
+import { Listbox } from '../../components/ui/Listbox';
 
 const PLANS = ['enterprise', 'business', 'professional', 'starter', 'trial'];
 const signupLink = (code: string) => `${window.location.origin}/signup?code=${code}`;
@@ -62,7 +63,7 @@ export default function PlatformCompaniesPage() {
             <Input label="Company name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. M4 Contracting" />
             <Input label="First super admin’s email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@company.com" hint="They get an invitation and approve everyone else" />
             <label className="block text-sm text-ink-300">Plan
-              <select className="field-input mt-2 w-full" value={plan} onChange={(e) => setPlan(e.target.value)}>{PLANS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+              <Listbox aria-label="Plan" className="field-input mt-2 w-full" value={plan} onChange={(e) => setPlan(e.target.value)}>{PLANS.map((p) => <option key={p} value={p}>{p}</option>)}</Listbox>
               <span className="block text-xs text-ink-500 mt-2">Recorded for future billing; nothing is charged or limited yet.</span>
             </label>
             <Input label="Renewal date (optional)" type="date" value={renewal} onChange={(e) => setRenewal(e.target.value)} />

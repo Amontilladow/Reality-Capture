@@ -6,6 +6,7 @@ import { nexus } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { Note, Section, useInput, useNexusAction } from './common';
+import { Listbox } from '../../components/ui/Listbox';
 
 export default function CopyLinks({ projectId, modelId, sources }: { projectId: string; modelId: string; sources: Array<NexusModel & { label: string }> }) {
   const [from, setFrom] = useState('');
@@ -30,10 +31,10 @@ export default function CopyLinks({ projectId, modelId, sources }: { projectId: 
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs">Copy from
-            <select className="field-input w-80" value={source} onChange={(e) => setFrom(e.target.value)}>
+            <Listbox aria-label="Copy from" className="field-input w-full sm:w-80" value={source} onChange={(e) => setFrom(e.target.value)}>
               <option value="">Choose a linked model…</option>
               {sources.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
+            </Listbox>
           </label>
           <label className="text-xs">In its IDs, change<input placeholder="B01" maxLength={40} className="field-input w-24" value={find.value} onChange={(e) => find.set(e.target.value)} /></label>
           <label className="text-xs">to<input placeholder="B07" maxLength={40} className="field-input w-24" value={replace.value} onChange={(e) => replace.set(e.target.value)} /></label>

@@ -14,6 +14,7 @@ import {
   toSignaturePng, type PdfForgeOperation,
 } from '../lib/api/pdf-forge.api';
 import { toolKeys } from '../lib/query-keys';
+import { Listbox } from '../components/ui/Listbox';
 
 // Peditor (Toolbox): open a PDF, then rotate, remove, reorder or add pages, join PDFs, sign, stamp, number,
 // fill forms, shrink, crop, password-protect, compare revisions and export, all in one place. The pages are drawn
@@ -469,11 +470,11 @@ function Position({ pageCount, selection, value, onChange }: { pageCount: number
   useEffect(() => { if (selection.length) onChange(selection[selection.length - 1]); }, [selection, onChange]);
   return (
     <Field label="Where">
-      <select className="field-input min-h-11" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      <Listbox className="field-input min-h-11" value={value} onChange={(e) => onChange(Number(e.target.value))}>
         <option value={0}>At the start</option>
         {Array.from({ length: Math.max(0, pageCount - 1) }, (_, k) => k + 1).map((n) => <option key={n} value={n}>After page {n}</option>)}
         {pageCount > 0 && <option value={pageCount}>At the end</option>}
-      </select>
+      </Listbox>
     </Field>
   );
 }
@@ -853,9 +854,9 @@ function ComparePanel({ selection, pageCount, busy, insight, check, setInsight }
     <>
       <FilePick label="Choose the other revision (PDF)" accept="application/pdf,.pdf" files={files} onFiles={(f) => setFiles(f.slice(0, 1))} />
       <Field label="Page to compare">
-        <select className="field-input min-h-11" value={page} onChange={(e) => setPage(Number(e.target.value))}>
+        <Listbox className="field-input min-h-11" value={page} onChange={(e) => setPage(Number(e.target.value))}>
           {Array.from({ length: Math.max(pageCount, 1) }, (_, k) => k + 1).map((n) => <option key={n} value={n}>Page {n}</option>)}
-        </select>
+        </Listbox>
       </Field>
       <Apply busy={busy} disabled={!files.length} onClick={() => void run()}>Compare</Apply>
       {r && (

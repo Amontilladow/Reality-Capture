@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NEXUS_DISCIPLINES, type NexusDiscipline, type NexusStageGroup } from '@engineeringos/types';
 import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { DISCIPLINE_LABELS, Note, Section, useNexusAction, useCanManageNexus } from './common';
+import { Listbox } from '../../components/ui/Listbox';
 
 function List({ projectId, group }: { projectId: string; group: NexusStageGroup }) {
   const canManage = useCanManageNexus(projectId);
@@ -18,7 +19,7 @@ function List({ projectId, group }: { projectId: string; group: NexusStageGroup 
       <p className="text-sm font-semibold">{group.label} <span className={valid ? 'text-ink-500' : 'text-warn'}>{total}%</span></p>
       {rows.map((r, i) => (
         <div key={i} className="flex items-center gap-2">
-          <input aria-label={`${group.label} stage ${i + 1} name`} maxLength={40} className="field-input w-48" value={r.label} onChange={(e) => set(i, { label: e.target.value })} />
+          <input aria-label={`${group.label} stage ${i + 1} name`} maxLength={40} className="field-input w-full sm:w-48" value={r.label} onChange={(e) => set(i, { label: e.target.value })} />
           <input type="number" min={0} max={100} step="any" aria-label={`${group.label} ${r.label} %`} className="field-input w-24" value={r.share} onChange={(e) => set(i, { share: e.target.value })} />
           {rows.length > 1 && <button type="button" className="text-xs underline text-ink-500" onClick={() => setRows((all) => all.filter((_, j) => j !== i))}>Remove</button>}
         </div>
@@ -37,9 +38,9 @@ export default function StageShares({ projectId }: { projectId: string }) {
   if (!groups.data) return null;
   return (
     <Section title="Stages and shares" actions={(
-      <select aria-label="Discipline" className="field-input w-48" value={discipline} onChange={(e) => setDiscipline(e.target.value as NexusDiscipline)}>
+      <Listbox aria-label="Discipline" className="field-input w-full sm:w-48" value={discipline} onChange={(e) => setDiscipline(e.target.value as NexusDiscipline)}>
         {NEXUS_DISCIPLINES.map((d) => <option key={d} value={d}>{DISCIPLINE_LABELS[d]}</option>)}
-      </select>
+      </Listbox>
     )}>
       <div className="space-y-4">
         <Note>What each stage marked on the model earns. These are starting figures: set them to the contract's payment breakdown. Each list must total 100%.</Note>

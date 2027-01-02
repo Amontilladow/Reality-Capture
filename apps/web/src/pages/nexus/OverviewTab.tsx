@@ -27,20 +27,20 @@ export default function OverviewTab({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="stat-grid">
-        <StatTile label="Planned progress" value={pct(o.plannedPercent)} />
-        <StatTile label="Actual progress" value={pct(o.actualPercent)} />
-        <StatTile label="Finish variance (days)" value={o.finishVarianceDays ?? '—'} tone={(o.finishVarianceDays ?? 0) > 0 ? 'danger' : undefined} />
-        <StatTile label="Critical activities" value={o.criticalCount} tone="warn" />
-        <StatTile label="Delayed activities" value={o.delayed.length} tone="danger" />
-        <StatTile label="Latest revision" value={o.latest ? `R${o.latest.revisionNo}` : '—'} />
+      <div className="grid grid-cols-2 gap-2 [&_.truncate]:whitespace-normal [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1 sm:grid-cols-3 lg:grid-cols-6">
+        <StatTile size="compact" label="Planned progress" value={pct(o.plannedPercent)} />
+        <StatTile size="compact" label="Actual progress" value={pct(o.actualPercent)} />
+        <StatTile size="compact" label="Finish variance (days)" value={o.finishVarianceDays ?? '—'} tone={(o.finishVarianceDays ?? 0) > 0 ? 'danger' : undefined} />
+        <StatTile size="compact" label="Critical activities" value={o.criticalCount} tone="warn" />
+        <StatTile size="compact" label="Delayed activities" value={o.delayed.length} tone="danger" />
+        <StatTile size="compact" label="Latest revision" value={o.latest ? `R${o.latest.revisionNo}` : '—'} />
       </div>
       {cost.data?.boq && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatTile label={`Contract BOQ (${cost.data.boq.currency})`} value={moneyShort(cost.data.totals.contractValue)} />
-          <StatTile label="Model quantities value" value={moneyShort(cost.data.totals.modelValue)} />
-          <StatTile label="Verified executed value" value={moneyShort(cost.data.totals.executedValue)} />
-          <StatTile label="Model cost variance" value={moneyShort(cost.data.totals.costVariance)} />
+        <div className="grid grid-cols-2 gap-2 [&_.truncate]:whitespace-normal [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1 lg:grid-cols-4">
+          <StatTile size="compact" label={`Contract BOQ (${cost.data.boq.currency})`} value={moneyShort(cost.data.totals.contractValue)} />
+          <StatTile size="compact" label="Model quantities value" value={moneyShort(cost.data.totals.modelValue)} />
+          <StatTile size="compact" label="Verified executed value" value={moneyShort(cost.data.totals.executedValue)} />
+          <StatTile size="compact" label="Model cost variance" value={moneyShort(cost.data.totals.costVariance)} />
         </div>
       )}
       <BuildingSummary projectId={projectId} cost={cost.data} />

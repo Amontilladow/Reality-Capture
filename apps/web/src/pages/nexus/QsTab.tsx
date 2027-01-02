@@ -7,6 +7,7 @@ import { nexus, nexusKeys } from '../../lib/api/nexus.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
 import { FileButton, fmtDate, fmtNum, money, Note, Pager, Section, Table, useInput, useNexusAction, useCanManageNexus, useCanEditQuantities } from './common';
+import { Listbox } from '../../components/ui/Listbox';
 
 const PAGE = 100;
 
@@ -35,15 +36,15 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
     <Section title={`Item ${line.itemNo}: ${line.description}`}>
       {canEdit && (
         <form className="flex flex-wrap items-end gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); rule.mutate(undefined); }}>
-          <label className="text-xs">Quantity property<input className="field-input w-48" {...name.bind} value={name.value || property} /></label>
-          <label className="text-xs">Factor<input required type="number" step="any" min="0.000000001" className="field-input w-32" {...factor.bind} /></label>
-          <label className="text-xs">Deduction<input required type="number" step="any" min="0" className="field-input w-32" {...deduction.bind} /></label>
-          <label className="text-xs">Addition<input required type="number" step="any" min="0" className="field-input w-32" {...addition.bind} /></label>
+          <label className="text-xs">Quantity property<input className="field-input w-full sm:w-48" {...name.bind} value={name.value || property} /></label>
+          <label className="text-xs">Factor<input required type="number" step="any" min="0.000000001" className="field-input w-full sm:w-32" {...factor.bind} /></label>
+          <label className="text-xs">Deduction<input required type="number" step="any" min="0" className="field-input w-full sm:w-32" {...deduction.bind} /></label>
+          <label className="text-xs">Addition<input required type="number" step="any" min="0" className="field-input w-full sm:w-32" {...addition.bind} /></label>
           <label className="text-xs">Item is paid for
-            <select className="field-input w-48" {...stage.bind}>
+            <Listbox aria-label="Item is paid for" className="field-input w-full sm:w-48" {...stage.bind}>
               <option value="">All stages, by share</option>
               {[...stageNames].map(([key, label]) => <option key={key} value={key}>{label} only</option>)}
-            </select>
+            </Listbox>
           </label>
           <button type="submit" className="btn btn-secondary" disabled={rule.isPending}>Save rule</button>
         </form>
@@ -57,8 +58,8 @@ function ItemPanel({ projectId, line }: { projectId: string; line: NexusCostLine
               <td>{fmtNum(e.value, 3)} {e.unit ?? ''}</td><td>{fmtNum(e.measured, 3)}</td><td>{e.state.replace('_', ' ')}</td>
               <td>{adjusting === e.linkId ? (
                 <form className="flex flex-wrap gap-2" onSubmit={(ev) => { ev.preventDefault(); adjust.mutate(undefined); }}>
-                  <input required type="number" step="any" min="0" aria-label="Adjusted quantity" placeholder="New quantity" className="field-input w-32" {...value.bind} />
-                  <input required minLength={3} aria-label="Reason" placeholder="Reason" className="field-input w-48" {...reason.bind} />
+                  <input required type="number" step="any" min="0" aria-label="Adjusted quantity" placeholder="New quantity" className="field-input w-full sm:w-32" {...value.bind} />
+                  <input required minLength={3} aria-label="Reason" placeholder="Reason" className="field-input w-full sm:w-48" {...reason.bind} />
                   <button type="submit" className="btn btn-secondary" disabled={adjust.isPending}>Submit</button>
                 </form>
               ) : canEdit && e.value !== null && <button type="button" className="underline" onClick={() => { setAdjusting(e.linkId); value.set(String(e.measured)); reason.set(''); }}>Adjust</button>}</td>
@@ -95,7 +96,7 @@ export default function QsTab({ projectId }: { projectId: string }) {
       <Section title="BOQ revisions" actions={(
         <>
           {canEdit && (
-            <input aria-label="Currency" maxLength={3} className="field-input w-16" {...currency.bind} />
+            <input aria-label="Currency" maxLength={3} className="field-input w-24" {...currency.bind} />
           )}
           {canEdit && (
             <FileButton label="Import BOQ (.xlsx)" accept=".xlsx" busy={importBoq.isPending} onFile={(f) => importBoq.mutate(f)} />
@@ -116,7 +117,7 @@ export default function QsTab({ projectId }: { projectId: string }) {
       </Section>
 
       {cost.data?.boq && (
-        <Section title="BOQ register" actions={<input aria-label="Search BOQ" placeholder="Item, description or trade" className="field-input w-64" value={search.value} onChange={(e) => { search.set(e.target.value); setPage(1); }} />}>
+        <Section title="BOQ register" actions={<input aria-label="Search BOQ" placeholder="Item, description or trade" className="field-input w-full sm:w-64" value={search.value} onChange={(e) => { search.set(e.target.value); setPage(1); }} />}>
           <Table head={['Item', 'Description', 'Trade', 'Unit', 'Contract qty', 'Rate', 'Amount', 'Model qty', 'Elements', 'Attention']}>
             {lines.slice((page - 1) * PAGE, page * PAGE).map((l) => (
               <tr key={l.itemNo} className={l.itemNo === open ? 'bg-blueprint/10' : ''}>

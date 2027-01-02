@@ -10,6 +10,7 @@ import { chooseProject, openBlocks, sourceLine, useChosenProject, useDocTables, 
 import { Confirm, Group, List, Num, StdNum } from './Inputs';
 import { Sheets } from './Sheets';
 import { WallSection } from './WallView';
+import { Listbox } from '../../../components/ui/Listbox';
 
 const STORE = 'forma.wall.v1';
 const VIEWS = ['Section', 'Quantities'].map((v) => ({ key: v, label: v }));
@@ -139,15 +140,15 @@ export default function WallStudio() {
           { label: 'Element', body: <>
           <Group title="Element" open>
             <label className="fm-field fm-wide"><span>Type</span>
-              <select value={w.kind} onChange={(e) => kind(e.target.value as Wall['kind'])}>
+              <Listbox aria-label="Type" value={w.kind} onChange={(e) => kind(e.target.value as Wall['kind'])}>
                 {Object.entries(KINDS).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-              </select>
+              </Listbox>
             </label>
             <label className="fm-field fm-wide"><span>Formwork</span>
-              <select value={w.facing} onChange={(e) => change({ facing: e.target.value as Wall['facing'] })}>
+              <Listbox aria-label="Formwork" value={w.facing} onChange={(e) => change({ facing: e.target.value as Wall['facing'] })}>
                 <option value="girder">Plywood, girders and walers</option>
                 <option value="panel">Supplier panel system</option>
-              </select>
+              </Listbox>
             </label>
             <Num label="Pour height (m)" value={w.pourHeight} step={0.1} onChange={(v) => change({ pourHeight: v })} />
             <Num label="Form height (m)" value={w.formHeight} step={0.1} onChange={(v) => change({ formHeight: v })} />
@@ -163,13 +164,13 @@ export default function WallStudio() {
           { label: 'Pressure', body: <>
           <Group title="Concrete pressure" open>
             <label className="fm-field fm-wide"><span>Method</span>
-              <select value={p.method} onChange={(e) => block('pressure', { method: e.target.value as Wall['pressure']['method'] })}>
+              <Listbox aria-label="Method" value={p.method} onChange={(e) => block('pressure', { method: e.target.value as Wall['pressure']['method'] })}>
                 <option value="ciria">CIRIA Report 108</option>
                 <option value="din">DIN 18218</option>
                 <option value="aci">ACI 347</option>
                 <option value="liquid">Full liquid head</option>
                 <option value="given">Value given by the engineer</option>
-              </select>
+              </Listbox>
             </label>
             {p.method !== 'liquid' && <>
               <Num label="Rate of rise (m/h)" value={p.rate} step={0.1} onChange={(v) => block('pressure', { rate: v })} />
@@ -178,18 +179,18 @@ export default function WallStudio() {
               {p.method === 'aci' && std('pressure.cc', 0.2)}
               {(p.method === 'din' || p.method === 'given') && <>
                 <label className="fm-field"><span>Consistency class</span>
-                  <select value={p.consistency} onChange={(e) => block('pressure', { consistency: e.target.value as Wall['pressure']['consistency'] })}>
+                  <Listbox aria-label="Consistency class" value={p.consistency} onChange={(e) => block('pressure', { consistency: e.target.value as Wall['pressure']['consistency'] })}>
                     {Object.keys(DIN_CLASSES).map((c) => <option key={c}>{c}</option>)}
-                  </select>
+                  </Listbox>
                 </label>
                 <Num label="End of setting (h)" value={p.setting} step={1} onChange={(v) => block('pressure', { setting: v })} />
                 <Num label="Setting reference temperature (°C)" value={p.refTemperature} step={1} onChange={(v) => block('pressure', { refTemperature: v })} />
                 <Num label="Vibrator immersion (m, 0 if shallow)" value={p.immersion} step={0.1} onChange={(v) => block('pressure', { immersion: v })} />
                 <label className="fm-field fm-wide"><span>Warm concrete</span>
-                  <select value={p.warmCredit ? 'yes' : 'no'} onChange={(e) => block('pressure', { warmCredit: e.target.value === 'yes' })}>
+                  <Listbox aria-label="Warm concrete" value={p.warmCredit ? 'yes' : 'no'} onChange={(e) => block('pressure', { warmCredit: e.target.value === 'yes' })}>
                     <option value="no">No reduction</option>
                     <option value="yes">Reduce: heat is kept in until setting</option>
-                  </select>
+                  </Listbox>
                 </label>
               </>}
             </>}

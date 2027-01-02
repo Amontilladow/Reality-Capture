@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Std } from '../../../lib/forma/standards';
 import type { Confirmable, DocInfo, Edits, Party } from '../../../lib/forma/types';
 import { FIELDS, FILE_ACCEPT, PARTIES, chooseProject, editedBy, filled, fromProject, openBlocks, openSupport, uploadSupport, useCompany, useLogoUpload, useProjects, useReportGaps, useSupportImage, useUserName } from './docHooks';
+import { Listbox } from '../../../components/ui/Listbox';
 
 export function UploadButton({ text, label, accept, upload }: { text: string; label: string; accept: string; upload: (file: File) => Promise<void> }) {
   const [state, setState] = useState<'' | 'busy' | 'failed'>('');
@@ -106,10 +107,10 @@ export function DocPanel({ doc, onChange, open }: { doc?: DocInfo; onChange: (do
   return (
     <details className="panel p-4 fm-group" open={open}><summary>Project and document</summary><div className="fm-fields">
       <label className="fm-field fm-wide"><span>Fill from an M4OS project</span>
-        <select value={projects.find((p) => p.id === shown.projectId)?.id ?? ''} onChange={(e) => pick(e.target.value)}>
+        <Listbox aria-label="Fill from an M4OS project" value={projects.find((p) => p.id === shown.projectId)?.id ?? ''} onChange={(e) => pick(e.target.value)}>
           <option value="">Choose a project</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        </Listbox>
       </label>
       <label className="fm-field fm-auto"><span>Company (from your account)</span><input readOnly value={company?.name ?? ''} /></label>
       <label className="fm-field fm-auto"><span>Prepared by (you)</span><input readOnly value={user} /></label>

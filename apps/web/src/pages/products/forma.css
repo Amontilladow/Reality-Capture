@@ -13,11 +13,11 @@
 .fm-gaps { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
 .fm-row { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); align-items: end; padding: 12px; border: 1px solid rgb(var(--rc-base-600)); border-radius: var(--rc-radius-md); }
 .fm-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: rgb(var(--rc-ink-300)); }
-.fm-field :is(input:not([type='file']), select, textarea) { width: 100%; min-width: 0; padding: 6px 12px; font-size: 1rem; font-weight: 400; color: rgb(var(--rc-ink-100)); background: rgb(var(--rc-base-800)); border: 1px solid rgb(var(--rc-base-600)); border-radius: var(--rc-radius-md); }
-.fm-field :is(input:not([type='file']), select, textarea):focus-visible { border-color: rgb(var(--rc-blueprint)); }
+.fm-field :is(input:not([type='file']), button[role='combobox'], textarea) { width: 100%; min-width: 0; padding: 6px 12px; font-size: 1rem; font-weight: 400; color: rgb(var(--rc-ink-100)); background: rgb(var(--rc-base-800)); border: 1px solid rgb(var(--rc-base-600)); border-radius: var(--rc-radius-md); }
+.fm-field :is(input:not([type='file']), button[role='combobox'], textarea):focus-visible { border-color: rgb(var(--rc-blueprint)); }
 /* What the user types, what a standard fixes, what an engineer changed, and example figures still to replace. */
-.fm-field :is(input:not([type='file']), select, textarea) { border-left: 3px solid rgb(var(--rc-ink-300)); }
-:is(.fm-std, .fm-auto) :is(input, select):not([type='file']) { border-left-color: rgb(var(--rc-blueprint)); background: rgb(var(--rc-blueprint) / 0.1); }
+.fm-field :is(input:not([type='file']), button[role='combobox'], textarea) { border-left: 3px solid rgb(var(--rc-ink-300)); }
+:is(.fm-std, .fm-auto) :is(input, button[role='combobox']):not([type='file']) { border-left-color: rgb(var(--rc-blueprint)); background: rgb(var(--rc-blueprint) / 0.1); }
 .fm-edited input:not([type='file']) { border-left-color: rgb(var(--rc-high)); background: rgb(var(--rc-high) / 0.12); }
 .fm-example input:not([type='file']) { border-left-color: rgb(var(--rc-warn)); border-style: dashed; }
 .fm-tag { margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.75rem; font-style: normal; }

@@ -7,6 +7,8 @@ import type { DocInfo } from '../../../lib/forma/types';
 import { useAuthStore } from '../../../store/auth.store';
 import { DocPanel, Missing, PartyLogos, SignBlock, StandardsTable, TitleBlock } from './Doc';
 import { StdNum } from './Inputs';
+import userEvent from '@testing-library/user-event';
+import { pick } from '../../../test/pick';
 
 vi.mock('../../../lib/api/client', () => ({ apiGet: () => Promise.resolve({ name: 'Example Contracting', logoUrl: 'https://files.test/logo.png' }), apiPost: vi.fn((url: string) => Promise.resolve(url.endsWith('upload-url') ? { uploadUrl: 'u', storageKey: 'c1/documents/forma/a.pdf' } : {})), apiPut: vi.fn() }));
 vi.mock('../../../lib/api/storage-upload', () => ({
@@ -28,8 +30,7 @@ describe('document details', () => {
     }
     wrap(<Form />);
     expect(await screen.findByDisplayValue('Example Contracting')).toBeTruthy();
-    await screen.findByRole('option', { name: 'Tower A' });
-    fireEvent.change(screen.getByLabelText('Fill from an M4OS project'), { target: { value: 'p1' } });
+    await pick(userEvent.setup(), screen.getByLabelText('Fill from an M4OS project'), 'Tower A');
     expect((screen.getByLabelText('Project number') as HTMLInputElement).value).toBe('TA-01');
     expect((screen.getByLabelText('PMC') as HTMLInputElement).value).toBe('A PMC');
     expect(screen.getByRole('cell', { name: 'A Consultant' })).toBeTruthy();

@@ -10,6 +10,7 @@ import { useAuthStore } from '../../store/auth.store';
 import {
   createMeetingInvitation, endMeeting, inviteMeetingMembers, formatDuration, getMeeting, guestMeetingUrl, joinMeeting, removeMeetingParticipant, revokeMeetingInvitation, type InvitationCreated,
 } from '../../lib/api/meetings.api';
+import { Listbox } from '../../components/ui/Listbox';
 
 // One meeting: join it, and (for the host) invite guests, see who is in, remove people and end it.
 export default function MeetingDetailPage() {
@@ -132,9 +133,9 @@ export default function MeetingDetailPage() {
                 <div><label className="field-label" htmlFor="g-label">Who is it for (optional)</label><input id="g-label" className="field-input" maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Client site engineer" /></div>
                 <div>
                   <label className="field-label" htmlFor="g-hours">Link works for</label>
-                  <select id="g-hours" className="field-input" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+                  <Listbox id="g-hours" className="field-input" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
                     <option value={2}>2 hours</option><option value={24}>1 day</option><option value={72}>3 days</option><option value={168}>7 days</option>
-                  </select>
+                  </Listbox>
                 </div>
               </div>
               <button type="button" className="btn-secondary !px-4 !py-2" disabled={invite.isPending} onClick={() => invite.mutate()}>Create guest link</button>
