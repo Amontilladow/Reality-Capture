@@ -9,11 +9,13 @@ import { useDialog } from '../../lib/hooks/use-dialog';
 // screen, and it follows the light/dark theme tokens. Escape, focus and
 // scroll handling come from useDialog.
 export function Modal({
-  open, onClose, title, children, wide, eyebrow,
+  open, onClose, title, children, wide, eyebrow, brand,
 }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean;
   /** A short gold label above the title ("Drawing", "RFI"), naming the kind of record. */
   eyebrow?: string;
+  /** A logo shown in place of the title text; `title` still names the dialog. */
+  brand?: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -33,7 +35,7 @@ export function Modal({
         <div className="flex items-center justify-between gap-4 px-4 sm:px-6 pt-4 sm:pt-6 pb-4 shrink-0 border-b border-ink-100/10 bg-base-900/40">
           <div className="min-w-0">
             {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-            <h3 id={titleId} className="font-display text-base font-bold tracking-tight min-w-0 truncate">{title}</h3>
+            <h3 id={titleId} className="font-display text-base font-bold tracking-tight min-w-0 truncate">{brand ?? title}</h3>
           </div>
           <button
             type="button"
