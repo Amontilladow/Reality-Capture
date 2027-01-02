@@ -165,6 +165,8 @@ const DEFAULT_LIMITS: AiRoleLimits = {
   cost_consultant_director: { dailyLimit: 30, perMinuteLimit: 10 },
   cost_manager: { dailyLimit: 30, perMinuteLimit: 10 },
   senior_quantity_surveyor: { dailyLimit: 30, perMinuteLimit: 10 },
+  project_quantity_surveyor: { dailyLimit: 30, perMinuteLimit: 10 },
+  senior_project_quantity_surveyor: { dailyLimit: 30, perMinuteLimit: 10 },
   quantity_surveyor: { dailyLimit: 30, perMinuteLimit: 10 },
   cost_consultant_planning_manager: { dailyLimit: 30, perMinuteLimit: 10 },
   senior_cost_consultant_planning_engineer: { dailyLimit: 30, perMinuteLimit: 10 },

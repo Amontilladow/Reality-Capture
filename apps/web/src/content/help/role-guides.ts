@@ -445,6 +445,14 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   quantity_surveyor: [
     'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
   ],
+  project_quantity_surveyor: [
+    'inviting-users', 'creating-an-rfi', 'opening-reports',
+    'understanding-the-project-dashboard', 'creating-a-transmittal',
+  ],
+  senior_project_quantity_surveyor: [
+    'inviting-users', 'creating-an-rfi', 'opening-reports',
+    'understanding-the-project-dashboard', 'creating-a-transmittal',
+  ],
   cost_consultant_planning_manager: [
     'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
   ],

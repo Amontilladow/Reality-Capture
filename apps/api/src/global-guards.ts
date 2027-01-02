@@ -13,6 +13,7 @@ import { ProjectIdFormatGuard } from './common/guards/project-id-format.guard';
 import { SessionFreshnessGuard } from './modules/auth/session-freshness.guard';
 import { SiteRoleRestrictionGuard } from './common/guards/site-role-restriction.guard';
 import { SubcontractorRfiAccessGuard } from './common/guards/subcontractor-rfi-access.guard';
+import { ExternalAccessGuard } from './common/guards/external-access.guard';
 import { SectionSevenViewOnlyGuard } from './common/guards/section-seven-view-only.guard';
 
 /**
@@ -38,6 +39,7 @@ export const GLOBAL_GUARDS: ReadonlyArray<{ guard: Type<CanActivate>; reason: st
   { guard: CategoryActionGuard, reason: 'Org-category matrix OR discretionary grants (@RequireCategoryAction()).' },
   { guard: SiteRoleRestrictionGuard, reason: 'Narrowing only: site roles are read-only outside their working modules.' },
   { guard: SubcontractorRfiAccessGuard, reason: 'Narrowing only: subcontractor members reach the RFI module only.' },
+  { guard: ExternalAccessGuard, reason: 'Narrowing only: outside parties reach the modules their company was given on the project.' },
   { guard: SectionSevenViewOnlyGuard, reason: 'Narrowing only: executive roles are view-only on Risk/Reports/Snagging/Captures.' },
 ];
 

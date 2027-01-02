@@ -1,4 +1,4 @@
-import { PROJECT_A, attachToIssue, signIn, userId, type Session } from './client';
+import { PROJECT_A, attachToIssue, shareWithClient, signIn, userId, type Session } from './client';
 
 // Owner, 1 Jan 2027: every team member except management raises issues; photos, videos and scanned documents go onto
 // them, and they cannot be closed without that proof.
@@ -9,6 +9,9 @@ const id = (r: { body?: { data?: unknown } }) => (r.body!.data as { id: string }
 const attach = (s: Session, issueId: string, filename: string, type: string) => attachToIssue(s, PROJECT_A, issueId, filename, type);
 
 describe('issue evidence', () => {
+  beforeAll(() => shareWithClient({ issues: 'write' }));
+  afterAll(() => shareWithClient({}));
+
   it('is required from the person who did the work, and a video or a scan will do', async () => {
     const [client, builder] = [await signIn('client@a.test'), await signIn('builder@a.test')];
     const raised = await call(client, 'POST', '/issues', {

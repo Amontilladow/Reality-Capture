@@ -6,6 +6,7 @@
 
 export * from './project-capabilities.types';
 export * from './user.types';
+export * from './external-access.types';
 export * from './org-permission.types';
 export * from './project.types';
 export * from './capture.types';

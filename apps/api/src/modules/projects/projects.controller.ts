@@ -11,6 +11,7 @@ import { CoverUploadUrlDto, SetCoverDto } from './dto/cover-upload.dto';
 import { AddMemberDto } from './dto/add-member.dto';
 import { BulkAddMembersDto, BulkSetOrganizationDto } from './dto/bulk-team.dto';
 import { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
+import { ModuleAccessDto } from './dto/module-access.dto';
 import { UpsertOrganizationDto } from './dto/upsert-organization.dto';
 import { AddOrganizationMemberDto } from './dto/add-organization-member.dto';
 import { InviteToProjectDto } from './dto/invite-to-project.dto';
@@ -121,6 +122,13 @@ export class ProjectsController {
     @Body() dto: UpsertOrganizationDto,
   ) {
     return ok(await this.projects.upsertOrganization(u.companyId, id, slot, dto));
+  }
+
+  @Put(':id/organizations/:slot/access')
+  @RequireExactRoles('super_admin')
+  @ApiOperation({ summary: "Choose which modules this outside company reads or writes on the project" })
+  async setModuleAccess(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Param('slot') slot: string, @Body() dto: ModuleAccessDto) {
+    return ok(await this.projects.setModuleAccess(u.companyId, id, slot, dto.modules));
   }
 
   @Post(':id/organizations/:slot/logo-upload-url')

@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ProjectAuthorizationService } from './project-authorization.service';
 import { SiteRoleService } from './site-role.service';
+import { ExternalAccessService } from './external-access.service';
 import { SubcontractorRfiAccessService } from './subcontractor-rfi-access.service';
 import { OrgCategoryPermissionService } from './org-category-permission.service';
 import { ProjectAccessService } from './project-access.service';
@@ -23,7 +24,7 @@ import { ProjectAccessController } from './project-access.controller';
 @Global()
 @Module({
   controllers: [ProjectAccessController],
-  providers: [ProjectCapabilitiesService, ProjectAuthorizationService, ProjectAccessService, SiteRoleService, SubcontractorRfiAccessService, OrgCategoryPermissionService],
-  exports: [ProjectAuthorizationService, ProjectAccessService, SiteRoleService, SubcontractorRfiAccessService, OrgCategoryPermissionService],
+  providers: [ProjectCapabilitiesService, ProjectAuthorizationService, ProjectAccessService, SiteRoleService, ExternalAccessService, SubcontractorRfiAccessService, OrgCategoryPermissionService],
+  exports: [ProjectAuthorizationService, ProjectAccessService, SiteRoleService, ExternalAccessService, SubcontractorRfiAccessService, OrgCategoryPermissionService],
 })
 export class AuthorizationModule {}

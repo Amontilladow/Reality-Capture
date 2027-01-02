@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS, type ProjectOrganizationSlot } from '@engineeringos/types';
+import { RFI_HEADER_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS, type ProjectOrganizationSlot } from '@engineeringos/types';
 import { getOrganizations, uploadOrganizationLogo } from '../../../lib/api/projects.api';
 import { apiErrorMessage } from '../../../lib/api/client';
 import { MobileFold } from '../../../components/ui/MobileFold';
@@ -29,14 +29,14 @@ export function OrganizationSlotRow({ projectId, canEdit }: { projectId: string;
 
   // Five "No logo" placeholders tell a reader nothing, so an unconfigured
   // strip only shows to someone who can fill it in.
-  const configured = PROJECT_ORGANIZATION_SLOTS.some((slot) => bySlot.get(slot)?.logoUrl || bySlot.get(slot)?.name);
+  const configured = RFI_HEADER_SLOTS.some((slot) => bySlot.get(slot)?.logoUrl || bySlot.get(slot)?.name);
   if (!configured && !canEdit) return null;
 
   return (
     <MobileFold title="Project organizations" summary={configured ? undefined : 'No logos added yet'}>
     <section className="panel tick-frame p-4">
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
-        {PROJECT_ORGANIZATION_SLOTS.map((slot) => {
+        {RFI_HEADER_SLOTS.map((slot) => {
           const org = bySlot.get(slot);
           const isUploading = logoMutation.isPending && logoMutation.variables?.slot === slot;
           return (

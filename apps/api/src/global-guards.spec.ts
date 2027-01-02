@@ -1,3 +1,4 @@
+import { ExternalAccessGuard } from './common/guards/external-access.guard';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { GLOBAL_GUARDS, globalGuardProviders, globalGuardsSubset } from './global-guards';
@@ -40,8 +41,8 @@ describe('global guard chain', () => {
   });
 
   it('keeps the narrowing-only restriction guards at the end', () => {
-    const tail = GLOBAL_GUARDS.slice(-3).map((g) => g.guard);
-    expect(tail).toEqual([SiteRoleRestrictionGuard, SubcontractorRfiAccessGuard, SectionSevenViewOnlyGuard]);
+    const tail = GLOBAL_GUARDS.slice(-4).map((g) => g.guard);
+    expect(tail).toEqual([SiteRoleRestrictionGuard, SubcontractorRfiAccessGuard, ExternalAccessGuard, SectionSevenViewOnlyGuard]);
   });
 
   it('returns a subset in chain order and rejects unknown guards', () => {

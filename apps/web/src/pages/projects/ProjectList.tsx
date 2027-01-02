@@ -1,3 +1,4 @@
+import { isOutsideParty } from '@engineeringos/types';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -23,6 +24,8 @@ export default function ProjectList() {
   const [createOpen, setCreateOpen] = useState(false);
   // Only a super admin creates projects (the API enforces the same rule).
   const canCreateProject = useAuthStore((s) => s.user?.companyRole === 'super_admin');
+  // NEXUS and VYRA are the main contractor's own tools.
+  const outside = useAuthStore((s) => isOutsideParty(s.user?.companyRole));
 
   const projectsQuery = useQuery({
     queryKey: projectKeys.list(),
@@ -90,7 +93,7 @@ export default function ProjectList() {
           <div className="mb-6 flex flex-wrap gap-2 sm:gap-6">
             <InstallAppButton />
             {isAndroidDevice() && <GetVyraButton />}
-            <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />
+            {!outside && <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />}
             {isPlatformOwner && <AppLink icon="/forma-tile.png" name="FORMA" to="/projects/products/forma" />}
           </div>
 

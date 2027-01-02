@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import type { Rfi, Project, RfiImpactLevel } from '@engineeringos/types';
 import {
   RFI_DISCIPLINE_LABELS, RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS, RFI_PRIORITY_LABELS, RFI_WORKFLOW_STATUS_LABELS,
-  PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
+  RFI_HEADER_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type RfiDocumentType, type ProjectOrganizationSlot,
 } from '@engineeringos/types';
 import { INK_ARGB as INK, MUTED_ARGB as MUTED, BORDER_ARGB as BORDER, SECTION_FILL_ARGB as SECTION_FILL, SIGNAL_ARGB as ACCENT, BLUEPRINT_ARGB as BLUEPRINT, XLS_FONT as FONT } from '../../common/pdf/brand';
@@ -331,7 +331,7 @@ export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Partial<Project
   logoImageRow.height = 28;
   const logoLabelRow = sheet.addRow(['']);
   logoLabelRow.height = 26;
-  PROJECT_ORGANIZATION_SLOTS.forEach((slot, i) => {
+  RFI_HEADER_SLOTS.forEach((slot, i) => {
     const col0 = LOGO_STRIP_COLS[i];
     const org = orgsBySlot.get(slot);
     const asset = exportAssetsBySlot.get(slot);

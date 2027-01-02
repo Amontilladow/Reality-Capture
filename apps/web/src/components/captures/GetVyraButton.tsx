@@ -1,3 +1,5 @@
+import { isOutsideParty } from '@engineeringos/types';
+import { useAuthStore } from '../../store/auth.store';
 import { useState, type ReactNode } from 'react';
 import { Modal } from '../ui/Modal';
 import { AppTile } from '../ui/AppTile';
@@ -6,8 +8,11 @@ import { isAndroidDevice } from '../../lib/pwa-install';
 
 /** "Get VYRA": the download of M4OS's own 360° capture app for Android, served by m4os.com. */
 export function GetVyraButton({ className = '', trigger }: { className?: string; trigger?: (open: () => void) => ReactNode }) {
+  // VYRA is the main contractor's own tool: not offered to outside parties.
+  const outside = useAuthStore((s) => isOutsideParty(s.user?.companyRole));
   const [open, setOpen] = useState(false);
   const android = isAndroidDevice();
+  if (outside) return null;
   return (
     <>
       {trigger ? trigger(() => setOpen(true)) : (

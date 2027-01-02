@@ -1,4 +1,4 @@
-import { PROJECT_A, signIn, userId, type Session } from './client';
+import { PROJECT_A, shareWithClient, signIn, userId, type Session } from './client';
 
 const project = `/projects/${PROJECT_A}`;
 const issue = { title: 'Synthetic issue', issueType: 'general', discipline: 'OTHER', deadline: '2030-01-31' };
@@ -12,7 +12,6 @@ describe('what each role may do', () => {
     ['lead@a.test', 201, 201, 201, 201],
     ['control@a.test', 201, 403, 201, 201],
     ['builder@a.test', 201, 403, 403, 403],
-    ['client@a.test', 201, 403, 403, 403],
     ['member@a.test', 201, 403, 403, 403],
   ])('%s', async (email, raiseIssue, addDocument, uploadDrawing, uploadModel) => {
     const s = await signIn(email);
@@ -26,6 +25,22 @@ describe('what each role may do', () => {
     // What screens are told to offer is what the server then does.
     expect((await s.call('GET', `${project}/my-access`, { token: s.token })).body!.data)
       .toMatchObject({ issuesCreate: raiseIssue === 201, bimCreate: uploadModel === 201 });
+  });
+
+  // Owner, 2 Jan 2027: an outside company reaches only what the super admin gave it on the project.
+  it('gives the client nothing until the super admin does, then exactly that', async () => {
+    const client = await signIn('client@a.test');
+    const read = async () => (await client.call('GET', `${project}/issues`, { token: client.token })).status;
+    const offered = async () => (await client.call('GET', `${project}/my-access`, { token: client.token })).body!.data.issuesCreate;
+    expect([await read(), await post(client, '/issues', issue), await offered()]).toEqual([403, 403, false]);
+    await shareWithClient({ issues: 'read' });
+    expect([await read(), await post(client, '/issues', issue), await offered()]).toEqual([200, 403, false]);
+    await shareWithClient({ issues: 'write' });
+    expect([await read(), await post(client, '/issues', issue), await offered()]).toEqual([200, 201, true]);
+    expect((await client.call('GET', `${project}/nexus/overview`, { token: client.token })).status).toBe(403);
+    expect((await client.call('PUT', `${project}/organizations/client/access`, { token: client.token, body: { modules: { bim: 'write' } } })).status).toBe(403);
+    await shareWithClient({});
+    expect(await read()).toBe(403);
   });
 
   it('holds a Project Manager and Construction Manager to their limits, Project Lead or not', async () => {
@@ -75,6 +90,8 @@ describe('what each role may do', () => {
     ['client@a.test', []],
     ['member@a.test', []],
   ])('%s is offered exactly the drawing actions the server accepts', async (email, expected) => {
+    // The client is shown the register to read, and still offered no action on it.
+    await shareWithClient({ documents: 'read' });
     const s = await signIn(email);
     const offered = (await s.call('GET', `${hub}/my-permissions`, { token: s.token })).body!.data as Record<string, boolean>;
     expect(Object.keys(offered).filter((k) => offered[k])).toEqual(expected);
@@ -86,6 +103,8 @@ describe('what each role may do', () => {
       }
     }
   });
+
+  afterAll(async () => { await shareWithClient({}); });
 
   it('lets nobody below the administrators hand out permissions, not even to themselves', async () => {
     for (const [email, n] of [['lead@a.test', 4], ['client@a.test', 5]] as const) {

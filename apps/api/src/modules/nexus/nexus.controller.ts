@@ -1,9 +1,10 @@
-import { applyDecorators, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query, StreamableFile } from '@nestjs/common';
+import { applyDecorators, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query, StreamableFile, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { QUANTITY_EDITOR_ROLES, type AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AlsoAllowCompanyRoles, RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
+import { MainContractorOnlyGuard } from '../../common/guards/main-contractor-only.guard';
 import { ok } from '../../common/http/ok-response';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { DatabaseService } from '../../database/database.service';
@@ -27,6 +28,7 @@ const Quantities = () => applyDecorators(Manage(), AlsoAllowCompanyRoles(QUANTIT
 
 @ApiTags('nexus')
 @ApiBearerAuth()
+@UseGuards(MainContractorOnlyGuard)
 @Controller('projects/:projectId/nexus')
 export class NexusController {
   constructor(
