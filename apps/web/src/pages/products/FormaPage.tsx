@@ -37,7 +37,7 @@ export default function FormaPage() {
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           {TOOLS.map(([path, title, text]) => (
-            <Link key={path} to={path} className="panel panel-interactive flex flex-col gap-2 p-4">
+            <Link key={path} to={`/projects/products/forma/${path}`} className="panel panel-interactive flex flex-col gap-2 p-4">
               <h2 className="text-sm font-semibold">{title}</h2>
               <p className="text-xs text-ink-500">{text}</p>
               <span className="mt-auto pt-2 text-xs font-semibold text-blueprint">Open</span>

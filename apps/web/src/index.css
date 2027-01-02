@@ -1489,8 +1489,11 @@
     @apply relative block aspect-square w-full max-w-16 transition-transform duration-150 sm:h-16 sm:w-16;
   }
   .app-tile-name {
-    @apply block w-full text-center leading-none; /* the name shrinks with its tile instead of running into the next */
+    /* Every name has the same cap height, small enough on a phone that the longest (AMNEX) still fits its tile. */
+    --mark-h: clamp(5px, 1.7vw, 9px);
+    @apply block w-full text-center leading-none;
   }
+  .app-tile-name .app-tile-text { font-size: calc(var(--mark-h) * 1.4); }
   .app-tile-art img {
     @apply h-full w-full object-contain; /* each icon file carries its own frame and corners */
   }

@@ -1,6 +1,6 @@
 import { isOutsideParty } from '@engineeringos/types';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { ProjectDoorCard } from '../../components/projects/ProjectDoorCard';
@@ -28,10 +28,8 @@ export default function ProjectList() {
   // NEXUS and VYRA are the main contractor's own tools.
   const outside = useAuthStore((s) => isOutsideParty(s.user?.companyRole));
 
-  // The Reality Capture icon opens this same list (owner, 2 Jan 2027): pick or create a project, and entering it
-  // goes straight to its Reality Capture page (which shows Site capture to whoever doesn't have it yet).
+  // Old links and bookmarks: Reality Capture once opened this list with ?open=reality.
   const [searchParams] = useSearchParams();
-  const realityMode = !outside && searchParams.get('open') === 'reality';
 
   const projectsQuery = useQuery({
     queryKey: projectKeys.list(),
@@ -66,22 +64,18 @@ export default function ProjectList() {
     captures: projects.reduce((sum, p) => sum + Number(p.captureCount ?? 0), 0),
   };
 
+  if (searchParams.get('open') === 'reality') return <Navigate to="/projects/reality" replace />;
+
   return (
     <>
       <PageHeader
-        eyebrow={realityMode ? 'Projects' : 'Workspace'}
-        title={realityMode ? 'Reality Capture' : 'Projects'}
-        subtitle={realityMode ? 'Choose a project to start capturing, or create a new one.' : undefined}
+        eyebrow="Workspace"
+        title="Projects"
         actions={
-          canCreateProject || realityMode ? (
-            <>
-              {realityMode && <Link to="/projects" className="btn-secondary">Back to projects</Link>}
-              {canCreateProject && (
-                <button onClick={() => setCreateOpen(true)} className="btn-primary">
-                  <PlusIcon /> New project
-                </button>
-              )}
-            </>
+          canCreateProject ? (
+            <button onClick={() => setCreateOpen(true)} className="btn-primary">
+              <PlusIcon /> New project
+            </button>
           ) : undefined
         }
       />
@@ -102,23 +96,21 @@ export default function ProjectList() {
           {/* The apps sit right above the doors (Moe, 26 Dec 2026), each as its own icon: NEXUS and FORMA open here
               instead of having menu rows; the M4OS one hides itself once installed. VYRA is offered here only on
               Android, elsewhere on the Captures page. FORMA is the platform owner's alone while it is tested. */}
-          {!realityMode && (
-            <div className="mb-6 flex gap-2 sm:flex-wrap sm:gap-6">
+          <div className="mb-6 flex gap-2 sm:flex-wrap sm:gap-6">
               <InstallAppButton />
               {isAndroidDevice() && <GetVyraButton />}
-              {!outside && <AppLink icon="/reality-tile.png" name="REALITY" title="Reality Capture" to="/projects?open=reality" />}
+              {!outside && <AppLink icon="/reality-tile.png" name="REALITY" title="Reality Capture" to="/projects/reality" />}
               {!outside && <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />}
               {!outside && <AppLink icon="/amnex-tile.png" name="AMNEX" to="/projects/amnex" />}
               {isPlatformOwner && <AppLink icon="/forma-tile.png" name="FORMA" to="/projects/products/forma" />}
-            </div>
-          )}
+          </div>
 
           {projects.length > 0 && (
             <section aria-labelledby="your-projects" className="mb-8">
               <h2 id="your-projects" className="sr-only">Your projects</h2>
               <div className="enter-stagger grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {projects.map((p) => (
-                  <ProjectDoorCard key={p.id} project={p} canSetPhoto={canCreateProject} section={realityMode ? 'reality' : undefined} />
+                  <ProjectDoorCard key={p.id} project={p} canSetPhoto={canCreateProject} />
                 ))}
               </div>
             </section>
@@ -126,7 +118,7 @@ export default function ProjectList() {
 
           {/* Live layer (24 Dec 2026): the hero band with the KPI tiles,
               then the briefing beside the Live activity feed. */}
-          {!outside && !realityMode && projectsQuery.isSuccess && projects.length > 0 && (
+          {!outside && projectsQuery.isSuccess && projects.length > 0 && (
             <LiveHero eyebrow="Workspace live" subtitle={`${kpis.active} active project${kpis.active === 1 ? '' : 's'} · ${kpis.openIssues} open issue${kpis.openIssues === 1 ? '' : 's'} · ${kpis.captures} capture${kpis.captures === 1 ? '' : 's'}`}>
               <div className="enter-stagger stat-grid">
                 <StatTile size="lg" label="Projects" value={kpis.total} />
@@ -137,7 +129,7 @@ export default function ProjectList() {
             </LiveHero>
           )}
 
-          {!outside && !realityMode && projectsQuery.isSuccess && projects.length > 0 && (
+          {!outside && projectsQuery.isSuccess && projects.length > 0 && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6 items-start">
               <div className="xl:col-span-2 min-w-0 [&>*]:mb-0"><CompanyExecutiveBriefing /></div>
               <LiveActivityFeed className="min-w-0" />

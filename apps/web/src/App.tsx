@@ -57,6 +57,8 @@ const NexusChooser = lazy(() => import('./pages/nexus/NexusChooser'));
 const AmnexChooser = lazy(() => import('./pages/amnex/AmnexChooser'));
 const AmnexPage = lazy(() => import('./pages/amnex/AmnexPage'));
 const FormaPage = lazy(() => import('./pages/products/FormaPage'));
+const FormaChooser = lazy(() => import('./pages/products/FormaChooser'));
+const RealityChooser = lazy(() => import('./pages/captures/RealityChooser'));
 const FormaStudio = lazy(() => import('./pages/products/studio/FormaStudio'));
 const ScaffoldStudio = lazy(() => import('./pages/products/studio/ScaffoldStudio'));
 const WallStudio = lazy(() => import('./pages/products/studio/WallStudio'));
@@ -256,8 +258,10 @@ export default function App() {
             <Route path="/projects" element={<ProjectList />} />
             <Route path="/projects/products" element={<Navigate to="/projects" replace />} />
             <Route path="/projects/nexus" element={<NexusChooser />} />
+            <Route path="/projects/reality" element={<RealityChooser />} />
             <Route path="/projects/amnex" element={<AmnexChooser />} />
-            <Route path="/projects/products/forma" element={<RequirePlatformOwner><FormaPage /></RequirePlatformOwner>} />
+            <Route path="/projects/products/forma" element={<RequirePlatformOwner><FormaChooser /></RequirePlatformOwner>} />
+            <Route path="/projects/products/forma/tools" element={<RequirePlatformOwner><FormaPage /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/design" element={<RequirePlatformOwner><FormaStudio /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/scaffold" element={<RequirePlatformOwner><ScaffoldStudio /></RequirePlatformOwner>} />
             <Route path="/projects/products/forma/walls" element={<RequirePlatformOwner><WallStudio /></RequirePlatformOwner>} />
