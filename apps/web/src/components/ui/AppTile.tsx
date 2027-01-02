@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
+import { AppWordmark } from './AppWordmark';
 
 const Art = ({ icon }: { icon: string }) => <img src={icon} alt="" width={64} height={64} />;
 
@@ -8,7 +9,7 @@ export function AppLink({ icon, name, to }: { icon: string; name: string; to: st
   return (
     <Link to={to} className="app-tile">
       <span className="app-tile-art"><Art icon={icon} /></span>
-      <span className="app-tile-name">{name}</span>
+      <span className="app-tile-name"><AppWordmark name={name} /></span>
     </Link>
   );
 }
@@ -26,7 +27,7 @@ export function AppTile({ icon, name, className = '', ...button }: { icon: strin
           </svg>
         </span>
       </span>
-      <span className="app-tile-name">{name}</span>
+      <span className="app-tile-name"><AppWordmark name={name} /></span>
     </button>
   );
 }
