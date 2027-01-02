@@ -12,6 +12,10 @@ import { IfcEditProcessor } from './ifc-edit.processor';
   imports: [
     BullModule.registerQueue({
       name: IFC_PROCESSING_QUEUE,
+      // web-ifc runs synchronously, so a large file blocks the event loop and the lock cannot be renewed in time.
+      // With Bull's 30 s default, a blocked but healthy import was judged stalled and run a second time.
+      // The cost: a worker that really dies is noticed after up to 10 minutes.
+      settings: { lockDuration: 10 * 60 * 1000 },
       defaultJobOptions: {
         attempts: 3,
         backoff: { type: 'exponential', delay: 10000 },
