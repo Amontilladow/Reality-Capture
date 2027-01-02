@@ -33,6 +33,18 @@ export class StorageService {
   async download(key: string): Promise<Uint8Array> {
     const result = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
     const stream = result.Body as Readable;
+    // With the size known, fill one buffer: collecting chunks and joining them holds the file twice.
+    const size = result.ContentLength;
+    if (size !== undefined) {
+      const out = new Uint8Array(size);
+      let offset = 0;
+      for await (const chunk of stream) {
+        out.set(chunk as Buffer, offset);
+        offset += (chunk as Buffer).length;
+      }
+      if (offset !== size) throw new Error(`Download of ${key} ended at ${offset} of ${size} bytes.`);
+      return out;
+    }
     const chunks: Buffer[] = [];
     for await (const chunk of stream) {
       chunks.push(chunk as Buffer);

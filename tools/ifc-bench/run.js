@@ -1,0 +1,40 @@
+// Runs the real built IfcProcessingProcessor against local Postgres; storage reads a local file.
+const R=require('path').resolve(__dirname,'../../apps/ifc-service');
+require(require.resolve('reflect-metadata',{paths:[R]}));
+const fs=require('fs'), path=require('path');
+process.env.DB_HOST='127.0.0.1';
+const d=R+'/dist';
+const {IfcProcessingProcessor}=require(d+'/ifc/ifc-processing.processor');
+const {IfcParserService}=require(d+'/ifc/ifc-parser.service');
+const {IfcFragmentsService}=require(d+'/ifc/ifc-fragments.service');
+const {IfcRepositoryService}=require(d+'/ifc/ifc-repository.service');
+const {IfcReportService}=require(d+'/ifc/ifc-report.service');
+const {DatabaseService}=require(d+'/database/database.service');
+const pm=require(require.resolve('postgres',{paths:[R]})); const postgres=pm.default||pm;
+(async()=>{
+ const file=process.argv[2];
+ const sql=postgres({host:'127.0.0.1',port:5433,database:'eng',user:'postgres',password:'localbench',transform:postgres.camel,max:5,onnotice:()=>{}});
+ const db=new DatabaseService(sql);
+ let [c]=await sql`select id from companies limit 1`;
+ if(!c)[c]=await sql`insert into companies(name,slug) values('Bench','bench') returning id`;
+ let [u]=await sql`select id from users limit 1`;
+ if(!u)[u]=await sql`insert into users(company_id,email,first_name,last_name) values(${c.id},'b@b.test','B','B') returning id`;
+ let [p]=await sql`select id from projects limit 1`;
+ if(!p)[p]=await sql`insert into projects(company_id,name,created_by) values(${c.id},'Bench',${u.id}) returning id`;
+ const [m]=await sql`insert into bim_models(company_id,project_id,name,format,storage_key,status,uploaded_by,job_id) values(${c.id},${p.id},${path.basename(file)},'IFC','k','pending',${u.id},'j') returning id`;
+ const storage={download:async()=>new Uint8Array(fs.readFileSync(file)),upload:async(k,b)=>{console.log('FRAGMB',(b.length/1048576).toFixed(1))},generateFragmentsKey:()=>'f'};
+ const proc=new IfcProcessingProcessor(storage,new IfcParserService(),new IfcFragmentsService(),new IfcRepositoryService(db),new IfcReportService());
+ const t=Date.now(), cpu=process.cpuUsage();
+ let peak=0; const st={};
+ const log=console.log;
+ const ow=process.stdout.write.bind(process.stdout);
+ process.stdout.write=(s,...a)=>{const x=String(s).match(/"stage_end".*?"stage":"(\w+)","durationMs":(\d+),"rssBytes":(\d+)/);if(x){st[x[1]]=[+x[2]/1000,Math.round(x[3]/1048576)]}return true};
+ let err;
+ try{await proc.handle({id:'j',data:{modelId:m.id,companyId:c.id,projectId:p.id,storageKey:'k'},progress:async()=>{}})}catch(e){err=e.message}
+ process.stdout.write=ow;
+ const cu=process.cpuUsage(cpu);
+ const maxRss=process.resourceUsage().maxRSS/1024;
+ const [r]=await sql`select status,element_count,warnings from bim_models where id=${m.id}`;
+ log(JSON.stringify({file:path.basename(file),status:r.status,err,els:r.elementCount,sec:(Date.now()-t)/1000,cpuSec:(cu.user+cu.system)/1e6,peakRssMB:Math.round(maxRss),stages:st,warn:(r.warnings||[]).slice(0,2)}));
+ await sql.end();
+})();
