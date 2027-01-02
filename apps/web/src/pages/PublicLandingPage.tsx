@@ -7,6 +7,7 @@ import { usePageMeta } from '../marketing/usePageMeta';
 import { MARKETING_PAGES } from '../marketing/page-registry';
 import { ContactSection } from '../components/contact/ContactForm';
 import { signInIntent } from '../lib/prefetch-routes';
+import { ScrollStory } from '../marketing/story/ScrollStory';
 
 const PAGE = MARKETING_PAGES.find((p) => p.path === '/')!;
 
@@ -19,9 +20,9 @@ export default function PublicLandingPage() {
   return (
     <MarketingLayout>
       <Hero />
+      <ScrollStory />
       <WhatItIs />
       <Capabilities />
-      <WorkflowSequence />
       <Faq />
       <ContactSection />
       <ClosingCta />
@@ -206,33 +207,6 @@ function Capabilities() {
           </div>
         </DashCard>
       </div>
-    </section>
-  );
-}
-
-const WORKFLOW_STEPS = [
-  { label: 'Capture', body: '360° photos, standard photos, and video, registered against a precise location.' },
-  { label: 'Coordinate', body: 'Issues, snags, and RFIs raised against the drawing and location they relate to.' },
-  { label: 'Resolve', body: 'A two-step close: responded to, then confirmed by a different person.' },
-  { label: 'Report', body: 'Risk scores and progress reports built from project records.' },
-];
-
-function WorkflowSequence() {
-  return (
-    <section id="how-it-works" className="panel p-6 sm:p-10 scroll-mt-6">
-      <SectionHead eyebrow="How it works" title="How it fits together" className="mb-8" />
-      <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {WORKFLOW_STEPS.map((step, i) => (
-          <li key={step.label} className="relative border-t border-ink-100/15 pt-6">
-            <span aria-hidden="true" className={`absolute -top-px left-0 h-px w-16 ${i === 0 ? 'bg-blueprint' : 'bg-ink-100/40'}`} />
-            <div className="flex items-baseline gap-4">
-              <span className="font-display text-3xl font-extrabold tabular-nums text-ink-500/70">{String(i + 1).padStart(2, '0')}</span>
-              <span className="text-lg font-bold text-ink-100">{step.label}</span>
-            </div>
-            <p className="text-sm text-ink-300 leading-relaxed mt-2">{step.body}</p>
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }
