@@ -371,6 +371,7 @@ export function DataGrid<T>({
                             {h.column.getCanResize() && (
                               <ResizeHandle
                                 header={col?.header ?? h.column.id}
+                                width={h.column.getSize()}
                                 resizing={h.column.getIsResizing()}
                                 onPointerStart={h.getResizeHandler()}
                                 onReset={() => h.column.resetSize()}
@@ -446,8 +447,8 @@ function SelectAllBox({ checked, indeterminate, onChange, disabled }: { checked:
 
 /** The drag handle on a column's right edge. Arrow keys resize it from the
  * keyboard; a double click puts it back to its starting width. */
-function ResizeHandle({ header, resizing, onPointerStart, onReset, onStep }: {
-  header: string; resizing: boolean;
+function ResizeHandle({ header, width, resizing, onPointerStart, onReset, onStep }: {
+  header: string; width: number; resizing: boolean;
   onPointerStart: (e: unknown) => void; onReset: () => void; onStep: (delta: number) => void;
 }) {
   return (
@@ -455,6 +456,10 @@ function ResizeHandle({ header, resizing, onPointerStart, onReset, onStep }: {
       role="separator"
       aria-orientation="vertical"
       aria-label={`Resize ${header} column`}
+      aria-valuenow={width}
+      aria-valuetext={`${width} pixels`}
+      aria-valuemin={0}
+      aria-valuemax={Math.max(2000, width)}
       tabIndex={0}
       onMouseDown={onPointerStart}
       onTouchStart={onPointerStart}
