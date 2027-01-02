@@ -25,6 +25,21 @@ describe('outside party module access', () => {
     await expect(guard.canActivate(context(method, `/api/v1/projects/${PID}${tail}`))).rejects.toThrow(ForbiddenException);
   });
 
+  it.each([
+    ['GET', '/auth/me'], ['GET', '/projects'], ['POST', '/projects/join'], ['GET', '/company'], ['GET', '/notifications'], ['PATCH', '/users/u'], ['GET', '/platform-owner/me'],
+  ])('keeps %s %s open away from a project', async (method, path) => {
+    await expect(guard.canActivate(context(method, `/api/v1${path}`))).resolves.toBe(true);
+  });
+
+  it.each([
+    ['GET', '/library/documents'], ['GET', '/messages/inbox'], ['GET', '/chat/dm/threads'], ['GET', '/users'], ['PATCH', '/users/someone'], ['GET', '/meetings'],
+    ['GET', '/me/search'], ['GET', '/reports/company-summary'], ['GET', '/share/my'], ['POST', '/mujax/ask'], ['GET', '/requests/mine'], ['GET', '/company/signup-code'],
+    ['GET', '/notifications/admin/email-deliveries'], ['GET', '/audit'],
+  ])('refuses %s %s', async (method, path) => {
+    await expect(guard.canActivate(context(method, `/api/v1${path}`))).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(context(method, `/api/v1${path}`, 'project_manager'))).resolves.toBe(true);
+  });
+
   it('leaves the main contractor alone', async () => {
     await expect(guardWith(null).canActivate(context('POST', `/api/v1/projects/${PID}/nexus/boq`, 'project_manager'))).resolves.toBe(true);
   });

@@ -1,7 +1,7 @@
-import type { ModuleAccess } from '@engineeringos/types';
+import { isOutsideParty, type ModuleAccess } from '@engineeringos/types';
 import { useOutsideAccess } from '../../lib/hooks/use-outside-access';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { GlobalSearch } from '../workspace/GlobalSearch';
 import type { EventProps } from 'react-useanimations';
 import { WithAnimatedIcon } from '../ui/AnimatedIcon';
@@ -19,7 +19,7 @@ import { usePlatformOwnerStatus } from '../../lib/hooks/use-platform-owner';
 import { useMailIntakeStatus } from '../../lib/hooks/use-mail-intake-status';
 import { canUseToolboxByRole } from '@engineeringos/types';
 import { isNavItemActive, type NavGroup, type NavItem } from './nav-visibility';
-import { companyNav, phoneTabs, sidebarNav, settingsNavGroup, type NavViewer } from './nav-config';
+import { companyNav, phoneTabs, sidebarNav, settingsNavGroup, outsideMayOpen, outsideSettings, type NavViewer } from './nav-config';
 import { IconChevron, IconClose, IconLayers, IconMenu } from './nav-icons';
 import { SidebarProfile } from './SidebarProfile';
 import { useMenuProject } from './useMenuProject';
@@ -96,6 +96,7 @@ export function AppShell() {
   });
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
   const outside = useOutsideAccess(menuProject.id);
+  const outsideAccount = isOutsideParty(user?.companyRole);
   const ownerStatus = usePlatformOwnerStatus();
   const viewer: NavViewer = { owner: ownerStatus.data, toolboxRole: canUseToolboxByRole(user?.companyRole), isSuperAdmin, companyRole: user?.companyRole };
   const settingsGroup = settingsNavGroup(isSuperAdmin, intakeStatus.data?.enabled === true, ownerStatus.data?.isOwner === true);
@@ -122,7 +123,7 @@ export function AppShell() {
             phone (user test 19 Dec 2026: it was cut to "Reality Cap..."). */}
         <Wordmark className="text-lg flex-1 min-w-0" />
         <NotificationBell />
-        <MessagesBell />
+        {!outsideAccount && <MessagesBell />}
         <ThemeToggle />
       </div>
 
@@ -151,7 +152,7 @@ export function AppShell() {
               {/* Phones get the bells in the top bar instead. */}
               <div className="hidden md:flex items-center gap-2">
                 <NotificationBell buttonClassName={HEADER_TILE} />
-                <MessagesBell buttonClassName={HEADER_TILE} />
+                {!outsideAccount && <MessagesBell buttonClassName={HEADER_TILE} />}
               </div>
               <button
                 onClick={() => setMobileNavOpen(false)}
@@ -179,12 +180,12 @@ export function AppShell() {
               )}
             </nav>
 
-            <M4OSMascot navOpen={mobileNavOpen} />
+            {!outsideAccount && <M4OSMascot navOpen={mobileNavOpen} />}
 
             <HelpCard />
 
             <div className="pt-2 shrink-0">
-              <NavTree groups={[settingsGroup]} basePath="/projects" />
+              <NavTree groups={[outsideAccount ? outsideSettings(settingsGroup) : settingsGroup]} basePath="/projects" />
               <div className="flex items-center gap-2">
                 <WithAnimatedIcon animation={aLogOut} interaction="hover-replay">
                   {(ev, icon) => (
@@ -208,7 +209,7 @@ export function AppShell() {
             instead of App's full-screen loader replacing the whole shell. */}
         <PageTransition pathname={location.pathname}>
           <Suspense fallback={<PageLoading />}>
-            <Outlet />
+            {outsideAccount && !outsideMayOpen(location.pathname) ? <Navigate to="/projects" replace /> : <Outlet />}
           </Suspense>
         </PageTransition>
       </main>
@@ -220,8 +221,8 @@ export function AppShell() {
         onMore={() => setMobileNavOpen(true)}
       />
 
-      <GlobalSearch />
-      <ChatWidget />
+      {!outsideAccount && <GlobalSearch />}
+      {!outsideAccount && <ChatWidget />}
       <OnboardingFlow />
     </div>
   );

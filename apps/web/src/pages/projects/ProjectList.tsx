@@ -110,7 +110,7 @@ export default function ProjectList() {
 
           {/* Live layer (24 Dec 2026): the hero band with the KPI tiles,
               then the briefing beside the Live activity feed. */}
-          {projectsQuery.isSuccess && projects.length > 0 && (
+          {!outside && projectsQuery.isSuccess && projects.length > 0 && (
             <LiveHero eyebrow="Workspace live" subtitle={`${kpis.active} active project${kpis.active === 1 ? '' : 's'} · ${kpis.openIssues} open issue${kpis.openIssues === 1 ? '' : 's'} · ${kpis.captures} capture${kpis.captures === 1 ? '' : 's'}`}>
               <div className="enter-stagger stat-grid">
                 <StatTile size="lg" label="Projects" value={kpis.total} />
@@ -121,7 +121,7 @@ export default function ProjectList() {
             </LiveHero>
           )}
 
-          {projectsQuery.isSuccess && projects.length > 0 && (
+          {!outside && projectsQuery.isSuccess && projects.length > 0 && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6 items-start">
               <div className="xl:col-span-2 min-w-0 [&>*]:mb-0"><CompanyExecutiveBriefing /></div>
               <LiveActivityFeed className="min-w-0" />

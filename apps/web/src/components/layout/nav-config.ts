@@ -1,4 +1,4 @@
-import type { ExternalModule, ModuleAccess } from '@engineeringos/types';
+import { isOutsideParty, type ExternalModule, type ModuleAccess } from '@engineeringos/types';
 // The sidebar's destinations: which rows exist, in which sections and order, and which people see which of them.
 // Presentation only: every route checks access again and the API re-authorises every request.
 import aAperture from 'react-useanimations/lib/aperture';
@@ -185,6 +185,7 @@ function forViewer(groups: NavGroup[], viewer: NavViewer): NavGroup[] {
 
 /** The sidebar outside a project. */
 export function companyNav(viewer: NavViewer): NavGroup[] {
+  if (isOutsideParty(viewer.companyRole)) return [PROJECTS_ROW];
   return forViewer(NAV_GROUPS, viewer);
 }
 
@@ -212,6 +213,9 @@ const OUTSIDE_ITEMS: Array<NavItem & { module: ExternalModule }> = [
 export function outsideItems(access: ModuleAccess): NavItem[] {
   return OUTSIDE_ITEMS.filter((i) => (access[i.module] ?? 'none') !== 'none');
 }
+
+/** The Settings an outside party keeps: the rest are company tools. */
+export const outsideSettings = (group: NavGroup): NavGroup => ({ ...group, items: group.items.filter((i) => i.to === 'contact') });
 
 // Back to the project list, at the top of the menu wherever it shows a project's pages.
 const PROJECTS_ROW: NavGroup = { id: 'workspace', items: [{ to: '', href: '/projects', label: 'Projects', icon: IconGrid, end: true, anim: aGrid }] };
@@ -248,6 +252,7 @@ const DEPARTMENT_TABS: Record<string, NavItem> = {
 
 /** Phones: the four places a site team goes most, as a bottom tab bar (the drawer's "More" holds the rest). */
 export function phoneTabs(projectId: string | undefined, subcontractor: boolean, isSuperAdmin: boolean, companyRole?: CompanyRole, outside: ModuleAccess | null = null): NavItem[] {
+  if (!projectId && isOutsideParty(companyRole)) return [{ to: '', label: 'Projects', icon: IconGrid, end: true }];
   if (projectId && outside) return outsideItems(outside).slice(0, 4);
   const department = departmentOf(companyRole);
   const own = department && PHONE_TABS[department];
@@ -267,4 +272,11 @@ export function phoneTabs(projectId: string | undefined, subcontractor: boolean,
     { to: 'messages', label: 'Messages', icon: IconMail },
     ...(isSuperAdmin ? [{ to: 'workforce', label: 'Workforce', icon: IconGauge }] : []),
   ];
+}
+
+/** Whether an outside party's account has anything to see at this address; company pages are the main contractor's. */
+export function outsideMayOpen(pathname: string): boolean {
+  if (['/projects', '/projects/contact', '/notifications', '/join-project'].includes(pathname)) return true;
+  const page = /^\/projects\/[0-9a-f-]{36}(?:\/([^/]+))?/i.exec(pathname);
+  return Boolean(page) && (!page![1] || OUTSIDE_ITEMS.some((i) => i.to === page![1]));
 }
