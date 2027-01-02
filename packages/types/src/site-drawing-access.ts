@@ -17,6 +17,19 @@ export function hasFullAccessByRole(role: CompanyRole | string | null | undefine
   return category === 'engineering_team' || category === 'document_control';
 }
 
+// Draftsmen and BIM modelers (owner, 2 Jan 2027): create and view only, never approve. They keep the full
+// access above for preparing drawings, models and RFIs, but approving (drawings, RFIs, Reality Capture,
+// document approvals) and running an RFI (respond, clarify, close: manage_rfis / approve_rfis) stay with
+// engineers and above. A Project Lead on the project still can, as for everyone.
+export const DRAFTING_COMPANY_ROLES: readonly CompanyRole[] = [
+  'architectural_draftsman', 'architectural_bim_modeler',
+  'civil_draftsman', 'civil_bim_modeler',
+  'mep_draftsman', 'mep_bim_modeler',
+];
+export function isDraftingRole(role: CompanyRole | string | null | undefined): boolean {
+  return !!role && (DRAFTING_COMPANY_ROLES as readonly string[]).includes(role);
+}
+
 // Delete a drawing (and its whole revision history), in addition to the existing project-level grant
 // 'manage_project_records' and Project Lead, which keep working exactly as before.
 export const DRAWING_DELETE_COMPANY_ROLES: readonly CompanyRole[] = ['technical_coordinator'];
