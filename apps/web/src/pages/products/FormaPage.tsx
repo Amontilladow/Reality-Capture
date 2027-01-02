@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { FORMA_ART, FORMA_TAGLINE, useFormaFavicon } from './brand';
+import { FormaLogo, FORMA_TAGLINE, useFormaFavicon } from './brand';
 import { FormaDownloadDrawer } from './FormaDownloadDrawer';
 import { chooseProject, chosenProject, useProjects } from './studio/docHooks';
 import { Listbox } from '../../components/ui/Listbox';
@@ -22,7 +22,7 @@ export default function FormaPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: 'FORMA' }]}
         title="FORMA"
-        brand={<span className="inline-flex items-center gap-2"><img src={FORMA_ART.emblem} alt="" className="h-6 w-6" />FORMA</span>}
+        brand={<FormaLogo />}
         subtitle={FORMA_TAGLINE}
         actions={<button type="button" className="btn-secondary" onClick={() => setDownloading(true)}>Download FORMA</button>}
       />

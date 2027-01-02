@@ -1,4 +1,4 @@
-import { hasFullAccessByRole, RFI_CLARIFICATION_SOURCE_STATUSES, RFI_RESPOND_SOURCE_STATUSES, RFI_REVIEW_SOURCE_STATUSES, RFI_TERMINAL_STATUSES } from '@engineeringos/types';
+import { hasFullAccessByRole, isDraftingRole, RFI_CLARIFICATION_SOURCE_STATUSES, RFI_RESPOND_SOURCE_STATUSES, RFI_REVIEW_SOURCE_STATUSES, RFI_TERMINAL_STATUSES } from '@engineeringos/types';
 // Client-side permission gating for the RFI detail page (UX only). The
 // backend's @RequireProjectPermission + canManageRfiReview() (rfis.service.ts)
 // are the real enforcement and 403 on a mistaken client-side allow; this only
@@ -37,7 +37,7 @@ export function rfiPermissions({ rfi, user, members, grants }: RfiPermissionInpu
   const hasGrant = (permission: string) => grants.some((g) => g.userId === user?.id && g.permission === permission);
 
   // Mirrors the server's bypass set: super_admin, project_lead, a full-access role, or a 'manage_rfis' grant.
-  const canManageRfis = isSuperAdmin || isProjectLead || hasFullAccessByRole(user?.companyRole) || hasGrant('manage_rfis');
+  const canManageRfis = isSuperAdmin || isProjectLead || (hasFullAccessByRole(user?.companyRole) && !isDraftingRole(user?.companyRole)) || hasGrant('manage_rfis');
   const isCreator = Boolean(user) && rfi.createdBy === user?.id;
   // The record (query, cost/time impact) stays editable by its creator or a
   // manage_rfis holder at any status, not just up to submission.
