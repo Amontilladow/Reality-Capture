@@ -1139,7 +1139,7 @@
     background: linear-gradient(90deg, rgb(var(--rc-ink-100) / 0.14), transparent);
   }
   .nav-row {
-    @apply relative w-full flex items-center gap-2 min-h-10 py-2 px-2 rounded-lg text-sm text-left text-ink-300 transition-colors duration-150;
+    @apply relative w-full flex items-center gap-2 min-h-12 py-2 px-2 rounded-lg text-base font-semibold text-left text-ink-100 transition-colors duration-150;
   }
   .nav-row:hover {
     @apply text-ink-100;
@@ -1193,7 +1193,7 @@
     background: rgb(var(--rc-ink-100) / 0.14);
   }
   .nav-child {
-    @apply relative isolate flex items-center gap-2 h-9 pl-6 pr-4 text-sm text-ink-300 transition-colors;
+    @apply relative isolate flex items-center gap-2 h-8 pl-6 pr-4 text-xs text-ink-500 transition-colors;
   }
   .nav-child:hover {
     @apply text-ink-100;
