@@ -1528,3 +1528,10 @@
   inherits: false;
   initial-value: 0deg;
 }
+
+/* AMNEX: the brand sheet's teal as the accent inside its own pages. Everything else is M4OS's. */
+.amnex { --rc-blueprint: 8 126 155; --rc-blueprint-hover: 6 100 124; --rc-blueprint-muted: 224 244 249; }
+:root[data-theme='dark'] .amnex { --rc-blueprint: 0 164 212; --rc-blueprint-hover: 51 189 229; --rc-blueprint-muted: 8 48 62; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .amnex { --rc-blueprint: 0 164 212; --rc-blueprint-hover: 51 189 229; --rc-blueprint-muted: 8 48 62; }
+}

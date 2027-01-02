@@ -148,7 +148,10 @@ describe('records of another project', () => {
     // Asynchronous on purpose: blocking here lets the API close idle connections under the next request.
     const query = async (q: string) => (await promisify(execFile)('psql', [url.toString(), '-At', '-c', q])).stdout.trim();
     const tables = (await query("SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'company_id' ORDER BY 1")).split('\n');
-    const everything = tables.map((t) => `SELECT '${t}' || ' ' || count(*) || ' ' || coalesce(md5(string_agg(x::text, '' ORDER BY x::text)), '') AS line FROM "${t}" x WHERE company_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'`).join(' UNION ALL ');
+    // Email to this stack always fails and the queue retries it for over a minute, rewriting these four columns while the
+    // sweep runs. Every other column, and the number of rows, must still not move.
+    const row = (t: string) => (t === 'notification_email_deliveries' ? "(to_jsonb(x) - ARRAY['status','attempts','last_error','last_attempted_at'])::text" : 'x::text');
+    const everything = tables.map((t) => `SELECT '${t}' || ' ' || count(*) || ' ' || coalesce(md5(string_agg(${row(t)}, '' ORDER BY ${row(t)})), '') AS line FROM "${t}" x WHERE company_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'`).join(' UNION ALL ');
     const snapshot = async () => (await query(`${everything} ORDER BY line`)).split('\n');
     const before = await snapshot();
     expect(tables.length).toBeGreaterThan(100);

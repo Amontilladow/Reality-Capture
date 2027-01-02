@@ -108,6 +108,7 @@ export default function ProjectList() {
               {isAndroidDevice() && <GetVyraButton />}
               {!outside && <AppLink icon="/reality-tile.png" name="REALITY" title="Reality Capture" to="/projects?open=reality" />}
               {!outside && <AppLink icon="/nexus-tile.png" name="NEXUS" to="/projects/nexus" />}
+              {!outside && <AppLink icon="/amnex-tile.png" name="AMNEX" to="/projects/amnex" />}
               {isPlatformOwner && <AppLink icon="/forma-tile.png" name="FORMA" to="/projects/products/forma" />}
             </div>
           )}

@@ -49,3 +49,4 @@ export * from './request.types';
 export * from './owner-profile.types';
 export * from './nexus.types';
 export * from './issue-evidence.types';
+export * from './amnex.types';
