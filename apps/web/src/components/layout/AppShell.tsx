@@ -167,14 +167,9 @@ export function AppShell() {
 
             <div className="h-px my-4 bg-gradient-to-r from-transparent via-ink-100/25 to-transparent" />
 
-            <div className="nav-label">Menu</div>
-
             <nav aria-label="Main" className="nav-scroll flex-1 min-h-64 overflow-y-auto -mx-2 px-2 pb-4">
               {showProject ? (
-                <>
-                  {!inProject && <p className="pl-2 mb-2 text-xs text-ink-500 truncate">Project pages open {menuProject.name}</p>}
-                  <NavTree groups={sidebarNav(viewer, isSubcontractor, outside)} basePath={`/projects/${menuProject.id}`} />
-                </>
+                <NavTree groups={sidebarNav(viewer, isSubcontractor, outside)} basePath={`/projects/${menuProject.id}`} />
               ) : (
                 <NavTree groups={companyNav(viewer)} basePath="/projects" />
               )}

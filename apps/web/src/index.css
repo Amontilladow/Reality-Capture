@@ -1129,17 +1129,8 @@
     background-color: rgb(var(--rc-base-900));
     border-right: 1px solid rgb(var(--rc-ink-100) / 0.08);
   }
-  .nav-label {
-    @apply flex items-center gap-4 pl-2 mb-2 text-eyebrow font-semibold uppercase tracking-[0.14em] text-ink-500;
-  }
-  .nav-label::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: linear-gradient(90deg, rgb(var(--rc-ink-100) / 0.14), transparent);
-  }
   .nav-row {
-    @apply relative w-full flex items-center gap-2 min-h-12 py-2 px-2 rounded-lg text-base font-semibold text-left text-ink-100 transition-colors duration-150;
+    @apply relative w-full flex items-center gap-2 min-h-10 py-2 px-2 rounded-lg text-sm font-semibold text-left text-ink-100 transition-colors duration-150;
   }
   .nav-row:hover {
     @apply text-ink-100;
