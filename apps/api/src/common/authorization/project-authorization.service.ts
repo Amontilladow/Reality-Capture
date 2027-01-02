@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
-import { hasFullAccessByRole, type Actor, type ProjectPermission, type CompanyRole } from '@engineeringos/types';
+import { hasFullAccessByRole, isDraftingRole, type Actor, type ProjectPermission, type CompanyRole } from '@engineeringos/types';
 
 // Single source of truth for "can this user do X on this project";
 // previously duplicated near-verbatim in three places (ProjectPermissionGuard,
@@ -34,7 +34,9 @@ export class ProjectAuthorizationService {
     const { companyId, companyRole, id: userId } = user;
     if (companyRole === 'super_admin') return true;
     // RFI permissions only; 'manage_project_records' (deletes) still needs a grant.
-    if ((permission === 'raise_rfis' || permission === 'manage_rfis' || permission === 'approve_rfis') && hasFullAccessByRole(companyRole)) return true;
+    // Draftsmen and BIM modelers raise RFIs but don't run or approve them (owner, 2 Jan 2027).
+    if (permission === 'raise_rfis' && hasFullAccessByRole(companyRole)) return true;
+    if ((permission === 'manage_rfis' || permission === 'approve_rfis') && hasFullAccessByRole(companyRole) && !isDraftingRole(companyRole)) return true;
 
     return this.db.withTenant(companyId, async (sql) => {
       const [membership] = await sql`
