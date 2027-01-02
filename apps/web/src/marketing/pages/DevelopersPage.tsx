@@ -126,7 +126,7 @@ function CodeBlock({ code, label }: { code: string; label: string }) {
           {copied ? 'Copied' : 'Copy'}
         </button>
       </figcaption>
-      <pre className="overflow-x-auto p-4 text-sm leading-relaxed text-ink-100"><code>{code}</code></pre>
+      <pre tabIndex={0} className="overflow-x-auto p-4 text-sm leading-relaxed text-ink-100"><code>{code}</code></pre>
     </figure>
   );
 }
@@ -147,7 +147,7 @@ const A = ({ href, children }: { href: string; children: ReactNode }) => <a href
 
 function Table({ head, rows, caption }: { head: string[]; rows: ReactNode[][]; caption: string }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-ink-100/10 max-w-none">
+    <div tabIndex={0} className="overflow-x-auto rounded-lg border border-ink-100/10 max-w-none">
       <table className="w-full text-sm text-left">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-base-900 text-ink-500 text-xs uppercase tracking-wider">

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
-import { Tabs } from '../components/ui/Tabs';
+import { TabPanel, Tabs } from '../components/ui/Tabs';
 import { StatusBadge } from '../components/ui/Badge';
 import { useAuthStore } from '../store/auth.store';
 import { getRequestInbox, getRequestMeta, listAllRequests, listMyRequests, requestRef, STATUS_LABEL, STATUS_TONE, type RequestSummary, type RequestType } from '../lib/api/requests.api';
@@ -71,6 +71,7 @@ export default function RequestsPage() {
       <PageHeader eyebrow="Company" title="Requests" subtitle="Leave, IT equipment and software, and other company requests" />
       <div className="p-4 sm:p-6 space-y-4">
         <Tabs items={tabs} active={tab} onChange={(k) => setTab(k as Tab)} />
+        <TabPanel tabKey={tab} active={tab}><div className="space-y-4">
         {tab === 'new' && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {(meta.data?.types ?? []).filter((t) => t.isActive).map((t) => (
@@ -94,6 +95,7 @@ export default function RequestsPage() {
         {tab === 'inbox' && list(inbox.data, true)}
         {tab === 'all' && list(all.data, false)}
         {tab === 'settings' && <RequestsSettings isAdmin={isAdmin} />}
+        </div></TabPanel>
       </div>
       {formType && meta.data && (
         <RequestForm type={formType} meta={meta.data} onClose={() => setFormType(null)} onCreated={(id) => { setFormType(null); setTab('mine'); setParams({ id }); }} />

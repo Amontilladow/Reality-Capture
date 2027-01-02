@@ -146,7 +146,7 @@ export default function MyCalendarPage() {
           </div>
         </section>
 
-        <aside className="panel p-6 space-y-4">
+        <aside aria-label="Upcoming deadlines" className="panel p-6 space-y-4">
           <h2 className="text-base font-bold text-ink-100">Upcoming deadlines</h2>
           <AgendaList items={upcoming} today={today} hour12={hour12} showDate empty="Nothing coming up in this range." />
           <div className="pt-4 border-t border-ink-100/10 flex flex-wrap items-center gap-2 text-sm text-ink-300">

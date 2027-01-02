@@ -60,7 +60,7 @@ export default function RfiExternalPage() {
   });
 
   return (
-    <div className="min-h-screen flex flex-col items-center px-4 py-10">
+    <main className="min-h-screen flex flex-col items-center px-4 py-10">
       <div className="fixed top-4 right-4 z-10">
         <ThemeToggle />
       </div>
@@ -241,7 +241,7 @@ export default function RfiExternalPage() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -252,6 +252,7 @@ function ExternalErrorPanel({ error }: { error: unknown }) {
   const message = apiErrorMessage(error);
   return (
     <div className="panel tick-frame p-8 text-center space-y-2">
+      <h1 className="sr-only">This link does not work</h1>
       <p className="text-sm text-ink-100">{message}</p>
     </div>
   );

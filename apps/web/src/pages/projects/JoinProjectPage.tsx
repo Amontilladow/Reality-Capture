@@ -39,7 +39,7 @@ export default function JoinProjectPage() {
             <button type="button" className="btn-primary" onClick={() => navigate(`/projects/${join.data!.projectId}`)}>Open the project</button>
           </>
         )}
-        <Link to="/projects" className="text-sm text-blueprint hover:text-blueprint-hover">Back to projects</Link>
+        <Link to="/projects" className="inline-block py-2 text-sm text-blueprint hover:text-blueprint-hover">Back to projects</Link>
       </div>
     </div>
   );

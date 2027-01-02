@@ -161,7 +161,7 @@ export function buildSignals(basePath: string, raw: SignalInputs): PrioritySigna
 
 export function buildConclusion(status: OverallStatus, signals: PrioritySignal[], scopeLabel: string): string {
   if (status === 'no_data') {
-    return `No risks, issues, RFIs, QA records, or snag items have been recorded ${scopeLabel} yet — there is not enough activity to assess overall status.`;
+    return `No risks, issues, RFIs, QA records, or snag items have been recorded ${scopeLabel} yet, so there is not enough activity to assess overall status.`;
   }
   if (signals.length === 0) {
     return `No critical issues, overdue items, or unresolved risks were found ${scopeLabel}. Status is stable.`;

@@ -288,9 +288,9 @@ export default function App() {
             <Route path="/mail" element={<MailPage />} />
             <Route path="/projects/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/vault" element={<PrivateVaultPage />} />
-            <Route path="/projects/companies" element={<PlatformCompaniesPage />} />
-            <Route path="/projects/future-updates" element={<FutureUpdatesPage />} />
-            <Route path="/projects/website" element={<WebsiteAdminPage />} />
+            <Route path="/projects/companies" element={<RequirePlatformOwner><PlatformCompaniesPage /></RequirePlatformOwner>} />
+            <Route path="/projects/future-updates" element={<RequirePlatformOwner><FutureUpdatesPage /></RequirePlatformOwner>} />
+            <Route path="/projects/website" element={<RequirePlatformOwner><WebsiteAdminPage /></RequirePlatformOwner>} />
             <Route path="/join-project" element={<JoinProjectPage />} />
             <Route path="/projects/:projectId/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/:projectId/vault" element={<PrivateVaultPage />} />

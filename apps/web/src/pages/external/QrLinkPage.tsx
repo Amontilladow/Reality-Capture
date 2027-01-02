@@ -55,7 +55,7 @@ export default function QrLinkPage() {
   };
 
   return (
-    <div className="min-h-screen bg-base-950 flex flex-col items-center px-4 py-10">
+    <main className="min-h-screen bg-base-950 flex flex-col items-center px-4 py-10">
       <div className="fixed top-4 right-4 z-10"><ThemeToggle /></div>
       <div className="w-full max-w-lg space-y-4">
         <div className="flex items-center gap-2 justify-center">
@@ -64,7 +64,7 @@ export default function QrLinkPage() {
         </div>
 
         {(!isHydrated || query.isLoading) && <p className="text-sm text-ink-500 text-center">Opening…</p>}
-        {query.isError && <div className="panel p-4 text-sm text-danger" role="alert">{apiErrorMessage(query.error)}</div>}
+        {query.isError && <><h1 className="sr-only">This link does not work</h1><div className="panel p-4 text-sm text-danger" role="alert">{apiErrorMessage(query.error)}</div></>}
 
         {result?.requiresLogin && (
           <div className="panel p-4 space-y-4 text-center">
@@ -120,6 +120,6 @@ export default function QrLinkPage() {
           );
         })()}
       </div>
-    </div>
+    </main>
   );
 }

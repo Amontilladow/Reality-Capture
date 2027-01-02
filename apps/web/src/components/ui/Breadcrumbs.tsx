@@ -15,7 +15,7 @@ export function Breadcrumbs({ items, className = '' }: { items: Crumb[]; classNa
         <span key={i} className="flex items-center gap-2 min-w-0">
           {i > 0 && <span aria-hidden="true">/</span>}
           {item.to ? (
-            <Link to={item.to} className="hover:text-ink-100 transition-colors truncate">{item.label}</Link>
+            <Link to={item.to} className="py-2 -my-2 hover:text-ink-100 transition-colors truncate">{item.label}</Link>
           ) : (
             <span aria-current="page" className="text-ink-300 truncate">{item.label}</span>
           )}

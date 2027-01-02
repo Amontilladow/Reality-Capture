@@ -47,13 +47,15 @@ export default function SharePage({ embedded = false }: { embedded?: boolean } =
 
   const supported = typeof RTCPeerConnection !== 'undefined' && Boolean(globalThis.crypto?.subtle);
 
+  // On its own this is the whole page; inside the app the shell already has the main landmark.
+  const Frame = embedded ? 'div' : 'main';
   return (
-    <div className={embedded ? 'p-4 sm:p-6 flex flex-col items-center' : 'min-h-screen bg-base-950 flex flex-col items-center px-4 py-10'}>
+    <Frame className={embedded ? 'p-4 sm:p-6 flex flex-col items-center' : 'min-h-screen bg-base-950 flex flex-col items-center px-4 py-10'}>
       {!embedded && <div className="fixed top-4 right-4 z-10"><ThemeToggle /></div>}
       <div className="w-full max-w-xl flex flex-col gap-6">
         {!embedded && (
           <Link to="/" className="flex items-center gap-2 justify-center">
-            <LogoMark className="w-9 h-9" />
+            <LogoMark className="w-9 h-9" alt="" />
             <Wordmark className="text-lg text-ink-100" />
           </Link>
         )}
@@ -79,6 +81,6 @@ export default function SharePage({ embedded = false }: { embedded?: boolean } =
           </p>
         )}
       </div>
-    </div>
+    </Frame>
   );
 }

@@ -9,7 +9,7 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
 
   return (
     <Listbox
-      className="max-w-full bg-transparent border-0 p-0 rounded-md text-sm text-ink-500 hover:text-ink-100 transition-colors"
+      className="max-w-full bg-transparent border-0 px-0 py-2 rounded-md text-sm text-ink-500 hover:text-ink-100 transition-colors"
       value={projectId}
       onChange={(e) => {
         if (e.target.value) navigate(`/projects/${e.target.value}`);

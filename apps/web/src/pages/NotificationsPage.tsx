@@ -167,7 +167,6 @@ export default function NotificationsPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Notifications' }]}
         title="Notifications"
         subtitle="Everything the platform has notified you about, across every project."
         tabs={
