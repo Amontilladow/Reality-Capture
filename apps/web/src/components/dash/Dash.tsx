@@ -340,7 +340,7 @@ export function NoirList({ items, empty }: { items: NoirItem[]; empty: string })
             </span>
             <span className="min-w-0 flex-1 text-left">
               <span className={`text-sm leading-snug line-clamp-2 ${it.state === 'done' ? 'line-through text-on-noir/70' : 'text-on-noir'}`}>{it.title}</span>
-              <span className="block text-xs text-on-noir/70 truncate mt-0">{it.meta}</span>
+              <span className="block text-xs text-on-noir/70 break-words mt-0">{it.meta}</span>
             </span>
             {it.state === 'done' ? (
               <span role="img" aria-label="Done" className="w-5 h-5 shrink-0 rounded-full bg-sun text-noir flex items-center justify-center">

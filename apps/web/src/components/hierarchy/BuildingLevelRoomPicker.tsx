@@ -71,7 +71,7 @@ export function BuildingLevelRoomPicker({
       />
       <PickOrCreate
         label="Level"
-        placeholder={value.buildingId ? 'Unassigned' : 'Pick a building first'}
+        placeholder={value.buildingId ? 'Unassigned' : 'Pick a building'}
         options={(building?.levels ?? []).map((l) => ({ id: l.id, name: l.name }))}
         value={value.levelId}
         disabled={!value.buildingId}

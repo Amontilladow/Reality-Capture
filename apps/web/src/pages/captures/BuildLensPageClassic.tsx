@@ -198,7 +198,6 @@ export default function BuildLensPageClassic() {
 
       <div className="p-4 sm:p-6 space-y-4 max-w-3xl">
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-ink-500">See the project evolve.</p>
           {!isEmpty && !isLoading && (
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-xs text-ink-500 mr-2 font-medium">Sort</span>

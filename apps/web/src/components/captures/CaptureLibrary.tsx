@@ -58,7 +58,7 @@ export function CaptureLibrary({ projectId, uploadOpen, onCloseUpload }: { proje
           {(hierarchy.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </SelectField>
         <SelectField label="Floor" value={levelId} disabled={!buildingId} onChange={(e) => { setLevelId(e.target.value); reset(); }}>
-          <option value="">{buildingId ? 'All floors' : 'Pick a building first'}</option>
+          <option value="">{buildingId ? 'All floors' : 'Pick a building'}</option>
           {levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </SelectField>
         <SelectField label="Type" value={captureType} onChange={(e) => { setCaptureType(e.target.value); reset(); }}>

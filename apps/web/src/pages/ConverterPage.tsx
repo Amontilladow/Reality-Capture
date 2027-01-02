@@ -127,7 +127,7 @@ export default function ConverterPage() {
       />
       <div className="p-4 sm:p-6 flex flex-col items-center">
         <div className="w-full max-w-2xl flex flex-col gap-4">
-          {formatsQuery.isError && <Alert tone="danger" title="The converter could not be reached">{apiErrorMessage(formatsQuery.error)}</Alert>}
+          {formatsQuery.isError && <Alert tone="danger">{apiErrorMessage(formatsQuery.error)}</Alert>}
           {unavailable && <Alert tone="warning" title="The converter is not installed yet">It is being set up on the server. Please try again after the next update.</Alert>}
           {error && <Alert tone="danger" title="Not converted" onDismiss={() => setError('')}>{error}</Alert>}
 

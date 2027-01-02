@@ -195,7 +195,8 @@ function IssueRow({
       <span role="cell" className="w-5 shrink-0">
         <input type="checkbox" aria-label={`Select issue ${number}`} checked={selected} onChange={onToggleSelect} />
       </span>
-      <button role="cell" type="button" onClick={onOpen} className="flex-1 min-w-0 text-left">
+      <span role="cell" className="flex-1 min-w-0">
+      <button type="button" onClick={onOpen} className="block w-full text-left">
         <span className="block text-sm font-semibold text-ink-100 line-clamp-2">{issue.title}</span>
         <span className="mt-0 flex items-center gap-2 text-xs text-ink-500 min-w-0">
           <span className="font-mono text-ink-300 shrink-0">{number}</span>
@@ -205,6 +206,7 @@ function IssueRow({
         </span>
         {downloadError && <span className="block mt-0 text-xs text-danger">{downloadError}</span>}
       </button>
+      </span>
       <span role="cell" className="w-28 shrink-0"><StatusBadge tone={ISSUE_PRIORITY_TONE[issue.priority]} label={PRIORITY_LABELS[issue.priority]} /></span>
       <span role="cell" className="w-40 shrink-0"><StatusBadge tone={ISSUE_STATUS_TONE[issue.status]} label={STATUS_LABELS[issue.status]} /></span>
       <span role="cell" className="w-44 shrink-0"><Assignee name={issue.assignedToName} /></span>

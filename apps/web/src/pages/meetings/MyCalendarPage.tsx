@@ -126,7 +126,7 @@ export default function MyCalendarPage() {
                     <div className={`text-xs font-semibold ${d === today ? 'text-blueprint' : 'text-ink-300'}`}>{fmt(d, { weekday: 'short', day: 'numeric' })}</div>
                     <ul className="mt-2 space-y-2">
                       {list.slice(0, 4).map((i) => (
-                        <li key={i.key} className={`text-xs truncate ${i.done ? 'line-through text-ink-500' : i.date < today ? 'text-danger' : 'text-ink-100'}`}>{i.reference ?? i.title}</li>
+                        <li key={i.key} className={`text-xs break-words ${i.done ? 'line-through text-ink-500' : i.date < today ? 'text-danger' : 'text-ink-100'}`}>{i.reference ?? i.title}</li>
                       ))}
                       {list.length > 4 && <li className="text-xs text-ink-500">+{list.length - 4} more</li>}
                     </ul>
@@ -146,7 +146,7 @@ export default function MyCalendarPage() {
           </div>
         </section>
 
-        <aside className="panel p-6 space-y-4">
+        <aside aria-label="Upcoming deadlines" className="panel p-6 space-y-4">
           <h2 className="text-base font-bold text-ink-100">Upcoming deadlines</h2>
           <AgendaList items={upcoming} today={today} hour12={hour12} showDate empty="Nothing coming up in this range." />
           <div className="pt-4 border-t border-ink-100/10 flex flex-wrap items-center gap-2 text-sm text-ink-300">

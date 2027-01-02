@@ -385,6 +385,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
               title="Created from"
+              aria-label="Created from"
             />
             <span className="text-ink-500 text-xs">to</span>
             <input
@@ -393,6 +394,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
               title="Created to"
+              aria-label="Created to"
             />
           </div>
           </div>

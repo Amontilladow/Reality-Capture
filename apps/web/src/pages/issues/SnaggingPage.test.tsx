@@ -90,7 +90,7 @@ describe('SnaggingPage', () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findAllByText('Chipped tile');
-    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveTextContent('Pick a building first');
+    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveTextContent('Pick a building');
     await user.click(screen.getByRole('combobox', { name: 'Building' }));
     await user.click(await screen.findByRole('option', { name: 'Villa B' }));
     expect(await screen.findByText('No snag items match these filters.')).toBeInTheDocument();

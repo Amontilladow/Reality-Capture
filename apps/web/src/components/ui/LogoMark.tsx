@@ -33,7 +33,7 @@ export function BrandLockup({ size = 'lg', module }: { size?: 'md' | 'lg'; modul
   if (module) {
     return (
       <div className="inline-flex items-center gap-2">
-        <LogoMark className={lg ? 'w-11 h-11' : 'w-9 h-9'} />
+        <LogoMark alt="" className={lg ? 'w-11 h-11' : 'w-9 h-9'} />
         <div className="leading-tight">
           <div className={`${lg ? 'text-lg' : 'text-base'} font-display font-bold tracking-tight text-ink-100`}>{module}</div>
           <div className="text-xs text-ink-500">by <Wordmark /></div>
@@ -43,7 +43,7 @@ export function BrandLockup({ size = 'lg', module }: { size?: 'md' | 'lg'; modul
   }
   return (
     <div className="inline-flex items-center gap-4">
-      <LogoMark className={lg ? 'w-12 h-12' : 'w-9 h-9'} />
+      <LogoMark alt="" className={lg ? 'w-12 h-12' : 'w-9 h-9'} />
       <span aria-hidden="true" className={`w-px ${lg ? 'h-8' : 'h-6'} bg-ink-100/20`} />
       <Wordmark className={lg ? 'text-2xl' : 'text-xl'} />
     </div>

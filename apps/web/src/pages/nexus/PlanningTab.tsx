@@ -159,7 +159,7 @@ export default function PlanningTab({ projectId }: { projectId: string }) {
               )}
               <Section title="Compare revisions" actions={(
                 <Listbox aria-label="Compare with revision" className="field-input w-full sm:w-48" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
-                  <option value="">Compare R{revision.revisionNo} with…</option>
+                  <option value="">Compare with…</option>
                   {revisions.data?.filter((r) => r.id !== revisionId).map((r) => <option key={r.id} value={r.id}>R{r.revisionNo} {r.name}</option>)}
                 </Listbox>
               )}>

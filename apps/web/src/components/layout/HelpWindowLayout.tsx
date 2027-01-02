@@ -17,7 +17,7 @@ export function HelpWindowLayout() {
       <AppBackdrop />
       <header className="relative z-30 h-14 shrink-0 flex items-center gap-4 px-4 sm:px-6 border-b border-base-600/70 bg-base-950">
         <LogoMark className="w-8 h-8" />
-        <div className="flex-1 min-w-0 text-eyebrow font-medium uppercase tracking-[0.16em] truncate">M4OS · Help &amp; training</div>
+        <div className="flex-1 min-w-0 text-eyebrow font-medium uppercase tracking-[0.16em]">M4OS · Help &amp; training</div>
         <Link to="/projects" className="btn-secondary !h-9 !px-4 text-sm whitespace-nowrap">Back to M4OS</Link>
         <ThemeToggle />
       </header>

@@ -32,7 +32,7 @@ export default function DocumentExternalPage() {
   useDocumentTitle(doc ? doc.title : undefined);
 
   return (
-    <div className="min-h-screen bg-base-950 flex flex-col items-center px-4 py-10">
+    <main className="min-h-screen bg-base-950 flex flex-col items-center px-4 py-10">
       <div className="fixed top-4 right-4 z-10">
         <ThemeToggle />
       </div>
@@ -47,7 +47,7 @@ export default function DocumentExternalPage() {
         )}
 
         {docQuery.isError && (
-          <div className="panel tick-frame p-8 text-center text-sm text-danger">{apiErrorMessage(docQuery.error)}</div>
+          <><h1 className="sr-only">This link does not work</h1><div className="panel tick-frame p-8 text-center text-sm text-danger">{apiErrorMessage(docQuery.error)}</div></>
         )}
 
         {doc && (
@@ -77,6 +77,6 @@ export default function DocumentExternalPage() {
         )}
       </div>
       <FileViewerModal source={viewing} onClose={() => setViewing(null)} />
-    </div>
+    </main>
   );
 }
