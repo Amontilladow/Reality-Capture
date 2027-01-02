@@ -46,7 +46,7 @@ export const MARKETING_PAGES: MarketingPage[] = [
     description:
       'M4OS brings site captures, drawings, BIM models, issues, RFIs and QA/QC records into one engineering operations platform for construction companies.',
     indexable: true,
-    lastModified: '2026-12-04',
+    lastModified: '2027-01-02',
     breadcrumb: [],
   },
   {

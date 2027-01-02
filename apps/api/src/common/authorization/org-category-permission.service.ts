@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import {
-  getOrgCategory, categoryCan, hasFullAccessByRole,
+  getOrgCategory, categoryCan, hasFullAccessByRole, isDraftingRole,
   type CompanyRole, type OrgModule, type OrgAction,
 } from '@engineeringos/types';
 
@@ -24,7 +24,9 @@ export class OrgCategoryPermissionService {
     if (user.companyRole === 'super_admin') return true;
     if (user.companyRole === 'engineering_manager') return true;
     // Documents Hub and floor plans ('drawings'), RFIs, and Reality Capture ('bim').
-    if ((orgModule === 'drawings' || orgModule === 'rfis' || orgModule === 'bim') && hasFullAccessByRole(user.companyRole)) return true;
+    // Draftsmen and BIM modelers never approve (owner, 2 Jan 2027), except as the project's Project Lead below.
+    const draftingApprove = action === 'approve' && isDraftingRole(user.companyRole);
+    if (!draftingApprove && (orgModule === 'drawings' || orgModule === 'rfis' || orgModule === 'bim') && hasFullAccessByRole(user.companyRole)) return true;
 
     if (projectId) {
       const [membership] = await this.db.withTenant(user.companyId, (sql) => sql`
@@ -36,6 +38,7 @@ export class OrgCategoryPermissionService {
       if (membership?.role === 'subcontractor') return true;
     }
 
+    if (draftingApprove) return false;
     return categoryCan(getOrgCategory(user.companyRole), orgModule, action);
   }
 }
