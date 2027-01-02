@@ -62,11 +62,11 @@ describe('ProjectList: plan and usage card', () => {
 describe('ProjectList: the Reality Capture icon', () => {
   beforeEach(() => { setRole('super_admin'); projectRows.data = []; });
 
-  it('sits with the other app icons, with its tooltip, and opens the project list to pick a project', async () => {
+  it('sits with the other app icons, with its tooltip, and opens its own screen to pick a project', async () => {
     renderPage();
     const icon = await screen.findByRole('link', { name: 'Reality Capture' });
     expect(icon).toHaveAttribute('title', 'Reality Capture');
-    expect(icon).toHaveAttribute('href', '/projects?open=reality');
+    expect(icon).toHaveAttribute('href', '/projects/reality');
     expect(icon.querySelector('img')).toHaveAttribute('src', '/reality-tile.png');
     expect(icon.querySelector('[role=img][aria-label=REALITY]')).not.toBeNull(); // the REALITY lettering, like NEXUS
   });
@@ -76,18 +76,6 @@ describe('ProjectList: the Reality Capture icon', () => {
     renderPage();
     await screen.findByText(/not been added to a project yet/i);
     expect(screen.queryByRole('link', { name: 'Reality Capture' })).toBeNull();
-  });
-
-  it('opened from the icon, each project opens at its Reality Capture page, and New project stays', async () => {
-    projectRows.data = [{ id: 'p1', name: 'YBV', status: 'active' }];
-    renderPage('/projects?open=reality');
-    const door = await screen.findByRole('link', { name: /enter project ybv/i });
-    expect(door).toHaveAttribute('href', '/projects/p1/reality');
-    expect(screen.getByRole('heading', { name: 'Reality Capture' })).toBeInTheDocument();
-    expect(screen.getByText('Choose a project to start capturing, or create a new one.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'NEXUS' })).toBeNull(); // its own screen, not the app icons again
-    expect(screen.getAllByRole('button', { name: /new project/i }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'Back to projects' })).toHaveAttribute('href', '/projects');
   });
 
   it('on the normal list, each project opens at its overview', async () => {
